@@ -14,10 +14,50 @@
   function esc(value) { return String(value || "").replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" })[c]; }); }
   function param(name) { var match = new RegExp("[?&]" + name + "=([^&]*)").exec(window.location.search); return match ? decodeURIComponent(match[1]) : ""; }
   function authHeaders(xhr, extra) { xhr.setRequestHeader("apikey", key); xhr.setRequestHeader("Authorization", "Bearer " + (session && session.access_token ? session.access_token : key)); xhr.setRequestHeader("Content-Type", "application/json"); if (extra) for (var name in extra) xhr.setRequestHeader(name, extra[name]); }
+  function refreshSession(done) {
+    if (!session || !session.refresh_token) {
+      saveSession(null);
+      done(new Error("Your sign-in expired. Please sign in again."));
+      return;
+    }
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", url + "/auth/v1/token?grant_type=refresh_token", true);
+    xhr.setRequestHeader("apikey", key);
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) return;
+      var body = null;
+      try { body = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (e) { body = null; }
+      if (xhr.status >= 200 && xhr.status < 300 && body && body.access_token) {
+        saveSession(body);
+        done(null);
+      } else {
+        var message = body && (body.message || body.error_description || body.msg || body.hint);
+        if (xhr.status === 400 || xhr.status === 401) saveSession(null);
+        done(new Error(message || (xhr.status === 400 || xhr.status === 401 ? "Your sign-in expired. Please sign in again." : "Could not refresh your sign-in. Check the connection and try again.")));
+      }
+    };
+    xhr.send(JSON.stringify({ refresh_token: session.refresh_token }));
+  }
   function request(path, method, data, extra, done) {
-    var xhr = new XMLHttpRequest(); xhr.open(method || "GET", url + path, true); authHeaders(xhr, extra);
-    xhr.onreadystatechange = function () { if (xhr.readyState !== 4) return; var body = null; try { body = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (e) { body = xhr.responseText; } if (xhr.status >= 200 && xhr.status < 300) done(null, body); else done(new Error((body && (body.message || body.error_description || body.msg || body.hint)) || "The K-fics service returned an error.")); };
-    xhr.send(data ? JSON.stringify(data) : null);
+    function send(retried) {
+      var xhr = new XMLHttpRequest();
+      xhr.open(method || "GET", url + path, true);
+      authHeaders(xhr, extra);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        var body = null;
+        try { body = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (e) { body = xhr.responseText; }
+        if (xhr.status >= 200 && xhr.status < 300) { done(null, body); return; }
+        if (xhr.status === 401 && !retried && session && session.refresh_token) {
+          refreshSession(function (refreshError) { if (refreshError) done(refreshError); else send(true); });
+          return;
+        }
+        done(new Error((body && (body.message || body.error_description || body.msg || body.hint)) || "The K-fics service returned an error."));
+      };
+      xhr.send(data ? JSON.stringify(data) : null);
+    }
+    send(false);
   }
   function notice(message, kind) { var box = $("[data-notice]"); if (!box) { box = document.createElement("div"); box.setAttribute("data-notice", ""); var main = $("main"); if (main) main.insertBefore(box, main.firstChild); } box.className = "account-" + (kind || "message"); box.textContent = message; }
   function authUi() {
