@@ -53,3 +53,47 @@ html { scroll-behavior: auto; scroll-padding-top: 0; }
   .static-page .empty-shelf { contain: none; }
   .static-page .story-card:hover, .static-page .button:hover:not(:disabled) { transform: none !important; box-shadow: none !important; }
 }
+
+/* KoboChat-style single-column fallback for older WebKit layout engines. */
+@media (max-width: 800px) {
+  .static-page .topbar,
+  .static-page .top-actions,
+  .static-page .welcome-strip,
+  .static-page .hero-panel,
+  .static-page .value-row,
+  .static-page .value-row > div,
+  .static-page .section-heading,
+  .static-page .browse-controls,
+  .static-page .story-grid,
+  .static-page .story-detail,
+  .static-page .detail-actions,
+  .static-page .reader-topline,
+  .static-page .page-title-row,
+  .static-page .editor-top,
+  .static-page .publish-bar,
+  .static-page .writer-callout,
+  .static-page .library-card { display: block !important; }
+  .static-page .topbar { padding: 12px 15px; }
+  .static-page .top-search-wrap { width: 100%; margin: 12px 0 0; }
+  .static-page .top-actions { margin: 10px 0 0; }
+  .static-page .top-actions .button { margin: 4px 5px 0 0; }
+  .static-page .hero-left { width: 100%; max-width: none; }
+  .static-page .hero-art { height: 190px; inset: auto 0 0; }
+  .static-page .value-row > div { margin: 10px 0; }
+  .static-page .section-heading h2 { margin-top: 8px; }
+  .static-page .genre-list { display: block; white-space: normal; }
+  .static-page .genre-chip { display: inline-block; margin: 3px 2px; }
+  .static-page .browse-search { width: 100%; margin-top: 10px; }
+  .static-page .story-card { display: block; margin: 12px 0; }
+  .static-page .story-card .story-cover { height: 150px; }
+  .static-page .story-detail { padding: 15px; }
+  .static-page .detail-cover { display: block; text-align: center; }
+  .static-page .detail-copy { padding-top: 18px; }
+  .static-page .detail-actions .button { display: inline-block; margin: 5px 5px 0 0; }
+  .static-page .reader-topline > * { display: block; margin: 7px 0; }
+  .static-page .page-title-row > * { display: block; margin-bottom: 12px; }
+  .static-page .editor-top > * { display: block; margin-bottom: 12px; }
+  .static-page .publish-bar > * { display: block; margin: 7px 0; }
+  .static-page .writer-callout > * { display: block; margin: 8px 0; }
+  .static-page .library-card > * { display: block; margin: 8px 0; }
+}
