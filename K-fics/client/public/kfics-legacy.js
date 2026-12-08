@@ -31,7 +31,30 @@
   function loadLibrary() { var root = $("[data-library-page]"); if (!root || !session || !configured()) return; request("/rest/v1/library_entries?select=story_id,stories(*)&user_id=eq." + session.user.id + "&order=updated_at.desc", "GET", null, null, function (error, entries) { if (error || !entries || !entries.length) return; var grid = document.createElement("div"); grid.className = "library-list"; var html = "", i, story; for (i = 0; i < entries.length; i++) { story = entries[i].stories || {}; html += '<a class="library-card" href="/story.html?id=' + entries[i].story_id + '">' + cover(story, true) + '<div class="library-card-copy"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title || "Saved story") + '</h3><p>' + esc(story.summary || "") + '</p><div class="library-meta">Saved to your library</div></div><span class="chapter-open">Open →</span></a>'; } grid.innerHTML = html; root.querySelector(".empty-shelf").parentNode.replaceChild(grid, root.querySelector(".empty-shelf")); }); }
   function accountMode(form, mode) { var signup = mode === "signup", title = $(".account-card h1"), intro = $(".account-card > p"), submit = $(".account-submit"), switcher = $(".account-links button:first-child"); if (!title) return; title.textContent = signup ? "Make your corner." : "Your corner awaits."; intro.textContent = signup ? "Create an account to save stories, track your reading, and start writing." : "Sign in to keep your library close and continue writing whenever inspiration calls."; submit.textContent = signup ? "Create account →" : "Sign in →"; switcher.textContent = signup ? "Already have an account? Sign in" : "Create an account"; }
   function handleAccount(form) { var mode = param("mode") === "signup" ? "signup" : "signin"; accountMode(form, mode); $(".account-links button:first-child").onclick = function () { mode = mode === "signup" ? "signin" : "signup"; accountMode(form, mode);  }; $(".account-links button:last-child").onclick = function () { var email = form.elements.email.value; if (!email) { notice("Enter your email first.", "error"); return; } request("/auth/v1/recover", "POST", { email: email }, null, function (error) { notice(error ? error.message : "Check your email for a reset link.", error ? "error" : "message"); }); }; form.onsubmit = function (event) { event.preventDefault(); var email = form.elements.email.value, password = form.elements.password.value, endpoint = mode === "signup" ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password"; request(endpoint, "POST", { email: email, password: password }, null, function (error, body) { if (error) { notice(error.message, "error"); return; } if (mode === "signup" && !body.access_token) { notice("Account created. Check your email to confirm it, then sign in.", "message"); mode = "signin"; accountMode(form, mode); return; } saveSession(body); authUi(); notice("Signed in. Your K-fics corner is ready.", "message"); window.setTimeout(function () { window.location.href = "/"; }, 500); }); }; }
-  function handleWrite(form) { form.onsubmit = function (event) { event.preventDefault(); if (!session) { notice("Sign in before saving a story.", "error"); return; } var story = { author_id: session.user.id, title: form.elements.title.value, summary: form.elements.summary.value, genre: form.elements.genre.value, status: "draft", cover_style: "coral" }; request("/rest/v1/stories", "POST", story, { Prefer: "return=representation" }, function (error, rows) { if (error || !rows || !rows[0]) { notice(error ? error.message : "Unable to save the draft.", "error"); return; } request("/rest/v1/chapters", "POST", { story_id: rows[0].id, title: form.elements.chapter_title.value || "Chapter One", content: form.elements.content.value, chapter_order: 1 }, null, function (chapterError) { notice(chapterError ? chapterError.message : "Draft saved to Supabase.", chapterError ? "error" : "message"); }); }); }; }
+  function handleWrite(form) {
+    var publish = $("[data-publish-story]"), storyId = "";
+    if (publish) publish.onclick = function () {
+      if (!storyId) { notice("Save the draft before publishing it.", "error"); return; }
+      request("/rest/v1/stories?id=eq." + storyId, "PATCH", { status: "published" }, { Prefer: "return=representation" }, function (error) {
+        if (error) { notice(error.message, "error"); return; }
+        publish.disabled = true; publish.textContent = "Published ✓"; notice("Published. Everyone can now read this story.", "message");
+      });
+    };
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      if (!session) { notice("Sign in before saving a story.", "error"); return; }
+      var story = { author_id: session.user.id, title: form.elements.title.value, summary: form.elements.summary.value, genre: form.elements.genre.value, status: "draft", cover_style: "coral" };
+      request("/rest/v1/stories", "POST", story, { Prefer: "return=representation" }, function (error, rows) {
+        if (error || !rows || !rows[0]) { notice(error ? error.message : "Unable to save the draft.", "error"); return; }
+        storyId = rows[0].id;
+        request("/rest/v1/chapters", "POST", { story_id: storyId, title: form.elements.chapter_title.value || "Chapter One", content: form.elements.content.value, chapter_order: 1 }, null, function (chapterError) {
+          if (chapterError) { notice(chapterError.message, "error"); return; }
+          if (publish) publish.disabled = false;
+          notice("Draft saved. You can now publish it for everyone to read.", "message");
+        });
+      });
+    };
+  }
   function wireSearch() { var forms = $$(".top-search-wrap, .browse-search"), i; for (i = 0; i < forms.length; i++) forms[i].onsubmit = function (event) { event.preventDefault(); var text = this.querySelector("input").value.toLowerCase(), cards = $$("[data-story-card]"), j; for (j = 0; j < cards.length; j++) cards[j].style.display = !text || cards[j].getAttribute("data-search").indexOf(text) >= 0 ? "" : "none"; }; }
   function init() { authUi(); if (!configured()) return; loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); var account = $(".account-form"), writer = $("form[data-write-form]"); if (account) handleAccount(account); if (writer) handleWrite(writer); }
   init();
