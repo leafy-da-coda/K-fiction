@@ -25,37 +25,157 @@
     for (i = 0; i < navs.length; i++) { nav = navs[i]; signIn = nav.querySelector('a[href="/account"]'); primary = nav.querySelector(".top-write"); if (signIn && signIn.textContent.toLowerCase().indexOf("sign in") >= 0) signIn.style.display = session ? "none" : ""; if (primary) { primary.textContent = session ? "Write a story" : "Create account"; primary.href = session ? "/write" : "/account?mode=signup"; } if (session && !nav.querySelector("[data-signout]")) { out = document.createElement("button"); out.className = "button button-quiet"; out.type = "button"; out.setAttribute("data-signout", ""); out.textContent = "Sign out"; out.onclick = function () { saveSession(null); window.location.reload(); }; nav.appendChild(out); } }
   }
   function cover(story, small) { var style = /^(coral|sage|blue|plum|gold)$/.test(story.cover_style) ? story.cover_style : "coral"; return '<div class="story-cover cover-' + style + (small ? " cover-small" : "") + '"><span class="cover-letter">' + esc((story.title || "K").charAt(0).toUpperCase()) + '</span><span class="cover-ornament">✦</span><span class="cover-baseline">' + esc(story.title || "K-FICS") + "</span></div>"; }
-  function loadHome() { var shelf = $(".empty-shelf"); if (!shelf || !configured()) return; request("/rest/v1/stories?select=*,profiles(display_name)&status=eq.published&order=updated_at.desc", "GET", null, null, function (error, stories) { if (error || !stories || !stories.length) return; var grid = document.createElement("div"); grid.className = "story-grid"; var html = "", i, story; for (i = 0; i < stories.length; i++) { story = stories[i]; html += '<a class="story-card" href="/story?id=' + encodeURIComponent(story.id) + '" data-story-card data-search="' + esc((story.title + " " + story.summary + " " + story.genre).toLowerCase()) + '">' + cover(story, false) + '<div class="story-card-copy"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title) + '</h3><p>' + esc(story.summary || "A story from the K-fics shelf.") + '</p><div class="story-meta"><span>Read</span><span>Open →</span></div></div></a>'; } grid.innerHTML = html; shelf.parentNode.replaceChild(grid, shelf); }); }
+  function loadHome(done) {
+    var section = $("#discover"), shelf, grid;
+    if (!section || !configured()) { if (done) done(new Error("The story shelf is not available.")); return; }
+    request("/rest/v1/stories?select=*,profiles(display_name)&status=eq.published&order=updated_at.desc", "GET", null, null, function (error, stories) {
+      if (error) { if (done) done(error); return; }
+      stories = stories || [];
+      shelf = $(".empty-shelf", section); grid = $(".story-grid", section);
+      if (!stories.length) {
+        if (grid) {
+          shelf = document.createElement("div"); shelf.className = "empty-shelf";
+          shelf.innerHTML = '<div class="empty-shelf-mark">♧</div><span class="section-kicker">A BLANK SHELF, FOR NOW</span><h3>The first story starts with you.</h3><p>There are no published stories here yet. Be the person who puts the first one on the shelf.</p><a class="button button-coral" href="/write">Write the first story <span>→</span></a>';
+          grid.parentNode.replaceChild(shelf, grid);
+        }
+        if (done) done(null, stories);
+        return;
+      }
+      var html = "", i, story;
+      for (i = 0; i < stories.length; i++) {
+        story = stories[i];
+        html += '<a class="story-card" href="/story?id=' + encodeURIComponent(story.id) + '" data-story-card data-search="' + esc((story.title + " " + story.summary + " " + story.genre).toLowerCase()) + '">' + cover(story, false) + '<div class="story-card-copy"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title) + '</h3><p>' + esc(story.summary || "A story from the K-fics shelf.") + '</p><div class="story-meta"><span>Read</span><span>Open →</span></div></div></a>';
+      }
+      if (grid) grid.innerHTML = html;
+      else { grid = document.createElement("div"); grid.className = "story-grid"; grid.innerHTML = html; if (shelf) shelf.parentNode.replaceChild(grid, shelf); }
+      if (done) done(null, stories);
+    });
+  }
+  function wireRefresh() {
+    var button = $("[data-refresh-stories]"), status = $("[data-refresh-status]");
+    if (!button) return;
+    button.onclick = function () {
+      button.disabled = true; button.textContent = "REFRESHING...";
+      if (status) status.textContent = "Checking for new published stories...";
+      loadHome(function (error, stories) {
+        button.disabled = false; button.textContent = "REFRESH";
+        if (status) status.textContent = error ? "Could not refresh. Try again." : "Updated: " + stories.length + " published stories.";
+        if (error) notice(error.message, "error");
+      });
+    };
+  }
   function loadStory() { var root = $("[data-story-page]"); if (!root || !configured()) return; var id = param("id") || root.getAttribute("data-story-id"); request("/rest/v1/stories?select=*,profiles(display_name)&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) { if (error || !rows || !rows[0]) { if (error) notice(error.message, "error"); return; } var story = rows[0]; root.querySelector("[data-story-cover]").innerHTML = cover(story, false); root.querySelector("[data-story-genre]").textContent = story.genre + " · Published story"; root.querySelector("[data-story-title]").textContent = story.title; root.querySelector("[data-story-summary]").textContent = story.summary; root.querySelector("[data-story-author]").textContent = story.profiles && story.profiles.display_name ? story.profiles.display_name : "K-fics writer"; var links = root.querySelectorAll("[data-story-link]"), i; for (i = 0; i < links.length; i++) links[i].href = "/read?storyId=" + story.id; request("/rest/v1/chapters?select=id,title,chapter_order&story_id=eq." + story.id + "&order=chapter_order.asc", "GET", null, null, function (chapterError, chapters) { var list = root.querySelector(".chapter-list"), html = "", j; if (chapterError || !chapters) return; for (j = 0; j < chapters.length; j++) html += '<a class="chapter-row" href="/read?storyId=' + story.id + '&chapterId=' + chapters[j].id + '"><span class="chapter-number">' + (j + 1) + '</span><span class="chapter-title">' + esc(chapters[j].title) + '</span><span class="chapter-open">Read →</span></a>'; list.innerHTML = html || '<div class="empty-inline">No chapters have been published yet.</div>'; }); }); }
   function loadReader() { var root = $("[data-reader-page]"); if (!root || !configured()) return; var storyId = param("storyId") || root.getAttribute("data-story-id"), chapterId = param("chapterId"), query = "/rest/v1/chapters?select=*,stories(title)&story_id=eq." + encodeURIComponent(storyId) + (chapterId ? "&id=eq." + encodeURIComponent(chapterId) : "") + "&order=chapter_order.asc&limit=1"; request(query, "GET", null, null, function (error, rows) { if (error || !rows || !rows[0]) { if (error) notice(error.message, "error"); return; } var chapter = rows[0], paragraphs = String(chapter.content || "").split(/\n\s*\n/), html = "", i; root.querySelector("[data-reader-story]").textContent = chapter.stories ? chapter.stories.title : "K-fics story"; root.querySelector("[data-reader-title]").textContent = chapter.title; for (i = 0; i < paragraphs.length; i++) html += "<p>" + esc(paragraphs[i]) + "</p>"; root.querySelector("[data-reader-copy]").innerHTML = html; }); }
   function loadLibrary() { var root = $("[data-library-page]"); if (!root || !session || !configured()) return; request("/rest/v1/library_entries?select=story_id,stories(*)&user_id=eq." + session.user.id + "&order=updated_at.desc", "GET", null, null, function (error, entries) { if (error || !entries || !entries.length) return; var grid = document.createElement("div"); grid.className = "library-list"; var html = "", i, story; for (i = 0; i < entries.length; i++) { story = entries[i].stories || {}; html += '<a class="library-card" href="/story?id=' + entries[i].story_id + '">' + cover(story, true) + '<div class="library-card-copy"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title || "Saved story") + '</h3><p>' + esc(story.summary || "") + '</p><div class="library-meta">Saved to your library</div></div><span class="chapter-open">Open →</span></a>'; } grid.innerHTML = html; root.querySelector(".empty-shelf").parentNode.replaceChild(grid, root.querySelector(".empty-shelf")); }); }
   function accountMode(form, mode) { var signup = mode === "signup", title = $(".account-card h1"), intro = $(".account-card > p"), submit = $(".account-submit"), switcher = $(".account-links button:first-child"); if (!title) return; title.textContent = signup ? "Make your corner." : "Your corner awaits."; intro.textContent = signup ? "Create an account to save stories, track your reading, and start writing." : "Sign in to keep your library close and continue writing whenever inspiration calls."; submit.textContent = signup ? "Create account →" : "Sign in →"; switcher.textContent = signup ? "Already have an account? Sign in" : "Create an account"; }
   function handleAccount(form) { var mode = param("mode") === "signup" ? "signup" : "signin"; accountMode(form, mode); $(".account-links button:first-child").onclick = function () { mode = mode === "signup" ? "signin" : "signup"; accountMode(form, mode);  }; $(".account-links button:last-child").onclick = function () { var email = form.elements.email.value; if (!email) { notice("Enter your email first.", "error"); return; } request("/auth/v1/recover", "POST", { email: email }, null, function (error) { notice(error ? error.message : "Check your email for a reset link.", error ? "error" : "message"); }); }; form.onsubmit = function (event) { event.preventDefault(); var email = form.elements.email.value, password = form.elements.password.value, endpoint = mode === "signup" ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password"; request(endpoint, "POST", { email: email, password: password }, null, function (error, body) { if (error) { notice(error.message, "error"); return; } if (mode === "signup" && !body.access_token) { notice("Account created. Check your email to confirm it, then sign in.", "message"); mode = "signin"; accountMode(form, mode); return; } saveSession(body); authUi(); notice("Signed in. Your K-fics corner is ready.", "message"); window.setTimeout(function () { window.location.href = "/"; }, 500); }); }; }
   function handleWrite(form) {
-    var publish = $("[data-publish-story]"), storyId = "";
-    if (publish) publish.onclick = function () {
-      if (!storyId) { notice("Save the draft before publishing it.", "error"); return; }
-      request("/rest/v1/stories?id=eq." + storyId, "PATCH", { status: "published" }, { Prefer: "return=representation" }, function (error) {
+    var publish = $("[data-publish-story]"), picker = $("[data-existing-story]", form), chapterCount = 0, storyId = "", selectedStatus = "draft";
+    var chapterCountLabel = $("[data-chapter-count]"), chapterHeading = $("[data-chapter-heading]"), chapterHelp = $("[data-chapter-help]"), savedList = $("[data-saved-chapters]"), saveButton = form.querySelector('button[type="submit"]');
+    function updateChapterUi() {
+      if (chapterCountLabel) chapterCountLabel.textContent = chapterCount + (chapterCount === 1 ? " chapter" : " chapters");
+      if (chapterHeading) chapterHeading.textContent = chapterCount ? "Add another chapter" : "First chapter";
+      if (chapterHelp) chapterHelp.textContent = chapterCount ? "The next chapter will be numbered " + (chapterCount + 1) + "." : "Start wherever feels right.";
+      if (saveButton) saveButton.textContent = chapterCount ? "Save chapter →" : "Save draft →";
+      if (publish) { publish.disabled = !storyId || !chapterCount || selectedStatus === "published"; publish.textContent = selectedStatus === "published" ? "Published ✓" : "Publish story →"; }
+    }
+    function showChapters(chapters) {
+      var html = "", i;
+      chapterCount = 0;
+      for (i = 0; chapters && i < chapters.length; i++) { var order = Number(chapters[i].chapter_order) || (i + 1); if (order > chapterCount) chapterCount = order; html += '<div><span>' + order + '</span><strong>' + esc(chapters[i].title || ("Chapter " + order)) + '</strong></div>'; }
+      if (savedList) savedList.innerHTML = html || "";
+      updateChapterUi();
+    }
+    function loadStory(id, story) {
+      storyId = id; selectedStatus = story.status || "draft"; showChapters([]);
+      form.elements.title.value = story.title || ""; form.elements.summary.value = story.summary || "";
+      if (story.genre) { var genreFound = false, genreIndex; for (genreIndex = 0; genreIndex < form.elements.genre.options.length; genreIndex++) if (form.elements.genre.options[genreIndex].value === story.genre) genreFound = true; if (!genreFound) { var genreOption = document.createElement("option"); genreOption.value = story.genre; genreOption.text = story.genre; form.elements.genre.appendChild(genreOption); } }
+      form.elements.genre.value = story.genre || "Contemporary";
+      request("/rest/v1/chapters?select=id,title,chapter_order&story_id=eq." + encodeURIComponent(id) + "&order=chapter_order.asc", "GET", null, null, function (error, chapters) {
         if (error) { notice(error.message, "error"); return; }
-        publish.disabled = true; publish.textContent = "Published ✓"; notice("Published. Everyone can now read this story.", "message");
+        showChapters(chapters || []);
+      });
+      updateChapterUi();
+    }
+    function loadWriterStories() {
+      if (!session || !picker) return;
+      request("/rest/v1/stories?select=id,title,summary,genre,status&author_id=eq." + encodeURIComponent(session.user.id) + "&order=updated_at.desc", "GET", null, null, function (error, stories) {
+        if (error) { notice(error.message, "error"); return; }
+        var i, option, wanted = param("story");
+        for (i = 0; stories && i < stories.length; i++) {
+          option = document.createElement("option"); option.value = stories[i].id; option.text = stories[i].title + (stories[i].status === "published" ? " (published)" : " (draft)"); picker.appendChild(option);
+        }
+        if (wanted) {
+          for (i = 0; i < stories.length; i++) if (String(stories[i].id) === wanted) { picker.value = wanted; loadStory(stories[i].id, stories[i]); break; }
+        }
+      });
+    }
+    if (picker) picker.onchange = function () {
+      var id = picker.value, i;
+      if (!id) {
+        storyId = ""; selectedStatus = "draft"; showChapters([]);
+        form.elements.title.value = ""; form.elements.summary.value = ""; form.elements.genre.value = "Choose a genre";
+        form.elements.chapter_title.value = ""; form.elements.content.value = "";
+        updateChapterUi(); return;
+      }
+      for (i = 0; i < picker.options.length; i++) if (picker.options[i].value === id) {
+        request("/rest/v1/stories?select=id,title,summary,genre,status&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
+          if (error || !rows || !rows[0]) { notice(error ? error.message : "That story could not be loaded.", "error"); return; }
+          loadStory(rows[0].id, rows[0]);
+        }); break;
+      }
+    };
+    if (publish) publish.onclick = function () {
+      if (!storyId || !chapterCount) { notice("Save at least one chapter before publishing.", "error"); return; }
+      request("/rest/v1/stories?id=eq." + encodeURIComponent(storyId), "PATCH", { status: "published" }, { Prefer: "return=representation" }, function (error) {
+        if (error) { notice(error.message, "error"); return; }
+        selectedStatus = "published"; updateChapterUi(); notice("Published. Everyone can now read this story.", "message");
       });
     };
     form.onsubmit = function (event) {
       event.preventDefault();
       if (!session) { notice("Sign in before saving a story.", "error"); return; }
-      var story = { author_id: session.user.id, title: form.elements.title.value, summary: form.elements.summary.value, genre: form.elements.genre.value, status: "draft", cover_style: "coral" };
-      request("/rest/v1/stories", "POST", story, { Prefer: "return=representation" }, function (error, rows) {
-        if (error || !rows || !rows[0]) { notice(error ? error.message : "Unable to save the draft.", "error"); return; }
-        storyId = rows[0].id;
-        request("/rest/v1/chapters", "POST", { story_id: storyId, title: form.elements.chapter_title.value || "Chapter One", content: form.elements.content.value, chapter_order: 1 }, null, function (chapterError) {
-          if (chapterError) { notice(chapterError.message, "error"); return; }
-          if (publish) publish.disabled = false;
-          notice("Draft saved. You can now publish it for everyone to read.", "message");
+      if (form.elements.genre.value === "Choose a genre") { notice("Choose a genre before saving.", "error"); return; }
+      var metadata = { title: form.elements.title.value.trim(), summary: form.elements.summary.value.trim(), genre: form.elements.genre.value };
+      function addChapter() {
+        request("/rest/v1/chapters?select=chapter_order&story_id=eq." + encodeURIComponent(storyId) + "&order=chapter_order.desc&limit=1", "GET", null, null, function (orderError, rows) {
+          if (orderError) { notice(orderError.message, "error"); return; }
+          var order = rows && rows.length ? Number(rows[0].chapter_order) + 1 : 1;
+          request("/rest/v1/chapters", "POST", { story_id: Number(storyId), title: form.elements.chapter_title.value.trim() || ("Chapter " + order), content: form.elements.content.value.trim(), chapter_order: order }, null, function (chapterError, created) {
+            if (chapterError) { notice(chapterError.message, "error"); return; }
+            chapterCount = order;
+            if (savedList) { var row = document.createElement("div"), number = document.createElement("span"), title = document.createElement("strong"); number.textContent = String(order); title.textContent = form.elements.chapter_title.value.trim() || ("Chapter " + order); row.appendChild(number); row.appendChild(title); savedList.appendChild(row); }
+            selectedStatus = selectedStatus || "draft"; updateChapterUi();
+            form.elements.chapter_title.value = ""; form.elements.content.value = "";
+            if ($("[data-word-count]")) $("[data-word-count]").textContent = "0 words";
+            notice("Chapter " + order + " saved. Add another chapter or publish when you’re ready.", "message");
+          });
         });
-      });
+      }
+      function saveStoryDetails() {
+        if (storyId) {
+          request("/rest/v1/stories?id=eq." + encodeURIComponent(storyId), "PATCH", metadata, null, function (error) {
+            if (error) { notice(error.message, "error"); return; }
+            addChapter();
+          });
+        } else {
+          var story = { author_id: session.user.id, title: metadata.title, summary: metadata.summary, genre: metadata.genre, status: "draft", cover_style: "coral" };
+          request("/rest/v1/stories", "POST", story, { Prefer: "return=representation" }, function (error, rows) {
+            if (error || !rows || !rows[0]) { notice(error ? error.message : "Unable to save the draft.", "error"); return; }
+            storyId = rows[0].id; selectedStatus = "draft";
+            if (picker) { var option = document.createElement("option"); option.value = storyId; option.text = metadata.title + " (draft)"; picker.appendChild(option); picker.value = String(storyId); }
+            addChapter();
+          });
+        }
+      }
+      if (!metadata.title || !metadata.summary || !form.elements.content.value.trim()) { notice("Add a title, summary and chapter text before saving.", "error"); return; }
+      saveStoryDetails();
     };
+    var content = form.elements.content, wordCount = $("[data-word-count]");
+    if (content && wordCount) content.oninput = function () { var words = content.value.trim() ? content.value.trim().split(/\s+/).length : 0; wordCount.textContent = words + (words === 1 ? " word" : " words"); };
+    loadWriterStories(); updateChapterUi();
   }
   function wireSearch() { var forms = $$(".top-search-wrap, .browse-search"), i; for (i = 0; i < forms.length; i++) forms[i].onsubmit = function (event) { event.preventDefault(); var text = this.querySelector("input").value.toLowerCase(), cards = $$("[data-story-card]"), j; for (j = 0; j < cards.length; j++) cards[j].style.display = !text || cards[j].getAttribute("data-search").indexOf(text) >= 0 ? "" : "none"; }; }
-  function init() { authUi(); if (!configured()) return; loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); var account = $(".account-form"), writer = $("form[data-write-form]"); if (account) handleAccount(account); if (writer) handleWrite(writer); }
+  function init() { authUi(); if (!configured()) return; loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireRefresh(); var account = $(".account-form"), writer = $("form[data-write-form]"); if (account) handleAccount(account); if (writer) handleWrite(writer); }
   init();
 }());
