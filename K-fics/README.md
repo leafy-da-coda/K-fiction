@@ -1,0 +1,22 @@
+# K-fics
+
+A story-reading and publishing site built with React and Vite. Supabase Auth handles accounts; Supabase Postgres and its Data API store shared stories, chapters, and library entries. Row Level Security (RLS) protects author drafts and reader libraries.
+
+## Before using the site
+
+1. Copy the SQL from `supabase/schema.sql` into **Supabase Dashboard → SQL Editor → New query**, then run it. It creates the required tables and access rules but adds no example stories.
+2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in your local `.env.local` or your host's build settings. Use your project's base URL without `/rest/v1/`. The publishable key is browser-safe; never use a secret/service-role key in this site.
+3. For public client email confirmation and password resets, configure custom SMTP in Supabase Auth. Supabase's built-in email sender only supports testing with organization email addresses.
+
+For the full beginner steps, see [`SUPABASE_CLOUDFLARE_SETUP.md`](./SUPABASE_CLOUDFLARE_SETUP.md).
+
+## Development and deployment
+
+- `pnpm dev`: start the Manus Preview development server on port 3000.
+- `pnpm build:static`: build the static Vite site to `dist/public` for Cloudflare Pages.
+- Cloudflare Pages build command: `pnpm build:static`.
+- Cloudflare Pages output directory: `dist/public`.
+- `pnpm check`: run TypeScript checks.
+- `pnpm test`: run the existing test suite.
+
+The Cloudflare deployment is static; Supabase provides sign-in and shared data. The user connects GitHub and deploys to Cloudflare themselves. This project is set up to launch empty and does not seed stories or chapters.
