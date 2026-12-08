@@ -262,3 +262,64 @@ html { scroll-behavior: auto; scroll-padding-top: 0; }
   .static-page .reader-page { padding-right: 12px; padding-left: 12px; }
   .static-page .story-card .story-cover { height: 155px; }
 }
+
+/* Kobo button/text rendering: avoid inline-flex centering and transparent
+   controls, both of which render inconsistently in older WebKit. */
+@media screen and (max-width: 900px) {
+  .static-page .button {
+    display: inline-block !important;
+    height: auto;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid #d8cec3;
+    border-radius: 9px;
+    background: #f0ece6;
+    color: #292624;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 42px;
+    text-align: center;
+    text-decoration: none;
+    vertical-align: middle;
+    white-space: normal;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .static-page .button > * { display: inline; vertical-align: middle; }
+  .static-page .button-dark, .static-page .button-coral {
+    border-color: #cf4f37;
+    background: #cf4f37;
+    color: #fff;
+  }
+  .static-page .button-dark { border-color: #292624; background: #292624; }
+  .static-page .button-outline { border-color: #c9bbae; background: #fffdf9; color: #292624; }
+  .static-page .button-quiet { border-color: #e1d9cf; background: #f0ece6; color: #3b3632; }
+  .static-page button:not(.button), .static-page .account-links button {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid #c9bbae;
+    border-radius: 8px;
+    background: #fffdf9;
+    color: #292624;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 14px;
+    line-height: 1.3;
+    text-align: center;
+    vertical-align: middle;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .static-page button:disabled, .static-page .button:disabled {
+    border-color: #d8d0c7;
+    background: #e9e4dd;
+    color: #756d65;
+    opacity: 1;
+  }
+  .static-page .account-links button { color: #9f4937; }
+  .static-page .detail-copy, .static-page .editor-card, .static-page .field-label,
+  .static-page .reading-copy, .static-page .chapter-row, .static-page .story-card-copy {
+    text-align: left;
+  }
+  .static-page .field-label { line-height: 1.45; }
+}
