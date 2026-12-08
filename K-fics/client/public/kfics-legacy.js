@@ -64,11 +64,119 @@
       });
     };
   }
-  function loadStory() { var root = $("[data-story-page]"); if (!root || !configured()) return; var id = param("id") || root.getAttribute("data-story-id"); request("/rest/v1/stories?select=*,profiles(display_name)&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) { if (error || !rows || !rows[0]) { if (error) notice(error.message, "error"); return; } var story = rows[0]; root.querySelector("[data-story-cover]").innerHTML = cover(story, false); root.querySelector("[data-story-genre]").textContent = story.genre + " · Published story"; root.querySelector("[data-story-title]").textContent = story.title; root.querySelector("[data-story-summary]").textContent = story.summary; root.querySelector("[data-story-author]").textContent = story.profiles && story.profiles.display_name ? story.profiles.display_name : "K-fics writer"; var links = root.querySelectorAll("[data-story-link]"), i; for (i = 0; i < links.length; i++) links[i].href = "/read?storyId=" + story.id; request("/rest/v1/chapters?select=id,title,chapter_order&story_id=eq." + story.id + "&order=chapter_order.asc", "GET", null, null, function (chapterError, chapters) { var list = root.querySelector(".chapter-list"), html = "", j; if (chapterError || !chapters) return; for (j = 0; j < chapters.length; j++) html += '<a class="chapter-row" href="/read?storyId=' + story.id + '&chapterId=' + chapters[j].id + '"><span class="chapter-number">' + (j + 1) + '</span><span class="chapter-title">' + esc(chapters[j].title) + '</span><span class="chapter-open">Read →</span></a>'; list.innerHTML = html || '<div class="empty-inline">No chapters have been published yet.</div>'; }); }); }
-  function loadReader() { var root = $("[data-reader-page]"); if (!root || !configured()) return; var storyId = param("storyId") || root.getAttribute("data-story-id"), chapterId = param("chapterId"), query = "/rest/v1/chapters?select=*,stories(title)&story_id=eq." + encodeURIComponent(storyId) + (chapterId ? "&id=eq." + encodeURIComponent(chapterId) : "") + "&order=chapter_order.asc&limit=1"; request(query, "GET", null, null, function (error, rows) { if (error || !rows || !rows[0]) { if (error) notice(error.message, "error"); return; } var chapter = rows[0], paragraphs = String(chapter.content || "").split(/\n\s*\n/), html = "", i; root.querySelector("[data-reader-story]").textContent = chapter.stories ? chapter.stories.title : "K-fics story"; root.querySelector("[data-reader-title]").textContent = chapter.title; for (i = 0; i < paragraphs.length; i++) html += "<p>" + esc(paragraphs[i]) + "</p>"; root.querySelector("[data-reader-copy]").innerHTML = html; }); }
+  function loadStory() {
+    var root = $("[data-story-page]");
+    if (!root) return;
+    var id = param("id");
+    if (!id) { notice("Choose a published story from the discovery shelf.", "message"); return; }
+    if (!configured()) { notice("Stories are unavailable right now.", "error"); return; }
+    request("/rest/v1/stories?select=*,profiles(display_name)&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
+      if (error || !rows || !rows[0]) { notice(error ? error.message : "This story could not be found.", "error"); return; }
+      var story = rows[0], author = story.profiles && story.profiles.display_name ? story.profiles.display_name : "";
+      root.querySelector("[data-story-cover]").innerHTML = cover(story, false);
+      root.querySelector("[data-story-genre]").textContent = story.genre || "";
+      root.querySelector("[data-story-title]").textContent = story.title || "Story";
+      root.querySelector("[data-story-summary]").textContent = story.summary || "";
+      document.title = (story.title || "Story") + " — K-fics";
+      var byline = $("[data-story-byline]", root);
+      if (author) { root.querySelector("[data-story-author]").textContent = author; if (byline) { byline.hidden = false; byline.style.display = ""; } }
+      var links = root.querySelectorAll("[data-story-link]"), i;
+      for (i = 0; i < links.length; i++) { links[i].href = "/read?storyId=" + encodeURIComponent(story.id); links[i].hidden = false; links[i].style.display = ""; }
+      request("/rest/v1/chapters?select=id,title,chapter_order&story_id=eq." + encodeURIComponent(story.id) + "&order=chapter_order.asc", "GET", null, null, function (chapterError, chapters) {
+        var list = root.querySelector(".chapter-list"), html = "", j, count = chapters ? chapters.length : 0;
+        var countBubble = $("[data-chapter-count]", root), chapterSummary = $("[data-story-chapters]", root);
+        if (countBubble) countBubble.textContent = String(count);
+        if (chapterSummary) chapterSummary.textContent = count + (count === 1 ? " chapter" : " chapters");
+        if (chapterError || !chapters) { notice(chapterError ? chapterError.message : "Chapters could not be loaded.", "error"); return; }
+        for (j = 0; j < chapters.length; j++) html += '<a class="chapter-row" href="/read?storyId=' + encodeURIComponent(story.id) + '&chapterId=' + encodeURIComponent(chapters[j].id) + '"><span class="chapter-number">' + (j + 1) + '</span><span class="chapter-title">' + esc(chapters[j].title) + '</span><span class="chapter-open">Read →</span></a>';
+        list.innerHTML = html || '<div class="empty-inline">No chapters have been published yet.</div>';
+      });
+    });
+  }
+  function loadReader() {
+    var root = $("[data-reader-page]");
+    if (!root) return;
+    var storyId = param("storyId"), chapterId = param("chapterId");
+    if (!storyId) { notice("Choose a chapter from a published story.", "message"); return; }
+    if (!configured()) { notice("Stories are unavailable right now.", "error"); return; }
+    var query = "/rest/v1/chapters?select=*,stories(title,author_id,profiles(display_name))&story_id=eq." + encodeURIComponent(storyId) + (chapterId ? "&id=eq." + encodeURIComponent(chapterId) : "") + "&order=chapter_order.asc&limit=1";
+    request(query, "GET", null, null, function (error, rows) {
+      if (error || !rows || !rows[0]) { notice(error ? error.message : "This chapter could not be found.", "error"); return; }
+      var chapter = rows[0], story = chapter.stories || {}, author = story.profiles && story.profiles.display_name ? story.profiles.display_name : "";
+      var paragraphs = String(chapter.content || "").split(/\n\s*\n/), html = "", i, order = Number(chapter.chapter_order) || 1;
+      root.querySelector("[data-reader-story]").textContent = story.title || "Story";
+      root.querySelector("[data-reader-title]").textContent = chapter.title || ("Chapter " + order);
+      root.querySelector("[data-reader-chapter-label]").textContent = "CHAPTER " + order;
+      root.querySelector("[data-reader-position]").textContent = "Chapter " + order;
+      document.title = (chapter.title || "Chapter") + " — " + (story.title || "K-fics");
+      var byline = $("[data-reader-byline]", root);
+      if (author) { root.querySelector("[data-reader-author]").textContent = author; if (byline) { byline.hidden = false; byline.style.display = ""; } }
+      var storyLinks = $$("[data-reader-story-link]", root);
+      for (i = 0; i < storyLinks.length; i++) { storyLinks[i].href = "/story?id=" + encodeURIComponent(story.id || storyId); storyLinks[i].hidden = false; storyLinks[i].style.display = ""; }
+      for (i = 0; i < paragraphs.length; i++) if (paragraphs[i].trim()) html += "<p>" + esc(paragraphs[i]) + "</p>";
+      root.querySelector("[data-reader-copy]").innerHTML = html;
+    });
+  }
   function loadLibrary() { var root = $("[data-library-page]"); if (!root || !session || !configured()) return; request("/rest/v1/library_entries?select=story_id,stories(*)&user_id=eq." + session.user.id + "&order=updated_at.desc", "GET", null, null, function (error, entries) { if (error || !entries || !entries.length) return; var grid = document.createElement("div"); grid.className = "library-list"; var html = "", i, story; for (i = 0; i < entries.length; i++) { story = entries[i].stories || {}; html += '<a class="library-card" href="/story?id=' + entries[i].story_id + '">' + cover(story, true) + '<div class="library-card-copy"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title || "Saved story") + '</h3><p>' + esc(story.summary || "") + '</p><div class="library-meta">Saved to your library</div></div><span class="chapter-open">Open →</span></a>'; } grid.innerHTML = html; root.querySelector(".empty-shelf").parentNode.replaceChild(grid, root.querySelector(".empty-shelf")); }); }
-  function accountMode(form, mode) { var signup = mode === "signup", title = $(".account-card h1"), intro = $(".account-card > p"), submit = $(".account-submit"), switcher = $(".account-links button:first-child"); if (!title) return; title.textContent = signup ? "Make your corner." : "Your corner awaits."; intro.textContent = signup ? "Create an account to save stories, track your reading, and start writing." : "Sign in to keep your library close and continue writing whenever inspiration calls."; submit.textContent = signup ? "Create account →" : "Sign in →"; switcher.textContent = signup ? "Already have an account? Sign in" : "Create an account"; }
-  function handleAccount(form) { var mode = param("mode") === "signup" ? "signup" : "signin"; accountMode(form, mode); $(".account-links button:first-child").onclick = function () { mode = mode === "signup" ? "signin" : "signup"; accountMode(form, mode);  }; $(".account-links button:last-child").onclick = function () { var email = form.elements.email.value; if (!email) { notice("Enter your email first.", "error"); return; } request("/auth/v1/recover", "POST", { email: email }, null, function (error) { notice(error ? error.message : "Check your email for a reset link.", error ? "error" : "message"); }); }; form.onsubmit = function (event) { event.preventDefault(); var email = form.elements.email.value, password = form.elements.password.value, endpoint = mode === "signup" ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password"; request(endpoint, "POST", { email: email, password: password }, null, function (error, body) { if (error) { notice(error.message, "error"); return; } if (mode === "signup" && !body.access_token) { notice("Account created. Check your email to confirm it, then sign in.", "message"); mode = "signin"; accountMode(form, mode); return; } saveSession(body); authUi(); notice("Signed in. Your K-fics corner is ready.", "message"); window.setTimeout(function () { window.location.href = "/"; }, 500); }); }; }
+  function accountMode(form, mode) {
+    var signup = mode === "signup", title = $(".account-card h1"), intro = $(".account-card > p"), submit = $(".account-submit", form), switcher = $(".account-links button:first-child"), nameLabel = $("[data-username-field]", form), nameInput = form.elements.username;
+    if (!title) return;
+    title.textContent = signup ? "Make your corner." : "Your corner awaits.";
+    intro.textContent = signup ? "Create an account to save stories, track your reading, and start writing." : "Sign in to keep your library close and continue writing whenever inspiration calls.";
+    submit.textContent = signup ? "Create account →" : "Sign in →";
+    switcher.textContent = signup ? "Already have an account? Sign in" : "Create an account";
+    if (nameLabel) nameLabel.style.display = signup ? "" : "none";
+    if (nameInput) nameInput.required = signup;
+  }
+  function handleAccount(form) {
+    var mode = param("mode") === "signup" ? "signup" : "signin";
+    accountMode(form, mode);
+    $(".account-links button:first-child").onclick = function () { mode = mode === "signup" ? "signin" : "signup"; accountMode(form, mode); };
+    $(".account-links button:last-child").onclick = function () { var email = form.elements.email.value; if (!email) { notice("Enter your email first.", "error"); return; } request("/auth/v1/recover", "POST", { email: email }, null, function (error) { notice(error ? error.message : "Check your email for a reset link.", error ? "error" : "message"); }); };
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var email = form.elements.email.value, password = form.elements.password.value, endpoint = mode === "signup" ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password", payload = { email: email, password: password };
+      if (mode === "signup") {
+        var username = String(form.elements.username.value || "").trim();
+        if (!username) { notice("Choose a username before creating your account.", "error"); return; }
+        payload.data = { username: username, display_name: username };
+      }
+      request(endpoint, "POST", payload, null, function (error, body) {
+        if (error) { notice(error.message, "error"); return; }
+        if (mode === "signup" && !body.access_token) { notice("Account created. Check your email to confirm it, then sign in.", "message"); mode = "signin"; accountMode(form, mode); return; }
+        saveSession(body); authUi(); notice("Signed in. Your K-fics corner is ready.", "message"); window.setTimeout(function () { window.location.href = "/"; }, 500);
+      });
+    };
+  }
+  function accountUi() {
+    var form = $(".account-form"), profileForm = $("[data-profile-form]"), links = $(".account-links");
+    if (!profileForm) return;
+    if (form) form.style.display = session ? "none" : "";
+    profileForm.style.display = session ? "" : "none";
+    if (links) links.style.display = session ? "none" : "";
+    if (session) { $(".section-kicker").textContent = "YOUR PROFILE"; $(".account-card h1").textContent = "Your username."; $(".account-card > p").textContent = "This name appears as the author on every story you write."; }
+  }
+  function handleProfile(form) {
+    if (!session || !session.user) return;
+    var input = form.elements.display_name, user = session.user, metadata = user.user_metadata || {}, metadataName = String(metadata.username || metadata.display_name || "").trim(), emailName = String(user.email || "").split("@")[0], currentPath = "/rest/v1/profiles?select=display_name&id=eq." + encodeURIComponent(user.id);
+    request(currentPath, "GET", null, null, function (error, rows) {
+      if (error) { notice(error.message, "error"); return; }
+      var current = rows && rows[0] ? String(rows[0].display_name || "") : "";
+      if (metadataName && (!current || current === emailName || current === "K-fics reader")) {
+        request("/rest/v1/profiles?id=eq." + encodeURIComponent(user.id), "PATCH", { display_name: metadataName }, null, function (updateError) {
+          if (updateError) notice(updateError.message, "error"); else input.value = metadataName;
+        });
+      } else input.value = current || metadataName || emailName || "";
+    });
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var displayName = String(input.value || "").trim();
+      if (!displayName) { notice("Enter a username first.", "error"); return; }
+      request("/rest/v1/profiles?id=eq." + encodeURIComponent(user.id), "PATCH", { display_name: displayName }, null, function (error) {
+        notice(error ? error.message : "Username saved. It will appear on your stories.", error ? "error" : "message");
+      });
+    };
+  }
   function handleWrite(form) {
     var publish = $("[data-publish-story]"), picker = $("[data-existing-story]", form), chapterCount = 0, storyId = "", selectedStatus = "draft";
     var chapterCountLabel = $("[data-chapter-count]"), chapterHeading = $("[data-chapter-heading]"), chapterHelp = $("[data-chapter-help]"), savedList = $("[data-saved-chapters]"), saveButton = form.querySelector('button[type="submit"]');
@@ -176,6 +284,6 @@
     loadWriterStories(); updateChapterUi();
   }
   function wireSearch() { var forms = $$(".top-search-wrap, .browse-search"), i; for (i = 0; i < forms.length; i++) forms[i].onsubmit = function (event) { event.preventDefault(); var text = this.querySelector("input").value.toLowerCase(), cards = $$("[data-story-card]"), j; for (j = 0; j < cards.length; j++) cards[j].style.display = !text || cards[j].getAttribute("data-search").indexOf(text) >= 0 ? "" : "none"; }; }
-  function init() { authUi(); if (!configured()) return; loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireRefresh(); var account = $(".account-form"), writer = $("form[data-write-form]"); if (account) handleAccount(account); if (writer) handleWrite(writer); }
+  function init() { authUi(); accountUi(); if (!configured()) return; loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireRefresh(); var account = $(".account-form:not([data-profile-form])"), profile = $("[data-profile-form]"), writer = $("form[data-write-form]"); if (account) handleAccount(account); if (profile) handleProfile(profile); if (writer) handleWrite(writer); }
   init();
 }());
