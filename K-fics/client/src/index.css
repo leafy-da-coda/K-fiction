@@ -184,3 +184,81 @@ html { scroll-behavior: auto; scroll-padding-top: 0; }
   .static-page .editor-top h1 { font-size: 28px; }
   .static-page .publish-bar { padding: 11px; }
 }
+
+/* Final Kobo fallback: old e-reader WebKit needs ordinary document flow,
+   simple block/inline layouts, and controls that do not depend on fixed bars. */
+@media screen and (max-width: 900px) {
+  .static-page, .static-page body, .static-page .app-frame { width: 100%; min-width: 0; max-width: 100%; }
+  .static-page, .static-page * { box-sizing: border-box; }
+  .static-page { overflow-x: hidden; }
+  .static-page .topbar { position: static !important; display: block !important; height: auto; min-height: 0; padding: 12px; background: #fbf8f2; }
+  .static-page .brand { display: inline-block; vertical-align: middle; }
+  .static-page .top-search-wrap { display: block; width: 100%; max-width: none; height: 44px; margin: 10px 0; }
+  .static-page .top-actions { display: block !important; margin: 8px 0 0; }
+  .static-page .top-actions > .button, .static-page .top-actions > a.button { display: inline-block !important; min-height: 44px; margin: 4px 6px 4px 0; padding: 11px 13px; }
+  .static-page .body-layout { display: block; width: 100%; min-height: 0; }
+  .static-page .side-rail { display: none !important; }
+  .static-page .main-area { display: block; width: 100%; min-width: 0; padding: 12px 12px 24px; }
+  .static-page .mobile-tabs { position: static !important; display: block !important; height: auto; padding: 8px 4px; text-align: center; background: #fffdf9; }
+  .static-page .mobile-tabs a { display: inline-block; width: 23%; min-height: 44px; padding: 8px 2px; vertical-align: top; }
+  .static-page .site-footer { display: block; padding: 12px 14px 22px; }
+  .static-page .site-footer span { display: inline-block; margin: 0 10px 4px 0; }
+
+  .static-page .welcome-strip, .static-page .section-heading, .static-page .browse-controls,
+  .static-page .hero-panel, .static-page .value-row, .static-page .story-grid,
+  .static-page .story-detail, .static-page .detail-actions, .static-page .reader-topline,
+  .static-page .page-title-row, .static-page .editor-top, .static-page .publish-bar,
+  .static-page .writer-callout, .static-page .library-card { display: block !important; }
+  .static-page .welcome-strip > *, .static-page .section-heading > *, .static-page .reader-topline > *,
+  .static-page .page-title-row > *, .static-page .editor-top > *, .static-page .publish-bar > *,
+  .static-page .writer-callout > *, .static-page .library-card > * { display: block; margin: 7px 0; }
+  .static-page .hero-panel { min-height: 490px; padding: 28px 20px 210px; }
+  .static-page .hero-left { width: 100%; max-width: none; }
+  .static-page .hero-panel h1 { font-size: 44px; }
+  .static-page .hero-art { top: auto; right: 0; bottom: 0; left: 0; height: 190px; }
+  .static-page .value-row { padding: 14px 0; }
+  .static-page .value-row > div { display: block; margin: 12px 0; }
+  .static-page .value-number { display: inline-block; width: 38px; vertical-align: top; }
+  .static-page .value-row > div > span:last-child { display: inline-block; vertical-align: top; }
+  .static-page .shelf-actions { display: block; margin-top: 10px; text-align: left; }
+  .static-page .refresh-stories { min-height: 44px; margin: 8px 0; padding: 10px 16px; }
+  .static-page .refresh-status { display: block; min-height: 1.4em; }
+  .static-page .genre-list { display: block; white-space: normal; overflow: visible; }
+  .static-page .genre-chip { display: inline-block; min-height: 42px; margin: 4px 3px 4px 0; padding: 10px 12px; }
+  .static-page .browse-search { display: block; width: 100%; height: 44px; margin: 8px 0; }
+  .static-page .story-card { display: block; width: 100%; margin: 12px 0; }
+  .static-page .story-card .story-cover { height: 180px; }
+  .static-page .detail-cover { display: block; text-align: center; }
+  .static-page .detail-copy { display: block; padding-top: 14px; text-align: left; }
+  .static-page .detail-actions .button, .static-page .reader-end-actions .button { display: inline-block; min-height: 44px; margin: 5px 5px 5px 0; }
+  .static-page .reader-page { width: auto; max-width: 100%; margin: 10px 0 30px; padding: 14px 16px 28px; }
+  .static-page .reader-heading h1 { overflow-wrap: break-word; word-wrap: break-word; }
+  .static-page .reading-copy { width: 100%; max-width: 100%; overflow-wrap: break-word; word-wrap: break-word; font-size: 18px; line-height: 1.7; }
+  .static-page .editor-wrap, .static-page .page-wrap { width: auto; max-width: 100%; margin: 10px 0 30px; }
+  .static-page .editor-card { padding: 13px 12px; }
+  .static-page .editor-card-head { display: block; }
+  .static-page .editor-card-head > * { display: block; margin: 5px 0; }
+  .static-page .publish-bar button, .static-page .publish-bar .button { min-height: 46px; margin: 8px 8px 0 0; padding: 10px 14px; }
+  .static-page .field-label { display: block; margin-bottom: 16px; }
+  .static-page .field-label input, .static-page .field-label textarea, .static-page .field-label select { display: block; width: 100%; min-height: 44px; margin-top: 7px; font-size: 16px; }
+  .static-page button, .static-page a.button, .static-page input, .static-page select, .static-page textarea { max-width: 100%; }
+  .static-page button, .static-page a.button { min-height: 44px; }
+  .static-page .form-bottom { display: block; }
+  .static-page .form-bottom > * { display: block; margin: 4px 0; }
+  .static-page .draft-chapters > div { display: block; padding: 10px 4px; }
+  .static-page .draft-chapters > div span { display: inline-block; min-width: 38px; }
+  .static-page .account-links { display: block; }
+  .static-page .account-links > * { display: inline-block; margin: 4px 8px 4px 0; }
+}
+
+@media screen and (max-width: 520px) {
+  .static-page .main-area { padding-right: 9px; padding-left: 9px; }
+  .static-page .hero-panel { min-height: 510px; }
+  .static-page .hero-panel h1 { font-size: 40px; }
+  .static-page .story-detail { padding: 12px; }
+  .static-page .detail-cover .story-cover { width: 145px; height: 195px; margin: 0 auto; }
+  .static-page .detail-actions .button, .static-page .reader-end-actions .button,
+  .static-page .publish-bar button, .static-page .publish-bar .button { display: block; width: 100%; margin: 8px 0 0; text-align: center; }
+  .static-page .reader-page { padding-right: 12px; padding-left: 12px; }
+  .static-page .story-card .story-cover { height: 155px; }
+}
