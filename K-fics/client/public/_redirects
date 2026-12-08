@@ -1,1 +1,6 @@
+/account /account.html 200
+/story /story.html 200
+/read /read.html 200
+/write /write.html 200
+/library /library.html 200
 /* /index.html 200

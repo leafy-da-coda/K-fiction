@@ -39,7 +39,7 @@ function storyCover(story, small = false) {
   return `<div class="story-cover cover-${style}${small ? " cover-small" : ""}"><span class="cover-letter">${escapeHtml((story.title || "K").slice(0, 1).toUpperCase())}</span><span class="cover-ornament">✦</span><span class="cover-baseline">${escapeHtml(story.title || "K-FICS")}</span></div>`;
 }
 function storyCard(story) {
-  return `<a class="story-card" href="/story.html?id=${encodeURIComponent(story.id)}" data-story-card data-search="${escapeHtml(`${story.title} ${story.summary} ${story.genre}`.toLowerCase())}">${storyCover(story)}<div class="story-card-copy"><span class="eyebrow">${escapeHtml(story.genre || "Story")}</span><h3>${escapeHtml(story.title)}</h3><p>${escapeHtml(story.summary || "A story from the K-fics shelf.")}</p><div class="story-meta"><span>${formatDate(story.updated_at)}</span><span>Read →</span></div></div></a>`;
+  return `<a class="story-card" href="/story?id=${encodeURIComponent(story.id)}" data-story-card data-search="${escapeHtml(`${story.title} ${story.summary} ${story.genre}`.toLowerCase())}">${storyCover(story)}<div class="story-card-copy"><span class="eyebrow">${escapeHtml(story.genre || "Story")}</span><h3>${escapeHtml(story.title)}</h3><p>${escapeHtml(story.summary || "A story from the K-fics shelf.")}</p><div class="story-meta"><span>${formatDate(story.updated_at)}</span><span>Read →</span></div></div></a>`;
 }
 async function loadStories() {
   return api("/rest/v1/stories?select=*,profiles(display_name)&status=eq.published&order=updated_at.desc");
@@ -75,10 +75,10 @@ async function loadStory() {
     root.querySelector("[data-story-title]").textContent = story.title;
     root.querySelector("[data-story-summary]").textContent = story.summary;
     root.querySelector("[data-story-author]").textContent = story.profiles?.display_name || "K-fics writer";
-    root.querySelectorAll("[data-story-link]").forEach(link => { link.href = `/read.html?storyId=${story.id}`; });
+    root.querySelectorAll("[data-story-link]").forEach(link => { link.href = `/read?storyId=${story.id}`; });
     const chapters = await api(`/rest/v1/chapters?select=id,title,chapter_order&story_id=eq.${story.id}&order=chapter_order.asc`);
     const list = root.querySelector(".chapter-list");
-    list.innerHTML = chapters.length ? chapters.map((chapter, index) => `<a class="chapter-row" href="/read.html?storyId=${story.id}&chapterId=${chapter.id}"><span class="chapter-number">${String(index + 1).padStart(2, "0")}</span><span class="chapter-title">${escapeHtml(chapter.title)}</span><span class="chapter-open">Read →</span></a>`).join("") : `<div class="empty-inline">No chapters have been published yet.</div>`;
+    list.innerHTML = chapters.length ? chapters.map((chapter, index) => `<a class="chapter-row" href="/read?storyId=${story.id}&chapterId=${chapter.id}"><span class="chapter-number">${String(index + 1).padStart(2, "0")}</span><span class="chapter-title">${escapeHtml(chapter.title)}</span><span class="chapter-open">Read →</span></a>`).join("") : `<div class="empty-inline">No chapters have been published yet.</div>`;
   } catch (error) { notice(error.message, "error"); }
 }
 async function loadReader() {
@@ -93,7 +93,7 @@ async function loadReader() {
     root.querySelector("[data-reader-story]").textContent = chapter.stories?.title || "K-fics story";
     root.querySelector("[data-reader-title]").textContent = chapter.title;
     root.querySelector("[data-reader-copy]").innerHTML = chapter.content.split(/\n\s*\n/).map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join("");
-    root.querySelectorAll("[data-story-link]").forEach(link => { link.href = `/story.html?id=${storyId}`; });
+    root.querySelectorAll("[data-story-link]").forEach(link => { link.href = `/story?id=${storyId}`; });
     if (state.session) await api(`/rest/v1/library_entries?on_conflict=user_id,story_id`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ user_id: state.session.user.id, story_id: Number(storyId), progress_chapter_id: chapter.id }) }).catch(() => {});
   } catch (error) { notice(error.message, "error"); }
 }
@@ -106,18 +106,18 @@ async function loadLibrary() {
     const shelf = root.querySelector(".empty-shelf");
     if (!entries.length) return;
     const grid = document.createElement("div"); grid.className = "library-list";
-    grid.innerHTML = entries.map(entry => `<a class="library-card" href="/story.html?id=${entry.story_id}">${storyCover(entry.stories || {}, true)}<div class="library-card-copy"><span class="eyebrow">${escapeHtml(entry.stories?.genre || "Story")}</span><h3>${escapeHtml(entry.stories?.title || "Saved story")}</h3><p>${escapeHtml(entry.stories?.summary || "")}</p><div class="library-meta">Saved to your library</div></div><span class="chapter-open">Open →</span></a>`).join("");
+    grid.innerHTML = entries.map(entry => `<a class="library-card" href="/story?id=${entry.story_id}">${storyCover(entry.stories || {}, true)}<div class="library-card-copy"><span class="eyebrow">${escapeHtml(entry.stories?.genre || "Story")}</span><h3>${escapeHtml(entry.stories?.title || "Saved story")}</h3><p>${escapeHtml(entry.stories?.summary || "")}</p><div class="library-meta">Saved to your library</div></div><span class="chapter-open">Open →</span></a>`).join("");
     shelf.replaceWith(grid);
   } catch (error) { notice(error.message, "error"); }
 }
 function updateAuthUi() {
   document.querySelectorAll(".top-actions").forEach(nav => {
-    const signIn = nav.querySelector('a[href="/account.html"]');
+    const signIn = nav.querySelector('a[href="/account"]');
     const primary = nav.querySelector(".top-write");
     if (signIn && signIn.textContent.toLowerCase().includes("sign in")) signIn.hidden = Boolean(state.session);
     if (primary) {
       primary.textContent = state.session ? "Write a story" : "Create account";
-      primary.href = state.session ? "/write.html" : "/account.html?mode=signup";
+      primary.href = state.session ? "/write" : "/account?mode=signup";
       primary.dataset.accountMode = state.session ? "" : "signup";
     }
     if (state.session && !nav.querySelector("[data-signout]")) {
@@ -149,7 +149,7 @@ async function handleAccount(form) {
   renderAccountMode(mode);
   const switcher = document.querySelector(".account-links button:first-child");
   const forgot = document.querySelector(".account-links button:last-child");
-  switcher?.addEventListener("click", () => { mode = mode === "signup" ? "signin" : "signup"; renderAccountMode(mode); history.replaceState({}, "", `/account.html?mode=${mode}`); });
+  switcher?.addEventListener("click", () => { mode = mode === "signup" ? "signin" : "signup"; renderAccountMode(mode); history.replaceState({}, "", `/account?mode=${mode}`); });
   forgot?.addEventListener("click", async () => {
     const email = form.elements.email.value.trim();
     if (!email) { notice("Enter your email first, then choose forgot password.", "error"); return; }
@@ -167,7 +167,7 @@ async function handleAccount(form) {
       if (!response.ok) throw new Error(body.error_description || body.msg || body.message || (mode === "signup" ? "Unable to create the account." : "Unable to sign in."));
       if (mode === "signup" && !body.access_token) {
         notice("Account created. Check your email to confirm it, then sign in.", "message");
-        mode = "signin"; renderAccountMode(mode); history.replaceState({}, "", "/account.html");
+        mode = "signin"; renderAccountMode(mode); history.replaceState({}, "", "/account");
       } else {
         saveSession(body); updateAuthUi(); notice("Signed in. Your K-fics corner is ready.", "message");
         setTimeout(() => { location.href = "/"; }, 500);
