@@ -110,17 +110,68 @@ async function loadLibrary() {
     shelf.replaceWith(grid);
   } catch (error) { notice(error.message, "error"); }
 }
+function updateAuthUi() {
+  document.querySelectorAll(".top-actions").forEach(nav => {
+    const signIn = nav.querySelector('a[href="/account.html"]');
+    const primary = nav.querySelector(".top-write");
+    if (signIn && signIn.textContent.toLowerCase().includes("sign in")) signIn.hidden = Boolean(state.session);
+    if (primary) {
+      primary.textContent = state.session ? "Write a story" : "Create account";
+      primary.href = state.session ? "/write.html" : "/account.html?mode=signup";
+      primary.dataset.accountMode = state.session ? "" : "signup";
+    }
+    if (state.session && !nav.querySelector("[data-signout]")) {
+      const signOut = document.createElement("button");
+      signOut.className = "button button-quiet";
+      signOut.type = "button";
+      signOut.dataset.signout = "";
+      signOut.textContent = "Sign out";
+      signOut.addEventListener("click", () => { saveSession(null); location.reload(); });
+      nav.append(signOut);
+    }
+  });
+}
+function renderAccountMode(mode) {
+  const signup = mode === "signup";
+  const title = document.querySelector(".account-card h1");
+  const intro = document.querySelector(".account-card > p");
+  const submit = document.querySelector(".account-submit");
+  const switcher = document.querySelector(".account-links button:first-child");
+  if (!title || !intro || !submit || !switcher) return;
+  title.textContent = signup ? "Make your corner." : "Your corner awaits.";
+  intro.textContent = signup ? "Create an account to save stories, track your reading, and start writing." : "Sign in to keep your library close and continue writing whenever inspiration calls.";
+  submit.textContent = signup ? "Create account →" : "Sign in →";
+  switcher.textContent = signup ? "Already have an account? Sign in" : "Create an account";
+  document.querySelector(".account-card")?.classList.toggle("signup-mode", signup);
+}
 async function handleAccount(form) {
+  let mode = qs("mode") === "signup" ? "signup" : "signin";
+  renderAccountMode(mode);
+  const switcher = document.querySelector(".account-links button:first-child");
+  const forgot = document.querySelector(".account-links button:last-child");
+  switcher?.addEventListener("click", () => { mode = mode === "signup" ? "signin" : "signup"; renderAccountMode(mode); history.replaceState({}, "", `/account.html?mode=${mode}`); });
+  forgot?.addEventListener("click", async () => {
+    const email = form.elements.email.value.trim();
+    if (!email) { notice("Enter your email first, then choose forgot password.", "error"); return; }
+    try { await api("/auth/v1/recover", { method: "POST", body: JSON.stringify({ email }) }); notice("If that email has a K-fics account, a reset link is on its way.", "message"); }
+    catch (error) { notice(error.message, "error"); }
+  });
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const email = form.elements.email.value.trim();
     const password = form.elements.password.value;
     try {
-      const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: "POST", headers: headers(), body: JSON.stringify({ email, password }) });
+      const endpoint = mode === "signup" ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password";
+      const response = await fetch(`${SUPABASE_URL}${endpoint}`, { method: "POST", headers: headers(), body: JSON.stringify({ email, password }) });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error_description || body.msg || "Unable to sign in.");
-      saveSession(body); notice("Signed in. Your K-fics corner is ready.", "message");
-      setTimeout(() => { location.href = "/"; }, 500);
+      if (!response.ok) throw new Error(body.error_description || body.msg || body.message || (mode === "signup" ? "Unable to create the account." : "Unable to sign in."));
+      if (mode === "signup" && !body.access_token) {
+        notice("Account created. Check your email to confirm it, then sign in.", "message");
+        mode = "signin"; renderAccountMode(mode); history.replaceState({}, "", "/account.html");
+      } else {
+        saveSession(body); updateAuthUi(); notice("Signed in. Your K-fics corner is ready.", "message");
+        setTimeout(() => { location.href = "/"; }, 500);
+      }
     } catch (error) { notice(error.message, "error"); }
   });
 }
@@ -153,6 +204,7 @@ function wireLibrarySaves() {
   document.querySelectorAll("[data-save-story]").forEach(link => link.addEventListener("click", event => { event.preventDefault(); saveStoryFromLink(link); }));
 }
 function init() {
+  updateAuthUi();
   if (!configured()) return;
   loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireLibrarySaves();
   const account = document.querySelector(".account-form"); if (account) handleAccount(account);
