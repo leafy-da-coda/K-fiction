@@ -27,3 +27,11 @@ img, svg { max-width: 100%; }
 .static-page .story-card:hover, .static-page .button:hover:not(:disabled) { transform: none; box-shadow: none; }
 .static-page .mobile-tabs a { text-align: center; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Kobo e-ink scrolling: keep the document flow stable while the browser chrome changes. */
+.static-page { min-height: 0; overflow-x: hidden; }
+.static-page .topbar { position: relative; top: auto; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.static-page .body-layout { min-height: 0; }
+.static-page .mobile-tabs { position: relative; bottom: auto; }
+.static-page .empty-shelf { contain: layout; }
+html { scroll-behavior: auto; scroll-padding-top: 0; }
