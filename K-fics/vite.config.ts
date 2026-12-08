@@ -165,6 +165,16 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        index: path.resolve(import.meta.dirname, "client/index.html"),
+        story: path.resolve(import.meta.dirname, "client/story.html"),
+        read: path.resolve(import.meta.dirname, "client/read.html"),
+        write: path.resolve(import.meta.dirname, "client/write.html"),
+        library: path.resolve(import.meta.dirname, "client/library.html"),
+        account: path.resolve(import.meta.dirname, "client/account.html"),
+      },
+    },
   },
   server: {
     host: true,

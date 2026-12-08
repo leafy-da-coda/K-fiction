@@ -1,5 +1,3 @@
-@import "tailwindcss";
-@import "tw-animate-css";
 
 :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#292624;background:#fbf8f2;font-synthesis:none;text-rendering:optimizeLegibility;--ink:#292624;--muted:#8b8178;--coral:#e96448;--coral-dark:#cf4f37;--paper:#fbf8f2;--card:#fffdf9;--line:#e9e1d7;--olive:#586b5c;--serif:Georgia,'Times New Roman',serif;--radius:16px}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;min-width:320px;background:var(--paper);color:var(--ink);font-size:14px}a{color:inherit;text-decoration:none}button,input,textarea,select{font:inherit}button{color:inherit}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #e9644866;outline-offset:2px}::selection{background:#f4c7b7}
@@ -19,3 +17,13 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 .account-card{margin:45px auto}.account-form{width:100%;text-align:left;margin-top:10px}.account-form .field-label{font-size:11px}.account-form .field-label input{min-height:43px}.account-submit{width:100%;margin:5px 0 0}.account-links{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;width:100%;margin-top:15px}.account-links button{border:0;background:transparent;color:#bd5c45;font-size:11px;font-weight:600;cursor:pointer;padding:4px}.account-links button:hover{text-decoration:underline}.account-error,.account-message{width:100%;padding:10px 12px;border-radius:8px;font-size:11px;line-height:1.55;margin:0 0 12px}.account-error{background:#fff0ed;color:#a53e2c;border:1px solid #f0c4ba}.account-message{background:#edf2e9;color:#52694b;border:1px solid #d5e0cd}.account-card>.text-link{display:inline-flex;align-items:center;gap:5px}
+
+/* Static/Kobo-friendly adjustments: no scripts, no framework runtime, readable on narrow e-ink screens. */
+html, body { -webkit-text-size-adjust: 100%; }
+img, svg { max-width: 100%; }
+.static-page { min-height: 100vh; }
+.static-page .button, .static-page .rail-link, .static-page .mobile-tabs a { cursor: pointer; }
+.static-page .story-card, .static-page .button, .static-page .rail-link { transition: none; }
+.static-page .story-card:hover, .static-page .button:hover:not(:disabled) { transform: none; box-shadow: none; }
+.static-page .mobile-tabs a { text-align: center; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
