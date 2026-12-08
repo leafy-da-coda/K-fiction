@@ -22,7 +22,7 @@
   function notice(message, kind) { var box = $("[data-notice]"); if (!box) { box = document.createElement("div"); box.setAttribute("data-notice", ""); var main = $("main"); if (main) main.insertBefore(box, main.firstChild); } box.className = "account-" + (kind || "message"); box.textContent = message; }
   function authUi() {
     var navs = $$(".top-actions"), i, nav, signIn, primary, out;
-    for (i = 0; i < navs.length; i++) { nav = navs[i]; signIn = nav.querySelector('a[href="/account"]'); primary = nav.querySelector(".top-write"); if (signIn && signIn.textContent.toLowerCase().indexOf("sign in") >= 0) signIn.style.display = session ? "none" : ""; if (primary) { primary.textContent = session ? "Write a story" : "Create account"; primary.href = session ? "/write" : "/account?mode=signup"; } if (session && !nav.querySelector("[data-signout]")) { out = document.createElement("button"); out.className = "button button-quiet"; out.type = "button"; out.setAttribute("data-signout", ""); out.textContent = "Sign out"; out.onclick = function () { saveSession(null); window.location.reload(); }; nav.appendChild(out); } }
+    for (i = 0; i < navs.length; i++) { nav = navs[i]; signIn = nav.querySelector('a[href="/account"]'); primary = nav.querySelector(".top-write"); if (signIn && signIn.textContent.toLowerCase().indexOf("sign in") >= 0) signIn.style.display = session ? "none" : ""; if (primary) { primary.textContent = session ? "Write a story" : "Create account"; primary.href = session ? "/write?v=bc23d1d" : "/account?mode=signup"; } if (session && !nav.querySelector("[data-signout]")) { out = document.createElement("button"); out.className = "button button-quiet"; out.type = "button"; out.setAttribute("data-signout", ""); out.textContent = "Sign out"; out.onclick = function () { saveSession(null); window.location.reload(); }; nav.appendChild(out); } }
   }
   function cover(story, small) { var style = /^(coral|sage|blue|plum|gold)$/.test(story.cover_style) ? story.cover_style : "coral"; return '<div class="story-cover cover-' + style + (small ? " cover-small" : "") + '"><span class="cover-letter">' + esc((story.title || "K").charAt(0).toUpperCase()) + '</span><span class="cover-ornament">✦</span><span class="cover-baseline">' + esc(story.title || "K-FICS") + "</span></div>"; }
   function loadHome(done) {
@@ -35,7 +35,7 @@
       if (!stories.length) {
         if (grid) {
           shelf = document.createElement("div"); shelf.className = "empty-shelf";
-          shelf.innerHTML = '<div class="empty-shelf-mark">♧</div><span class="section-kicker">A BLANK SHELF, FOR NOW</span><h3>The first story starts with you.</h3><p>There are no published stories here yet. Be the person who puts the first one on the shelf.</p><a class="button button-coral" href="/write">Write the first story <span>→</span></a>';
+          shelf.innerHTML = '<div class="empty-shelf-mark">♧</div><span class="section-kicker">A BLANK SHELF, FOR NOW</span><h3>The first story starts with you.</h3><p>There are no published stories here yet. Be the person who puts the first one on the shelf.</p><a class="button button-coral" href="/write?v=bc23d1d">Write the first story <span>→</span></a>';
           grid.parentNode.replaceChild(shelf, grid);
         }
         if (done) done(null, stories);
