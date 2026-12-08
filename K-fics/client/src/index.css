@@ -35,3 +35,21 @@ img, svg { max-width: 100%; }
 .static-page .mobile-tabs { position: relative; bottom: auto; }
 .static-page .empty-shelf { contain: layout; }
 html { scroll-behavior: auto; scroll-padding-top: 0; }
+
+/* Strict Kobo mode: prefer predictable document flow over animated/viewport-sensitive layout. */
+@media (max-width: 800px) {
+  html, body { width: 100%; min-width: 0; overflow-x: hidden; }
+  body, button, input, textarea, select { text-size-adjust: none; -webkit-text-size-adjust: none; }
+  *, *::before, *::after { animation: none !important; transition: none !important; transform: none !important; will-change: auto !important; }
+  .static-page .topbar, .static-page .mobile-tabs { position: relative !important; top: auto !important; right: auto !important; bottom: auto !important; left: auto !important; }
+  .static-page .topbar { height: auto; min-height: 64px; padding: 12px 15px; flex-wrap: wrap; }
+  .static-page .body-layout { display: block; min-height: 0; }
+  .static-page .side-rail { display: none; }
+  .static-page .main-area { width: 100%; padding: 14px 15px 30px; }
+  .static-page .site-footer { padding: 14px 16px 30px; }
+  .static-page .hero-panel { min-height: 490px; }
+  .static-page .hero-panel h1 { font-size: 44px; }
+  .static-page .hero-art { transform: none !important; }
+  .static-page .empty-shelf { contain: none; }
+  .static-page .story-card:hover, .static-page .button:hover:not(:disabled) { transform: none !important; box-shadow: none !important; }
+}
