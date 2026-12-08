@@ -20,3 +20,14 @@ For the full beginner steps, see [`SUPABASE_CLOUDFLARE_SETUP.md`](./SUPABASE_CLO
 - `pnpm test`: run the existing test suite.
 
 The Cloudflare deployment is static; Supabase provides sign-in and shared data. The user connects GitHub and deploys to Cloudflare themselves. This project is set up to launch empty and does not seed stories or chapters.
+
+## Kobo-friendly client
+
+The client is intentionally built from semantic HTML, the existing CSS system, and a small vanilla JavaScript module at `client/src/kfics.js`. It does not use React or TypeScript. The module talks directly to Supabase Auth and the PostgREST API using the browser-safe publishable key.
+
+Set these build variables before running `pnpm build:static`:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+With those values present, the client supports sign-in, published-story loading, search/filtering, story and chapter loading, library saves, reading-progress updates, and saving a new draft with its first chapter. Supabase Row Level Security remains the authorization boundary; never place a service-role key in the client.
