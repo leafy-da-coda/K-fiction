@@ -13,7 +13,7 @@
   function configured() { return !!(url && key && url.indexOf("%VITE_") !== 0 && key.indexOf("%VITE_") !== 0); }
   function esc(value) { return String(value || "").replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" })[c]; }); }
   function renderStoryContent(raw, target) {
-    var source = String(raw || ""), allowed = { a:1, b:1, strong:1, i:1, em:1, u:1, s:1, del:1, ins:1, sub:1, sup:1, p:1, br:1, hr:1, blockquote:1, ul:1, ol:1, li:1, pre:1, code:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, small:1, mark:1, span:1, div:1, dl:1, dt:1, dd:1, abbr:1, cite:1, q:1, table:1, thead:1, tbody:1, tfoot:1, tr:1, th:1, td:1, caption:1 };
+    var source = String(raw || ""), allowed = { a:1, b:1, strong:1, i:1, em:1, u:1, s:1, del:1, ins:1, sub:1, sup:1, p:1, br:1, hr:1, blockquote:1, ul:1, ol:1, li:1, pre:1, code:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, small:1, mark:1, span:1, div:1, dl:1, dt:1, dd:1, abbr:1, cite:1, q:1, table:1, thead:1, tbody:1, tfoot:1, tr:1, th:1, td:1, caption:1, marquee:1 };
     var blocked = { script:1, style:1, iframe:1, frame:1, frameset:1, object:1, embed:1, applet:1, svg:1, math:1, template:1, noscript:1, form:1, input:1, button:1, textarea:1, select:1, option:1, video:1, audio:1, source:1, link:1, meta:1, base:1 };
     function copyChildren(from, to) {
       var child = from.firstChild;
@@ -29,6 +29,14 @@
       if (tag === "a") {
         var href = node.getAttribute("href") || "", compact = href.replace(/[\u0000-\u0020\u007f]/g, "").toLowerCase();
         if (/^(https?:\/\/|mailto:|#|\/(?!\/))/.test(compact)) clean.setAttribute("href", href);
+      }
+      if (tag === "marquee") {
+        var direction = node.getAttribute("direction"), behavior = node.getAttribute("behavior"), numeric;
+        if (/^(left|right|up|down)$/i.test(direction || "")) clean.setAttribute("direction", direction.toLowerCase());
+        if (/^(scroll|slide|alternate)$/i.test(behavior || "")) clean.setAttribute("behavior", behavior.toLowerCase());
+        numeric = parseInt(node.getAttribute("loop"), 10); if (numeric >= 1 && numeric <= 100) clean.setAttribute("loop", String(numeric));
+        numeric = parseInt(node.getAttribute("scrollamount"), 10); if (numeric >= 1 && numeric <= 20) clean.setAttribute("scrollamount", String(numeric));
+        numeric = parseInt(node.getAttribute("scrolldelay"), 10); if (numeric >= 20 && numeric <= 1000) clean.setAttribute("scrolldelay", String(numeric));
       }
       parent.appendChild(clean);
       copyChildren(node, clean);
