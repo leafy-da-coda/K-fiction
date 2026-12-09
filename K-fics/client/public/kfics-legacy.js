@@ -13,22 +13,38 @@
   function configured() { return !!(url && key && url.indexOf("%VITE_") !== 0 && key.indexOf("%VITE_") !== 0); }
   function esc(value) { return String(value || "").replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" })[c]; }); }
   function renderStoryContent(raw, target) {
-    var source = String(raw || ""), allowed = { a:1, b:1, strong:1, i:1, em:1, u:1, s:1, del:1, ins:1, sub:1, sup:1, p:1, br:1, hr:1, blockquote:1, ul:1, ol:1, li:1, pre:1, code:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, small:1, mark:1, span:1, div:1, dl:1, dt:1, dd:1, abbr:1, cite:1, q:1, table:1, thead:1, tbody:1, tfoot:1, tr:1, th:1, td:1, caption:1, marquee:1 };
+    var source = String(raw == null ? "" : raw);
+    var allowed = { a:1, b:1, strong:1, i:1, em:1, u:1, s:1, del:1, ins:1, sub:1, sup:1, p:1, br:1, hr:1, blockquote:1, ul:1, ol:1, li:1, pre:1, code:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, small:1, mark:1, span:1, div:1, dl:1, dt:1, dd:1, abbr:1, cite:1, q:1, table:1, thead:1, tbody:1, tfoot:1, tr:1, th:1, td:1, caption:1, marquee:1 };
     var blocked = { script:1, style:1, iframe:1, frame:1, frameset:1, object:1, embed:1, applet:1, svg:1, math:1, template:1, noscript:1, form:1, input:1, button:1, textarea:1, select:1, option:1, video:1, audio:1, source:1, link:1, meta:1, base:1 };
+
     function copyChildren(from, to) {
       var child = from.firstChild;
-      while (child) { copyNode(child, to); child = child.nextSibling; }
+      while (child) {
+        var next = child.nextSibling;
+        copyNode(child, to);
+        child = next;
+      }
     }
     function copyNode(node, parent) {
-      if (node.nodeType === 3) { parent.appendChild(document.createTextNode(node.nodeValue || "")); return; }
+      if (node.nodeType === 3) {
+        parent.appendChild(document.createTextNode(node.nodeValue || ""));
+        return;
+      }
       if (node.nodeType !== 1) return;
       var tag = String(node.nodeName || "").toLowerCase();
       if (blocked[tag]) return;
-      if (!allowed[tag]) { copyChildren(node, parent); return; }
+      if (!allowed[tag]) {
+        copyChildren(node, parent);
+        return;
+      }
       var clean = document.createElement(tag);
       if (tag === "a") {
-        var href = node.getAttribute("href") || "", compact = href.replace(/[\u0000-\u0020\u007f]/g, "").toLowerCase();
-        if (/^(https?:\/\/|mailto:|#|\/(?!\/))/.test(compact)) clean.setAttribute("href", href);
+        var href = node.getAttribute("href") || "";
+        var compact = href.replace(/[\u0000-\u0020\u007f]/g, "").toLowerCase();
+        if (/^(https?:\/\/|mailto:|#|\/(?!\/))/.test(compact)) {
+          clean.setAttribute("href", href);
+          clean.setAttribute("rel", "noopener noreferrer");
+        }
       }
       if (tag === "marquee") {
         var direction = node.getAttribute("direction"), behavior = node.getAttribute("behavior"), numeric;
@@ -41,19 +57,42 @@
       parent.appendChild(clean);
       copyChildren(node, clean);
     }
+
     while (target.firstChild) target.removeChild(target.firstChild);
-    if (!/<\/?[a-z][\w:-]*(?:\s[^<>]*)?\s*\/?>/i.test(source)) {
-      var paragraphs = source.split(/\n\s*\n/), i, p;
-      for (i = 0; i < paragraphs.length; i++) if (paragraphs[i].trim()) { p = document.createElement("p"); p.appendChild(document.createTextNode(paragraphs[i])); target.appendChild(p); }
-      return;
+    if (!source) return;
+
+    /*
+     * Use a detached DIV rather than DOMParser. Some older e-reader browsers
+     * implement DOMParser incompletely, especially for the text/html MIME type.
+     * Sanitise the resulting nodes before attaching anything to the page.
+     */
+    if (/<\/?[a-z][\w:-]*(?:\s[^<>]*)?\s*\/?>/i.test(source)) {
+      try {
+        var holder = document.createElement("div");
+        holder.innerHTML = source;
+        copyChildren(holder, target);
+        if (target.firstChild) return;
+      } catch (ignore) {
+        /* Fall through to safe plain-text paragraph rendering. */
+      }
     }
-    try {
-      var parsed = new DOMParser().parseFromString(source, "text/html");
-      copyChildren(parsed.body || parsed.documentElement, target);
-    } catch (e) {
-      var fallback = document.createElement("p"); fallback.appendChild(document.createTextNode(source)); target.appendChild(fallback);
+
+    /* Plain text path: preserve paragraph breaks and never interpret markup. */
+    var paragraphs = source.replace(/\r\n?/g, "\n").split(/\n\s*\n/);
+    var i, p, lines;
+    for (i = 0; i < paragraphs.length; i++) {
+      if (!paragraphs[i].replace(/\s/g, "")) continue;
+      p = document.createElement("p");
+      lines = paragraphs[i].split("\n");
+      var j;
+      for (j = 0; j < lines.length; j++) {
+        if (j) p.appendChild(document.createElement("br"));
+        p.appendChild(document.createTextNode(lines[j]));
+      }
+      target.appendChild(p);
     }
   }
+
   function param(name) { var match = new RegExp("[?&]" + name + "=([^&]*)").exec(window.location.search); return match ? decodeURIComponent(match[1]) : ""; }
   function authHeaders(xhr, extra) { xhr.setRequestHeader("apikey", key); xhr.setRequestHeader("Authorization", "Bearer " + (session && session.access_token ? session.access_token : key)); xhr.setRequestHeader("Content-Type", "application/json"); if (extra) for (var name in extra) xhr.setRequestHeader(name, extra[name]); }
   function refreshSession(done) {
