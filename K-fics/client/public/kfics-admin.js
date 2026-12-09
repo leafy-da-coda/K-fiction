@@ -330,9 +330,168 @@
     });
   }
 
+  /* ---------- reader page limits ---------- */
+  function readerLimitsForm() {
+    var form = $("[data-reader-limits-form]"), current = $("[data-reader-limits-current]"), submit = $('button[type="submit"]', form);
+    function loadCurrent() {
+      K.request("/rest/v1/reader_settings?select=words_per_page,max_pages_per_chapter&id=eq.1&limit=1", "GET", null, null, function (error, rows) {
+        if (error || !rows || !rows[0]) {
+          current.textContent = "Not installed. Run supabase/reader_limits.sql after schema.sql and admin.sql.";
+          return;
+        }
+        var values = rows[0], words = Number(values.words_per_page), pages = Number(values.max_pages_per_chapter);
+        current.textContent = words + " words/page · " + pages + " pages/chapter (" + (words * pages) + " words total)";
+        form.elements.words_per_page.value = String(words);
+        form.elements.max_pages_per_chapter.value = String(pages);
+      });
+    }
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var words = Number(form.elements.words_per_page.value), pages = Number(form.elements.max_pages_per_chapter.value);
+      if (Math.floor(words) !== words || words < 100 || words > 2000 || Math.floor(pages) !== pages || pages < 1 || pages > 50) {
+        say("Choose 100–2,000 words per page and 1–50 pages per chapter.", "error");
+        return;
+      }
+      submit.disabled = true;
+      rpc("admin_update_reader_settings", { p_words_per_page: words, p_max_pages_per_chapter: pages }, function (error) {
+        submit.disabled = false;
+        if (error) { say(error.message, "error"); return; }
+        say("Reader limits updated and logged. Existing chapters remain unchanged.");
+        loadCurrent();
+        if (loaded.log) loadLog(0);
+      });
+    };
+    loadCurrent();
+  }
+
+  /* ---------- community chat reports ---------- */
+  function loadChatReports() {
+    var list = $("[data-chat-report-list]");
+    list.textContent = "Loading…";
+    rpc("admin_list_chat_reports", {}, function (error, rows) {
+      if (error) { list.textContent = /could not find|schema cache/i.test(error.message) ? "Run supabase/chat.sql in Supabase first." : error.message; return; }
+      var html = "", i, report;
+      for (i = 0; rows && i < rows.length; i++) {
+        report = rows[i];
+        html += '<div class="admin-row"><strong>' + K.esc(report.reason) + '</strong><small>Reported by ' + K.esc(report.reporter_name) + ' · message by ' + K.esc(report.author_name) + ' · ' + when(report.reported_at) + ' UTC</small><p class="chat-report-text">' + K.esc(report.message_content) + '</p><button type="button" class="button button-outline" data-dismiss-chat-report="' + K.esc(report.report_id) + '">Dismiss report</button> <button type="button" class="button button-outline" data-remove-chat-message="' + K.esc(report.report_id) + '">Remove message</button></div>';
+      }
+      list.innerHTML = html || "<p>No open chat reports.</p>";
+      var dismiss = $$ ("[data-dismiss-chat-report]", list), j;
+      for (j = 0; j < dismiss.length; j++) dismiss[j].onclick = function () {
+        var button = this, id = Number(button.getAttribute("data-dismiss-chat-report"));
+        button.disabled = true;
+        rpc("admin_review_chat_report", { p_report_id: id, p_remove_message: false }, function (reviewError) {
+          if (reviewError) { say(reviewError.message, "error"); button.disabled = false; return; }
+          say("Chat report dismissed."); loadChatReports(); loaded.log && loadLog(0);
+        });
+      };
+      armButtons(list, "data-remove-chat-message", function (id) {
+        rpc("admin_review_chat_report", { p_report_id: Number(id), p_remove_message: true }, function (reviewError) {
+          if (reviewError) say(reviewError.message, "error"); else say("Reported chat message removed and logged.");
+          loadChatReports(); loaded.log && loadLog(0);
+        });
+      });
+    });
+  }
+  function chatReportControls() {
+    $("[data-chat-report-refresh]").onclick = loadChatReports;
+    loadChatReports();
+  }
+
+  /* ---------- network and device access bans ---------- */
+  function loadChatEnabled() {
+    var state = $("[data-chat-enabled-state]");
+    K.request("/rest/v1/chat_settings?select=enabled&id=eq.1&limit=1", "GET", null, null, function (error, rows) {
+      state.textContent = error || !rows || !rows[0] ? "Unavailable — run supabase/chat.sql" : (rows[0].enabled ? "Enabled" : "Paused");
+    });
+  }
+  function loadSiteBans() {
+    var list = $("[data-site-bans-list]");
+    list.textContent = "Loading…";
+    rpc("admin_list_site_bans", {}, function (error, rows) {
+      if (error) { list.textContent = /could not find|schema cache/i.test(error.message) ? "Run supabase/chat.sql in Supabase first." : error.message; return; }
+      var html = "", i, row;
+      for (i = 0; rows && i < rows.length; i++) {
+        row = rows[i];
+        html += '<div class="admin-row"><strong>' + K.esc(row.ban_type === "network" ? "IP/network" : "Device") + ' · ' + K.esc(row.scope) + '</strong><code>' + K.esc(row.target) + '</code><small>' + K.esc(row.details || "") + ' · ' + when(row.created_at) + ' UTC</small><button type="button" class="button button-outline" data-remove-site-ban="' + K.esc(row.ban_type) + '" data-ban-target="' + K.esc(row.target) + '" data-ban-scope="' + K.esc(row.scope) + '">Remove ban</button></div>';
+      }
+      list.innerHTML = html || "<p>No active IP/network or device bans.</p>";
+      var buttons = $$("[data-remove-site-ban]", list), j;
+      for (j = 0; j < buttons.length; j++) buttons[j].onclick = function () {
+        var button = this, kind = button.getAttribute("data-remove-site-ban"), target = button.getAttribute("data-ban-target"), scope = button.getAttribute("data-ban-scope");
+        button.disabled = true; button.textContent = "Removing…";
+        rpc("admin_remove_site_ban", { p_ban_type: kind, p_target: target, p_scope: scope }, function (removeError) {
+          if (removeError) { say(removeError.message, "error"); button.disabled = false; button.textContent = "Remove ban"; return; }
+          say("Ban removed and recorded in the action log."); loadSiteBans(); loadSiteDevices(); loaded.log && loadLog(0);
+        });
+      };
+    });
+  }
+  function loadSiteDevices() {
+    var list = $("[data-site-devices-list]");
+    list.textContent = "Loading…";
+    rpc("admin_list_site_devices", {}, function (error, rows) {
+      if (error) { list.textContent = /could not find|schema cache/i.test(error.message) ? "Run supabase/chat.sql in Supabase first." : error.message; return; }
+      var html = "", i, device;
+      for (i = 0; rows && i < rows.length; i++) {
+        device = rows[i];
+        var scopes = String(device.banned_scopes || ""), scopeList = String(device.banned_scopes || "").split(", "), chatBlocked = scopeList.indexOf("chat") >= 0 || scopeList.indexOf("all") >= 0;
+        html += '<div class="admin-row"><strong>' + K.esc(device.display_name) + (scopes ? ' <span class="tag">blocked: ' + K.esc(scopes) + '</span>' : "") + '</strong><small>Last seen ' + when(device.last_seen) + ' UTC · IP ' + K.esc(device.last_ip || "unavailable") + '</small><code>' + K.esc(device.device_id) + '</code>' + (!chatBlocked ? ' <button type="button" class="button button-outline" data-block-device="' + K.esc(device.device_id) + '">Block from chat</button>' : "") + '</div>';
+      }
+      list.innerHTML = html || "<p>No chat devices have been observed yet. A device appears after its first chat message.</p>";
+      var buttons = $$("[data-block-device]", list), j;
+      for (j = 0; j < buttons.length; j++) buttons[j].onclick = function () {
+        var button = this, id = button.getAttribute("data-block-device");
+        button.disabled = true; button.textContent = "Blocking…";
+        rpc("admin_set_site_device_ban", { p_device_id: id, p_scope: "chat", p_banned: true, p_reason: "" }, function (banError) {
+          if (banError) { say(banError.message, "error"); button.disabled = false; button.textContent = "Block device"; return; }
+          say("Device blocked from chat and recorded in the action log."); loadSiteDevices(); loadSiteBans(); loaded.log && loadLog(0);
+        });
+      };
+    });
+  }
+  function siteBanControls() {
+    var networkForm = $("[data-site-network-ban-form]"), deviceForm = $("[data-site-device-ban-form]");
+    networkForm.onsubmit = function (event) {
+      event.preventDefault();
+      var network = trim(networkForm.elements.network.value), scope = networkForm.elements.scope.value, reason = trim(networkForm.elements.reason.value), submit = $('button[type="submit"]', networkForm);
+      submit.disabled = true;
+      rpc("admin_set_site_network_ban", { p_network: network, p_scope: scope, p_banned: true, p_reason: reason }, function (error) {
+        submit.disabled = false;
+        if (error) { say(error.message, "error"); return; }
+        networkForm.reset(); say("IP/network blocked for " + scope + " and recorded in the action log."); loadSiteBans(); loaded.log && loadLog(0);
+      });
+    };
+    deviceForm.onsubmit = function (event) {
+      event.preventDefault();
+      var id = trim(deviceForm.elements.device_id.value), scope = deviceForm.elements.scope.value, reason = trim(deviceForm.elements.reason.value), submit = $('button[type="submit"]', deviceForm);
+      submit.disabled = true;
+      rpc("admin_set_site_device_ban", { p_device_id: id, p_scope: scope, p_banned: true, p_reason: reason }, function (error) {
+        submit.disabled = false;
+        if (error) { say(error.message, "error"); return; }
+        deviceForm.reset(); say("Device blocked for " + scope + " and recorded in the action log."); loadSiteDevices(); loadSiteBans(); loaded.log && loadLog(0);
+      });
+    };
+    $("[data-site-devices-refresh]").onclick = loadSiteDevices;
+    var toggles = $$("[data-chat-enabled]"), i;
+    for (i = 0; i < toggles.length; i++) toggles[i].onclick = function () {
+      var button = this, enabled = button.getAttribute("data-chat-enabled") === "true";
+      button.disabled = true;
+      rpc("admin_set_chat_enabled", { p_enabled: enabled }, function (error) {
+        button.disabled = false;
+        if (error) { say(error.message, "error"); return; }
+        say(enabled ? "Chat posting enabled and logged." : "Chat posting paused and logged."); loadChatEnabled(); loaded.log && loadLog(0);
+      });
+    };
+    loadChatEnabled(); loadSiteBans(); loadSiteDevices();
+  }
+
   var sections = {
     announce: function () { announceForm(); loadAnnouncements(); },
     stories: function () { storySearch(); loadStories(0); },
+    "reader-limits": readerLimitsForm,
+    "chat-control": siteBanControls,
+    "chat-reports": chatReportControls,
     admins: function () { userSearch(); loadAdmins(); },
     online: function () { onlineControls(); },
     suggestions: function () { suggestControls(); loadSuggestions(0); },

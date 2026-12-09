@@ -75,8 +75,11 @@
     };
   }
 
+  var page = $("[data-suggest-page]");
   if (!K.configured()) { K.notice("The suggestion box is unavailable right now.", "error"); return; }
-  var session = K.getSession();
-  if (!session || !session.user) { show($("[data-suggest-signin]"), true); return; }
-  wireForm(session); loadMine(session); loadCommunity(session);
+  K.gateFeaturePage(page, "suggestions", function () {
+    var session = K.getSession();
+    if (!session || !session.user) { show($("[data-suggest-signin]"), true); return; }
+    wireForm(session); loadMine(session); loadCommunity(session);
+  });
 }());

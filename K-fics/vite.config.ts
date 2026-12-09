@@ -241,6 +241,7 @@ export default defineConfig({
         profile: path.resolve(import.meta.dirname, "client/profile.html"),
         admin: path.resolve(import.meta.dirname, "client/admin.html"),
         suggestions: path.resolve(import.meta.dirname, "client/suggestions.html"),
+        chat: path.resolve(import.meta.dirname, "client/chat.html"),
       },
     },
   },

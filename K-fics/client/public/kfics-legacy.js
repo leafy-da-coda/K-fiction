@@ -5,6 +5,10 @@
   var key = config.key || "";
   var sessionKey = "kfics.session";
   var session = readSession();
+  var DEFAULT_READER_LIMITS = { wordsPerPage: 750, maxPagesPerChapter: 10 };
+  var MIN_WORDS_PER_PAGE = 100, MAX_WORDS_PER_PAGE = 2000, MIN_PAGES_PER_CHAPTER = 1, MAX_PAGES_PER_CHAPTER = 50;
+  var READER_LIMITS = { wordsPerPage: DEFAULT_READER_LIMITS.wordsPerPage, maxPagesPerChapter: DEFAULT_READER_LIMITS.maxPagesPerChapter };
+  var clientDeviceToken = getClientDeviceToken();
 
   function $(selector, root) { return (root || document).querySelector(selector); }
   function $$(selector, root) { return (root || document).querySelectorAll(selector); }
@@ -54,8 +58,128 @@
       var fallback = document.createElement("p"); fallback.appendChild(document.createTextNode(source)); target.appendChild(fallback);
     }
   }
+  function loadReaderLimits(done) {
+    request("/rest/v1/reader_settings?select=words_per_page,max_pages_per_chapter&id=eq.1&limit=1", "GET", null, null, function (error, rows) {
+      if (error || !rows || !rows[0]) { done(error || new Error("Reader page settings are not installed."), null); return; }
+      var words = Number(rows[0].words_per_page), pages = Number(rows[0].max_pages_per_chapter);
+      if (!isFinite(words) || Math.floor(words) !== words || words < MIN_WORDS_PER_PAGE || words > MAX_WORDS_PER_PAGE || !isFinite(pages) || Math.floor(pages) !== pages || pages < MIN_PAGES_PER_CHAPTER || pages > MAX_PAGES_PER_CHAPTER) {
+        done(new Error("Reader page settings are invalid."), null); return;
+      }
+      done(null, { wordsPerPage: words, maxPagesPerChapter: pages });
+    });
+  }
+  function countChapterWords(raw) {
+    var text = String(raw || "").replace(/<[^>]*>/g, " ").trim();
+    return text ? text.split(/\s+/).length : 0;
+  }
+  function paginateStoryContent(raw, target, wordsPerPage) {
+    var clean = document.createElement("div"), pages = [], currentPage, sourcePath = [], clonePath = [], words = 0;
+    renderStoryContent(raw, clean);
+    while (target.firstChild) target.removeChild(target.firstChild);
+    function startPage() {
+      currentPage = document.createElement("div");
+      currentPage.className = "reader-page-slice";
+      pages.push(currentPage);
+      target.appendChild(currentPage);
+      sourcePath = [];
+      clonePath = [];
+    }
+    function ensurePath(path) {
+      var common = 0, parent, i, clone;
+      while (common < sourcePath.length && common < path.length && sourcePath[common] === path[common]) common++;
+      sourcePath = sourcePath.slice(0, common);
+      clonePath = clonePath.slice(0, common);
+      parent = common ? clonePath[common - 1] : currentPage;
+      for (i = common; i < path.length; i++) {
+        clone = path[i].cloneNode(false);
+        parent.appendChild(clone);
+        sourcePath[i] = path[i];
+        clonePath[i] = clone;
+        parent = clone;
+      }
+      return path.length ? clonePath[path.length - 1] : currentPage;
+    }
+    function copyNode(node, path) {
+      if (node.nodeType === 3) {
+        var tokens = String(node.nodeValue || "").match(/\s+|\S+/g) || [], i, isWord, parent;
+        for (i = 0; i < tokens.length; i++) {
+          isWord = /\S/.test(tokens[i]);
+          if (isWord && words >= wordsPerPage) startPage();
+          parent = ensurePath(path);
+          parent.appendChild(document.createTextNode(tokens[i]));
+          if (isWord) words++;
+        }
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      var nextPath = path.concat([node]);
+      ensurePath(nextPath);
+      for (var child = node.firstChild; child; child = child.nextSibling) copyNode(child, nextPath);
+    }
+    startPage();
+    for (var node = clean.firstChild; node; node = node.nextSibling) copyNode(node, []);
+    return pages;
+  }
+  function setupReaderNavigation(root, pages, chapters, chapter, storyId) {
+    var pageIndex = 0, chapterIndex = -1, i;
+    for (i = 0; chapters && i < chapters.length; i++) if (String(chapters[i].id) === String(chapter.id)) { chapterIndex = i; break; }
+    if (chapterIndex < 0) for (i = 0; chapters && i < chapters.length; i++) if (Number(chapters[i].chapter_order) === Number(chapter.chapter_order)) { chapterIndex = i; break; }
+    function chapterHref(index) { return "/read?storyId=" + encodeURIComponent(storyId) + "&chapterId=" + encodeURIComponent(chapters[index].id); }
+    function updatePage(index, scroll) {
+      pageIndex = Math.max(0, Math.min(index, pages.length - 1));
+      for (var p = 0; p < pages.length; p++) { pages[p].hidden = p !== pageIndex; pages[p].style.display = p === pageIndex ? "" : "none"; }
+      var statuses = $$('[data-reader-page-status]', root), prevPages = $$('[data-reader-prev-page]', root), nextPages = $$('[data-reader-next-page]', root), p;
+      for (p = 0; p < statuses.length; p++) statuses[p].textContent = "Page " + (pageIndex + 1) + " of " + pages.length;
+      for (p = 0; p < prevPages.length; p++) prevPages[p].disabled = pageIndex === 0;
+      for (p = 0; p < nextPages.length; p++) nextPages[p].disabled = pageIndex >= pages.length - 1;
+      var end = $(".reader-end", root), next = $("[data-reader-next]", root), nextChapter = chapterIndex >= 0 && chapters[chapterIndex + 1];
+      if (end) { end.hidden = pageIndex < pages.length - 1; end.style.display = pageIndex < pages.length - 1 ? "none" : ""; }
+      if (next) {
+        if (pageIndex < pages.length - 1) {
+          next.textContent = "Next page →"; next.href = "#reader-copy";
+          next.onclick = function (event) { event.preventDefault(); updatePage(pageIndex + 1, true); };
+        } else if (nextChapter) {
+          next.textContent = "Next chapter →"; next.href = chapterHref(chapterIndex + 1); next.onclick = null;
+        } else {
+          next.textContent = "Back to story →"; next.href = "/story?id=" + encodeURIComponent(storyId); next.onclick = null;
+        }
+      }
+      if (scroll) window.scrollTo(0, 0);
+    }
+    var previousPages = $$('[data-reader-prev-page]', root), nextPages = $$('[data-reader-next-page]', root);
+    for (i = 0; i < previousPages.length; i++) previousPages[i].onclick = function () { updatePage(pageIndex - 1, true); };
+    for (i = 0; i < nextPages.length; i++) nextPages[i].onclick = function () { updatePage(pageIndex + 1, true); };
+    var previousChapters = $$('[data-reader-prev-chapter]', root), nextChapters = $$('[data-reader-next-chapter]', root);
+    for (i = 0; i < previousChapters.length; i++) {
+      previousChapters[i].disabled = chapterIndex <= 0;
+      if (chapterIndex > 0) previousChapters[i].onclick = (function (target) { return function () { window.location.href = chapterHref(target); }; }(chapterIndex - 1));
+    }
+    for (i = 0; i < nextChapters.length; i++) {
+      nextChapters[i].disabled = chapterIndex < 0 || chapterIndex >= chapters.length - 1;
+      if (chapterIndex >= 0 && chapterIndex < chapters.length - 1) nextChapters[i].onclick = (function (target) { return function () { window.location.href = chapterHref(target); }; }(chapterIndex + 1));
+    }
+    updatePage(0, false);
+  }
   function param(name) { var match = new RegExp("[?&]" + name + "=([^&]*)").exec(window.location.search); return match ? decodeURIComponent(match[1]) : ""; }
-  function authHeaders(xhr, extra) { xhr.setRequestHeader("apikey", key); xhr.setRequestHeader("Authorization", "Bearer " + (session && session.access_token ? session.access_token : key)); xhr.setRequestHeader("Content-Type", "application/json"); if (extra) for (var name in extra) xhr.setRequestHeader(name, extra[name]); }
+  function getClientDeviceToken() {
+    var storageKey = "kfics.device", value = "", bytes, i;
+    try { value = window.localStorage.getItem(storageKey) || ""; } catch (e) {}
+    if (/^[0-9a-f]{32}$/i.test(value)) return value.toLowerCase();
+    bytes = new Uint8Array(16);
+    try { if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes); else throw new Error("crypto unavailable"); }
+    catch (e) { for (i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256); }
+    value = "";
+    for (i = 0; i < bytes.length; i++) value += (bytes[i] < 16 ? "0" : "") + bytes[i].toString(16);
+    try { window.localStorage.setItem(storageKey, value); } catch (e) {}
+    return value;
+  }
+  function authHeaders(xhr, extra) {
+    xhr.setRequestHeader("apikey", key);
+    xhr.setRequestHeader("Authorization", "Bearer " + (session && session.access_token ? session.access_token : key));
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.setRequestHeader("X-Client-Info", "kfics-web/1.0; device=" + clientDeviceToken);
+    if (extra) for (var name in extra) xhr.setRequestHeader(name, extra[name]);
+  }
   function refreshSession(done) {
     if (!session || !session.refresh_token) {
       saveSession(null);
@@ -100,6 +224,31 @@
       xhr.send(data ? JSON.stringify(data) : null);
     }
     send(false);
+  }
+  function checkFeatureAccess(scope, done) {
+    request("/rest/v1/rpc/is_feature_banned", "POST", { p_scope: scope }, null, function (error, banned) {
+      done(error, !error && banned === true);
+    });
+  }
+  function gateFeaturePage(container, scope, onAllowed) {
+    if (!container) return;
+    var previousDisplay = container.style.display;
+    container.style.display = "none";
+    checkFeatureAccess(scope, function (error, banned) {
+      if (error || banned) {
+        while (container.firstChild) container.removeChild(container.firstChild);
+        var panel = document.createElement("section"), heading = document.createElement("h1"), message = document.createElement("p"), home = document.createElement("a");
+        panel.className = "profile-card";
+        heading.textContent = error ? "Access check unavailable" : "Feature access blocked";
+        message.textContent = error ? "K-fics could not verify access to this feature. Check your connection and reload." : "This network or device is blocked from this K-fics feature. Contact a site admin if you think this is a mistake.";
+        home.className = "button button-outline"; home.href = "/"; home.textContent = "Return to K-fics";
+        panel.appendChild(heading); panel.appendChild(message); panel.appendChild(home); container.appendChild(panel);
+        container.style.display = previousDisplay;
+        return;
+      }
+      container.style.display = previousDisplay;
+      if (onAllowed) onAllowed();
+    });
   }
   function notice(message, kind) { var box = $("[data-notice]"); if (!box) { box = document.createElement("div"); box.setAttribute("data-notice", ""); var main = $("main"); if (main) main.insertBefore(box, main.firstChild); } box.className = "account-" + (kind || "message"); box.textContent = message; }
   function authUi() {
@@ -196,7 +345,22 @@
       if (author) { root.querySelector("[data-reader-author]").textContent = author; if (byline) { byline.hidden = false; byline.style.display = ""; } }
       var storyLinks = $$("[data-reader-story-link]", root), i;
       for (i = 0; i < storyLinks.length; i++) { storyLinks[i].href = "/story?id=" + encodeURIComponent(story.id || storyId); storyLinks[i].hidden = false; storyLinks[i].style.display = ""; }
-      renderStoryContent(chapter.content || "", root.querySelector("[data-reader-copy]"));
+      loadReaderLimits(function (settingsError, limits) {
+        if (settingsError) {
+          limits = { wordsPerPage: DEFAULT_READER_LIMITS.wordsPerPage, maxPagesPerChapter: DEFAULT_READER_LIMITS.maxPagesPerChapter };
+          notice("Reader limits could not be loaded; using 750 words per page. Apply supabase/reader_limits.sql for server-enforced settings.", "error");
+        }
+        READER_LIMITS = limits;
+        var pages = paginateStoryContent(chapter.content || "", root.querySelector("[data-reader-copy]"), limits.wordsPerPage);
+        if (pages.length > limits.maxPagesPerChapter) notice("This chapter exceeds the current page cap. Its full text is still shown; ask an admin to increase the cap or split the chapter.", "error");
+        request("/rest/v1/chapters?select=id,title,chapter_order&story_id=eq." + encodeURIComponent(story.id || storyId) + "&order=chapter_order.asc", "GET", null, null, function (chapterError, chapters) {
+          if (chapterError || !chapters) {
+            notice(chapterError ? chapterError.message : "Chapter navigation could not be loaded.", "error");
+            chapters = [chapter];
+          }
+          setupReaderNavigation(root, pages, chapters, chapter, story.id || storyId);
+        });
+      });
     });
   }
   function loadLibrary() { var root = $("[data-library-page]"); if (!root || !session || !configured()) return; request("/rest/v1/library_entries?select=story_id,stories(*)&user_id=eq." + session.user.id + "&order=updated_at.desc", "GET", null, null, function (error, entries) { if (error || !entries || !entries.length) return; var grid = document.createElement("div"); grid.className = "library-list"; var html = "", i, story; for (i = 0; i < entries.length; i++) { story = entries[i].stories || {}; html += '<a class="library-card" href="/story?id=' + entries[i].story_id + '">' + cover(story, true) + '<div class="library-card-copy"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title || "Saved story") + '</h3><p>' + esc(story.summary || "") + '</p><div class="library-meta">Saved to your library</div></div><span class="chapter-open">Open →</span></a>'; } grid.innerHTML = html; root.querySelector(".empty-shelf").parentNode.replaceChild(grid, root.querySelector(".empty-shelf")); }); }
@@ -359,11 +523,28 @@
         }
       }
       if (!metadata.title || !metadata.summary || !form.elements.content.value.trim()) { notice("Add a title, summary and chapter text before saving.", "error"); return; }
+      var chapterWords = countChapterWords(form.elements.content.value), chapterWordLimit = READER_LIMITS.wordsPerPage * READER_LIMITS.maxPagesPerChapter;
+      if (chapterWords > chapterWordLimit) { notice("This chapter is " + chapterWords + " words, above the current " + chapterWordLimit + "-word cap. Shorten it or ask an admin to raise the limit; your text has not been changed.", "error"); return; }
       saveStoryDetails();
     };
-    var content = form.elements.content, wordCount = $("[data-word-count]");
-    if (content && wordCount) content.oninput = function () { var words = content.value.trim() ? content.value.trim().split(/\s+/).length : 0; wordCount.textContent = words + (words === 1 ? " word" : " words"); };
-    loadWriterStories(); updateChapterUi();
+    var content = form.elements.content, wordCount = $("[data-word-count]"), limitNote = $("[data-reader-limit-note]");
+    function updateWordCount() {
+      if (!content || !wordCount) return;
+      var words = countChapterWords(content.value), pages = Math.max(1, Math.ceil(words / READER_LIMITS.wordsPerPage));
+      wordCount.textContent = words + (words === 1 ? " word" : " words") + " · " + pages + " / " + READER_LIMITS.maxPagesPerChapter + " pages";
+      wordCount.setAttribute("data-over-limit", words > READER_LIMITS.wordsPerPage * READER_LIMITS.maxPagesPerChapter ? "true" : "false");
+    }
+    if (content) content.oninput = updateWordCount;
+    loadReaderLimits(function (settingsError, limits) {
+      if (settingsError) {
+        if (limitNote) limitNote.textContent = "750 words per page · 10 pages per chapter (default; server migration not installed)";
+        return;
+      }
+      READER_LIMITS = limits;
+      if (limitNote) limitNote.textContent = limits.wordsPerPage + " words per page · " + limits.maxPagesPerChapter + " pages per chapter";
+      updateWordCount();
+    });
+    loadWriterStories(); updateChapterUi(); updateWordCount();
   }
   function filterCards(raw) {
     var text = String(raw || "").toLowerCase().replace(/^\s+|\s+$/g, ""), cards = $$("[data-story-card]"), j, shown = 0, status = $("[data-search-status]");
@@ -459,8 +640,11 @@
     authUi(); accountUi(); wireRouting(); routeHome();
     if (!configured()) return;
     showAdminLink(); heartbeat(); window.setInterval(heartbeat, 120000); loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireRefresh(); showAnnouncements();
-    var account = $(".account-form:not([data-profile-form])"), profile = $("[data-profile-form]"), writer = $("form[data-write-form]"); if (account) handleAccount(account); if (profile) handleProfile(profile); if (writer) handleWrite(writer);
+    var account = $(".account-form:not([data-profile-form])"), profile = $("[data-profile-form]"), writer = $("form[data-write-form]");
+    if (account) handleAccount(account);
+    if (profile) handleProfile(profile);
+    if (writer) gateFeaturePage($("main.editor-wrap"), "writing", function () { handleWrite(writer); });
   }
-  window.KFICS = { request: request, esc: esc, notice: notice, param: param, configured: configured, getSession: function () { return session; }, saveSession: saveSession, myProfile: myProfile, safePath: safePath };
+  window.KFICS = { request: request, esc: esc, notice: notice, param: param, configured: configured, getSession: function () { return session; }, saveSession: saveSession, myProfile: myProfile, safePath: safePath, checkFeatureAccess: checkFeatureAccess, gateFeaturePage: gateFeaturePage };
   init();
 }());

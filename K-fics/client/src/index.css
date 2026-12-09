@@ -377,3 +377,61 @@ body:not(.view-discover) #discover{display:none}
 .community-suggest-item .tag{margin-right:5px}
 .suggest-own-label{display:inline-block;min-height:44px;padding:13px 2px;color:#586b5c;font-size:12px;font-weight:700}
 .admin-row select{min-height:44px;margin:4px 8px 0 0}
+
+/* Reader pagination and small-screen/Kobo controls (block/inline-block layout only). */
+.reader-controls{display:block;max-width:760px;margin:16px auto;padding:10px;border:1px solid #c9c0b6;border-radius:10px;background:#fffdf9;text-align:center;box-sizing:border-box}
+.reader-controls .reader-chapter-controls,.reader-controls .reader-page-controls{display:block;margin:4px 0}
+.reader-controls .button{display:inline-block;box-sizing:border-box;min-height:44px;margin:4px;padding:10px 12px;border:1px solid #6f6258;border-radius:8px;background:#fff;color:#292624;font:inherit;font-weight:700;line-height:1.25;text-decoration:none;white-space:normal}
+.reader-controls button:disabled{border-color:#d8d0c7;background:#e9e4dd;color:#756d65;opacity:1}
+.reader-page-status{display:inline-block;min-width:100px;margin:4px 8px;font-weight:700}
+.reader-page-slice{display:block}
+.reader-page-slice[hidden]{display:none!important}
+.reader-end[hidden]{display:none!important}
+.reader-limit-note{display:block;margin:6px 0;color:#625950;font-size:13px}
+[data-word-count][data-over-limit="true"]{color:#9d2f23;font-weight:800}
+@media(max-width:600px){
+  .reader-controls{padding:8px;margin:12px auto}
+  .reader-controls .button{display:block;width:100%;margin:5px 0;padding:12px 8px}
+  .reader-page-status{display:block;margin:6px auto}
+}
+
+/* Supabase community chat; plain text and normal document flow for Kobo browsers. */
+.chat-page{max-width:880px}
+.chat-heading{margin:10px 0 20px}
+.chat-heading h1{font:400 38px/1.12 var(--serif);margin:8px 0}
+.chat-heading p{color:#756b61;font-size:13px;line-height:1.6}
+.chat-panel{border:1px solid #e2d9cf;border-radius:13px;background:#fffdf9;padding:14px}
+.chat-panel-head{display:block;overflow:hidden;padding:2px 0 12px;border-bottom:1px solid #eee7de}
+.chat-panel-head>div{display:inline-block;vertical-align:middle}
+.chat-panel-head strong,.chat-panel-head small{display:block}
+.chat-panel-head small{margin-top:4px;color:#8b8178;font-size:11px}
+.chat-panel-head .button{float:right;min-height:44px}
+.chat-status-error{color:#9d2f23}
+.chat-feed{height:520px;max-height:520px;overflow-y:auto;padding:8px 10px;background:#fbf8f2;border-bottom:1px solid #eee7de;overscroll-behavior:contain}
+.chat-message{padding:12px 2px;border-bottom:1px solid #e8e0d7;overflow-wrap:anywhere}
+.chat-message-head{display:block;overflow:hidden}
+.chat-message-head strong{display:inline-block;color:#3d3833;font-size:12px}
+.chat-message-head time{float:right;color:#8e847a;font-size:10px}
+.chat-message-body{margin:8px 0 0;color:#49423b;font:15px/1.6 var(--serif);white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
+.chat-message-actions{text-align:right;margin-top:5px}
+.chat-message-actions .button{min-height:36px}
+.chat-empty{padding:28px 8px;color:#766c62;text-align:center}
+.chat-compose{padding-top:12px}
+.chat-compose .field-label{display:block;margin:0 0 8px}
+.chat-compose textarea{display:block;width:100%;box-sizing:border-box;min-height:88px;margin-top:6px;padding:11px;border:1px solid #cfc5bb;border-radius:8px;background:#fff;color:#292624;font:inherit;line-height:1.5;resize:vertical}
+.chat-compose textarea:disabled{background:#eee9e2;color:#756d65}
+.chat-compose-footer{display:block;overflow:hidden;color:#776d64;font-size:11px}
+.chat-compose-footer>span{display:inline-block;margin:7px 12px 7px 0}
+.chat-compose-footer button{float:right;min-height:44px}
+.chat-compose-footer a{color:#a34936;font-weight:700;text-decoration:underline}
+.chat-guidelines{margin-top:14px;padding:14px 16px;border:1px solid #e5ddd4;border-radius:10px;background:#f2ece3;color:#6f655c}
+.chat-guidelines h2{margin:0 0 7px;font:400 20px var(--serif);color:#292624}
+.chat-guidelines p{font-size:12px;line-height:1.6;margin:6px 0}
+.reader-limit-note{display:inline;color:#625950;font-size:9px}
+@media(max-width:600px){
+  .chat-heading h1{font-size:32px}
+  .chat-panel{padding:10px}
+  .chat-feed{height:420px;max-height:none;padding:6px}
+  .chat-compose-footer button{float:none;display:block;width:100%;margin-top:8px}
+  .chat-panel-head .button{float:none;display:block;width:100%;margin-top:8px}
+}

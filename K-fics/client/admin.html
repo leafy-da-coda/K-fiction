@@ -7,7 +7,7 @@
 </head>
 <body class="static-page"><div class="app-frame">
 <header class="topbar"><a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a><nav class="top-actions" aria-label="Account actions"><a class="button button-quiet" href="/account">Sign in</a><a class="button button-coral top-write" href="/write?v=bc23d1d">Write a story</a></nav></header>
-<nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/write?v=bc23d1d" data-nav="write">Write</a><a href="/profile" data-nav="profile">Profile</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin class="current" aria-current="page" style="display:none">Admin</a></nav>
+<nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/write?v=bc23d1d" data-nav="write">Write</a><a href="/profile" data-nav="profile">Profile</a><a href="/chat" data-nav="chat">Chat</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin class="current" aria-current="page" style="display:none">Admin</a></nav>
 <main class="page-wrap admin-page" data-admin-page>
 <span class="section-kicker">STAFF ONLY</span>
 <h1>Admin panel</h1>
@@ -65,6 +65,46 @@
     <form class="admin-search" data-story-search action="#" method="get"><input type="search" name="q" placeholder="Search by title" aria-label="Search stories by title"><button class="button button-outline" type="submit">Search</button></form>
     <div data-story-list>Loading…</div>
     <div class="admin-pager" data-story-pager></div>
+  </div>
+</section>
+
+<section class="admin-section">
+  <h2><button class="admin-toggle" type="button" data-toggle="reader-limits" aria-expanded="false">Reader page limits <span>(show)</span></button></h2>
+  <div class="admin-body" data-body="reader-limits" style="display:none">
+    <p>Current limits: <strong data-reader-limits-current>Loading…</strong></p>
+    <p>The total chapter cap is words per page × pages per chapter. If a new cap would exclude existing chapter text, Supabase will reject the change; no text is deleted or shortened.</p>
+    <form class="stack-form" data-reader-limits-form action="#" method="post">
+      <label class="field-label">WORDS PER PAGE<input type="number" name="words_per_page" min="100" max="2000" step="1" value="750" required></label>
+      <label class="field-label">MAXIMUM PAGES PER CHAPTER<input type="number" name="max_pages_per_chapter" min="1" max="50" step="1" value="10" required></label>
+      <button class="button button-coral account-submit" type="submit">Save reader limits →</button>
+    </form>
+  </div>
+</section>
+
+<section class="admin-section">
+  <h2><button class="admin-toggle" type="button" data-toggle="chat-control" aria-expanded="false">Chat settings and site access bans <span>(show)</span></button></h2>
+  <div class="admin-body" data-body="chat-control" style="display:none">
+    <p>Posting status: <strong data-chat-enabled-state>Loading…</strong></p>
+    <p><button class="button button-outline" type="button" data-chat-enabled="true">Enable chat posting</button> <button class="button button-outline" type="button" data-chat-enabled="false">Pause chat posting</button></p>
+    <p>Each network or device ban targets chat, writing, suggestions, or all three. The matching page is blocked and its database actions are denied. Other features remain available. Static pages and sign-in may still load. IPv4 bans must be /24 or narrower; IPv6 bans must be /48 or narrower.</p>
+    <p class="inactive-warning"><strong>IP addresses are personal data.</strong> Recent chat devices show each profile token’s last IP and username to admins only. Device tokens are random browser-profile IDs, not hardware identifiers; visitors can reset or spoof them.</p>
+    <h3>Block an IP or network</h3>
+    <form class="admin-search" data-site-network-ban-form action="#" method="post"><input type="text" name="network" maxlength="64" placeholder="192.0.2.5 or 192.0.2.0/24" aria-label="IP address or CIDR network" required><select name="scope" aria-label="Feature to block"><option value="chat">Chat</option><option value="writing">Writing</option><option value="suggestions">Suggestions</option><option value="all">All three</option></select><input type="text" name="reason" maxlength="200" placeholder="Reason (optional)" aria-label="Ban reason"><button class="button button-outline" type="submit">Block IP/network</button></form>
+    <h3>Recent chat devices</h3>
+    <p><button class="button button-outline" type="button" data-site-devices-refresh>Refresh devices</button></p>
+    <div data-site-devices-list>Open this section to load devices.</div>
+    <form class="admin-search" data-site-device-ban-form action="#" method="post"><input type="text" name="device_id" maxlength="32" placeholder="32-character device token" aria-label="Device token" required><select name="scope" aria-label="Feature to block"><option value="chat">Chat</option><option value="writing">Writing</option><option value="suggestions">Suggestions</option><option value="all">All three</option></select><input type="text" name="reason" maxlength="200" placeholder="Reason (optional)" aria-label="Ban reason"><button class="button button-outline" type="submit">Block device</button></form>
+    <h3>Active site bans</h3>
+    <div data-site-bans-list>Open this section to load bans.</div>
+  </div>
+</section>
+
+<section class="admin-section">
+  <h2><button class="admin-toggle" type="button" data-toggle="chat-reports" aria-expanded="false">Chat reports <span>(show)</span></button></h2>
+  <div class="admin-body" data-body="chat-reports" style="display:none">
+    <p>Open reports from community chat. Removing a message is logged; dismissing a report leaves the message in the chat.</p>
+    <p><button class="button button-outline" type="button" data-chat-report-refresh>Refresh reports</button></p>
+    <div data-chat-report-list>Open this section to load reports.</div>
   </div>
 </section>
 

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8f2">
+  <title>Community chat — K-fics</title>
+  <link rel="stylesheet" href="/src/index.css">
+</head>
+<body class="static-page">
+  <div class="app-frame">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a>
+      <nav class="top-actions" aria-label="Account actions"><a class="button button-quiet" href="/account">Sign in</a><a class="button button-coral top-write" href="/write?v=bc23d1d">Write a story</a></nav>
+    </header>
+    <nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/write?v=bc23d1d" data-nav="write">Write</a><a href="/chat" data-nav="chat" class="current" aria-current="page">Chat</a><a href="/profile" data-nav="profile">Profile</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a></nav>
+    <main class="page-wrap chat-page" data-chat-page>
+      <header class="chat-heading">
+        <span class="section-kicker">K-FICS COMMUNITY</span>
+        <h1>Community chat</h1>
+        <p>Talk about stories, reading, and writing. Keep it kind.</p>
+      </header>
+      <div class="chat-layout">
+        <section class="chat-panel" aria-label="Community chat messages">
+          <div class="chat-panel-head">
+            <div><strong>Community room</strong><small data-chat-status role="status" aria-live="polite">Loading messages…</small></div>
+            <button class="button button-outline" type="button" data-chat-refresh>Refresh</button>
+          </div>
+          <div class="chat-feed" data-chat-feed role="log" aria-live="off" aria-relevant="additions text">
+            <p class="loading-line">Loading the conversation…</p>
+          </div>
+          <form class="chat-compose" data-chat-form action="#" method="post">
+            <label class="field-label" for="chat-message">YOUR MESSAGE<textarea id="chat-message" name="content" rows="3" maxlength="1000" placeholder="Write a message…" required></textarea></label>
+            <div class="chat-compose-footer"><span data-chat-auth-help>Sign in to join the conversation.</span><span data-chat-count>0 / 1000</span><button class="button button-coral" type="submit" data-chat-send>Send message</button></div>
+          </form>
+        </section>
+        <aside class="chat-guidelines">
+          <h2>Keep this a good corner.</h2>
+          <p>Messages are plain text. Links and pasted code are not run as HTML.</p>
+          <p>Don’t share passwords or private information. Use <strong>Report</strong> if a message is abusive or spam.</p>
+          <p>Posts are limited to 1,000 characters, with a short server-enforced pause between messages.</p>
+        </aside>
+      </div>
+    </main>
+    <footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
+  </div>
+  <script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
+  <script src="/kfics-legacy.js"></script>
+  <script src="/kfics-chat.js"></script>
+</body>
+</html>
