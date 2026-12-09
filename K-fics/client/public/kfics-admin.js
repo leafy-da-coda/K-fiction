@@ -39,6 +39,7 @@
       this.setAttribute("aria-expanded", open ? "true" : "false");
       this.querySelector("span").textContent = open ? "(hide)" : "(show)";
       if (open && !loaded[name]) { loaded[name] = true; sections[name](); }
+      if (name === "online") { if (open) startOnline(); else stopOnline(); }
     };
   }
 
@@ -151,6 +152,43 @@
     };
   }
 
+  /* ---------- who's online (auto-refreshing while the section is open) ---------- */
+  var onlineTimer = null, onlineEvery = 60, EVERY = [15, 30, 60, 120];
+  function ago(sec) { return sec < 60 ? "just now" : Math.floor(sec / 60) + " min ago"; }
+  function clock() { var d = new Date(), z = function (n) { return (n < 10 ? "0" : "") + n; }; return z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()); }
+  function loadOnline() {
+    var list = $("[data-online-list]"), count = $("[data-online-count]");
+    rpc("admin_online_users", { p_minutes: 5 }, function (error, rows) {
+      if (error) { count.textContent = "Could not load."; list.textContent = /could not find|schema cache/i.test(error.message) ? "Run supabase/presence.sql in Supabase first." : error.message; return; }
+      rows = rows || [];
+      count.textContent = rows.length + (rows.length === 1 ? " person online" : " people online");
+      var html = "", i, p;
+      for (i = 0; i < rows.length; i++) {
+        p = rows[i];
+        html += '<div class="admin-row"><strong>' + K.esc(p.display_name) + '</strong>' + (p.is_owner ? ' <span class="tag">owner</span>' : (p.is_admin ? ' <span class="tag">admin</span>' : "")) + '<small>active ' + ago(Number(p.seconds_ago) || 0) + '</small><a class="button button-quiet" href="/profile?id=' + encodeURIComponent(p.id) + '">Profile</a></div>';
+      }
+      list.innerHTML = html || "<p>Nobody else is online right now.</p>";
+      $("[data-online-updated]").textContent = "Updated " + clock();
+    });
+  }
+  function stopOnline() { if (onlineTimer) { window.clearInterval(onlineTimer); onlineTimer = null; } }
+  function startOnline() {
+    stopOnline(); loadOnline();
+    onlineTimer = window.setInterval(function () { if (window.document.hidden !== true) loadOnline(); }, onlineEvery * 1000);
+  }
+  function onlineControls() {
+    var select = $("[data-online-every]"), saved = 0;
+    try { saved = Number(window.localStorage.getItem("kfics.adminOnlineEvery")) || 0; } catch (e) {}
+    if (EVERY.indexOf(saved) >= 0) onlineEvery = saved;
+    select.value = String(onlineEvery);
+    select.onchange = function () {
+      var v = Number(select.value); if (EVERY.indexOf(v) < 0) return;
+      onlineEvery = v; try { window.localStorage.setItem("kfics.adminOnlineEvery", String(v)); } catch (e) {}
+      startOnline();
+    };
+    $("[data-online-refresh]").onclick = startOnline;
+  }
+
   /* ---------- log ---------- */
   function loadLog(page) {
     var list = $("[data-log-list]");
@@ -168,6 +206,7 @@
     announce: function () { announceForm(); loadAnnouncements(); },
     stories: function () { storySearch(); loadStories(0); },
     admins: function () { userSearch(); loadAdmins(); },
+    online: function () { onlineControls(); },
     log: function () { loadLog(0); }
   };
 

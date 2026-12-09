@@ -63,6 +63,24 @@
 </section>
 
 <section class="admin-section">
+  <h2><button class="admin-toggle" type="button" data-toggle="online" aria-expanded="false">Who’s online <span>(show)</span></button></h2>
+  <div class="admin-body" data-body="online" style="display:none">
+    <p>Signed-in members active in the last 5 minutes. Visitors who aren’t signed in aren’t counted. Refreshes only while this section is open.</p>
+    <label class="field-label">REFRESH
+      <select data-online-every>
+        <option value="15">Every 15 seconds</option>
+        <option value="30">Every 30 seconds</option>
+        <option value="60">Every minute</option>
+        <option value="120">Every 2 minutes (least data)</option>
+      </select>
+    </label>
+    <p><button class="button button-outline" type="button" data-online-refresh>Refresh now</button> <span data-online-updated></span></p>
+    <h3 data-online-count>Loading…</h3>
+    <div data-online-list></div>
+  </div>
+</section>
+
+<section class="admin-section">
   <h2><button class="admin-toggle" type="button" data-toggle="log" aria-expanded="false">Action log <span>(show)</span></button></h2>
   <div class="admin-body" data-body="log" style="display:none">
     <p>Every admin action is recorded here. Times are UTC.</p>

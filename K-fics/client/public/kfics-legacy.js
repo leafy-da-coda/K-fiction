@@ -445,10 +445,20 @@
       }
     });
   }
+  /* Presence: signed-in pages ping every 2 minutes so admins can see who is online. */
+  var beatBroken = false;
+  function heartbeat() {
+    if (beatBroken || !session || !session.user || window.document.hidden === true) return;
+    var now = new Date().getTime(), last = 0;
+    try { last = Number(window.localStorage.getItem("kfics.beat")) || 0; } catch (e) {}
+    if (now - last < 50000) return;
+    try { window.localStorage.setItem("kfics.beat", String(now)); } catch (e) {}
+    request("/rest/v1/rpc/touch_presence", "POST", {}, null, function (error) { if (error && /could not find|does not exist|not found/i.test(error.message)) beatBroken = true; });
+  }
   function init() {
     authUi(); accountUi(); wireRouting(); routeHome();
     if (!configured()) return;
-    showAdminLink(); loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireRefresh(); showAnnouncements();
+    showAdminLink(); heartbeat(); window.setInterval(heartbeat, 120000); loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireRefresh(); showAnnouncements();
     var account = $(".account-form:not([data-profile-form])"), profile = $("[data-profile-form]"), writer = $("form[data-write-form]"); if (account) handleAccount(account); if (profile) handleProfile(profile); if (writer) handleWrite(writer);
   }
   window.KFICS = { request: request, esc: esc, notice: notice, param: param, configured: configured, getSession: function () { return session; }, saveSession: saveSession, myProfile: myProfile, safePath: safePath };
