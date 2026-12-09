@@ -363,3 +363,4 @@ body:not(.view-discover) #discover{display:none}
 .stack-form{width:100%;text-align:left;margin-top:10px}
 .stack-form .field-label{display:block;margin:12px 0;font-size:12px;font-weight:700;letter-spacing:.5px}
 .stack-form .field-label input,.stack-form .field-label textarea,.stack-form .field-label select{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:6px;padding:10px;border:1px solid #888;border-radius:10px;font:inherit;font-weight:400;letter-spacing:0;background:#fff}
+.inactive-warning{border:2px solid #292624;border-radius:10px;padding:10px 12px;background:#fff6f2}

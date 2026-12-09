@@ -189,6 +189,58 @@
     $("[data-online-refresh]").onclick = startOnline;
   }
 
+  /* ---------- inactive accounts (14+ days) ---------- */
+  var inactiveEmpty = false;
+  function day(v) { return String(v || "").slice(0, 10); }
+  function loadTracking() {
+    var note = $("[data-inactive-note]");
+    rpc("admin_activity_tracking_since", {}, function (error, since) {
+      if (error) { note.textContent = /could not find|schema cache/i.test(error.message) ? "Run supabase/inactive.sql in Supabase first." : error.message; return; }
+      if (!since) { note.textContent = "Activity tracking hasn’t started yet. It begins the next time a signed-in member opens the site, and no one can be listed until it has run for 14 days."; return; }
+      var from = new Date(new Date(since).getTime() + 14 * 86400000).toISOString();
+      note.textContent = "Activity tracking began on " + day(since) + ". To protect people who read on a saved login, accounts can’t be listed before " + day(from) + " (14 days after that).";
+    });
+  }
+  function loadInactive(page) {
+    var list = $("[data-inactive-list]");
+    list.textContent = "Loading…";
+    rpc("admin_inactive_users", { p_days: 14, p_empty_only: inactiveEmpty, p_limit: PAGE + 1, p_offset: page * PAGE }, function (error, rows) {
+      if (error) { list.textContent = /could not find|schema cache/i.test(error.message) ? "Run supabase/inactive.sql in Supabase first." : error.message; $("[data-inactive-pager]").innerHTML = ""; return; }
+      rows = rows || [];
+      var more = rows.length > PAGE, html = "", i, u, n;
+      rows = rows.slice(0, PAGE);
+      for (i = 0; i < rows.length; i++) {
+        u = rows[i]; n = Number(u.story_count) || 0;
+        html += '<div class="admin-row"><strong>' + K.esc(u.display_name) + '</strong><small>Last active ' + (Number(u.days_inactive) || 0) + ' days ago (' + day(u.last_active) + ') · joined ' + day(u.created_at) + '</small>' +
+          '<div>' + n + (n === 1 ? " story" : " stories") + (n ? " (" + (Number(u.published_count) || 0) + " published)" : "") + '</div>' +
+          '<a class="button button-quiet" href="/profile?id=' + encodeURIComponent(u.id) + '">Profile</a> <button type="button" class="button button-outline" data-del-user="' + K.esc(u.id) + '" data-name="' + K.esc(u.display_name) + '" data-stories="' + n + '">Delete account</button></div>';
+      }
+      list.innerHTML = html || "<p>No inactive accounts to show.</p>";
+      armUserButtons(list, page);
+      pager($("[data-inactive-pager]"), page, more, loadInactive);
+    });
+  }
+  function armUserButtons(list, page) {
+    var buttons = $$("[data-del-user]", list), i;
+    for (i = 0; i < buttons.length; i++) buttons[i].onclick = function () {
+      var b = this, id = b.getAttribute("data-del-user"), name = b.getAttribute("data-name"), n = Number(b.getAttribute("data-stories")) || 0;
+      if (b.getAttribute("data-armed") !== "1") {
+        b.setAttribute("data-armed", "1"); b.textContent = n ? "Tap again: delete account + " + n + (n === 1 ? " story" : " stories") : "Tap again to delete account";
+        window.setTimeout(function () { if (b.parentNode) { b.removeAttribute("data-armed"); b.textContent = "Delete account"; } }, 8000);
+        return;
+      }
+      b.disabled = true; b.textContent = "Deleting…";
+      rpc("admin_delete_inactive_user", { p_user: id }, function (err) {
+        if (err) say(err.message, "error"); else say("Deleted the account “" + name + "”.");
+        loadInactive(page); loaded.log && loadLog(0);
+      });
+    };
+  }
+  function inactiveControls() {
+    $("[data-inactive-empty]").onclick = function () { inactiveEmpty = this.checked; loadInactive(0); };
+    $("[data-inactive-refresh]").onclick = function () { loadTracking(); loadInactive(0); };
+  }
+
   /* ---------- log ---------- */
   function loadLog(page) {
     var list = $("[data-log-list]");
@@ -207,6 +259,7 @@
     stories: function () { storySearch(); loadStories(0); },
     admins: function () { userSearch(); loadAdmins(); },
     online: function () { onlineControls(); },
+    inactive: function () { inactiveControls(); loadTracking(); loadInactive(0); },
     log: function () { loadLog(0); }
   };
 
