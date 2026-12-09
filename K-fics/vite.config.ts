@@ -173,6 +173,8 @@ export default defineConfig({
         write: path.resolve(import.meta.dirname, "client/write.html"),
         library: path.resolve(import.meta.dirname, "client/library.html"),
         account: path.resolve(import.meta.dirname, "client/account.html"),
+        profile: path.resolve(import.meta.dirname, "client/profile.html"),
+        admin: path.resolve(import.meta.dirname, "client/admin.html"),
       },
     },
   },
