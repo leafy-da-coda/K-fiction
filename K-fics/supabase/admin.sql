@@ -96,7 +96,9 @@ begin
   select id, display_name, is_owner into target from public.profiles where id = p_user;
   if not found then raise exception 'That account was not found.'; end if;
   if target.is_owner then raise exception 'The owner role cannot be changed here.'; end if;
+  perform set_config('kfics.role_change', 'on', true);   -- sanctioned path for accounts.sql's role-guard trigger
   update public.profiles set is_admin = p_make_admin where id = p_user;
+  perform set_config('kfics.role_change', 'off', true);
   perform public.log_admin_action(case when p_make_admin then 'add_admin' else 'remove_admin' end, (case when p_make_admin then 'Made ' else 'Removed admin from ' end) || target.display_name);
 end;
 $$;

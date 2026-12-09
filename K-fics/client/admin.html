@@ -81,6 +81,17 @@
 </section>
 
 <section class="admin-section">
+  <h2><button class="admin-toggle" type="button" data-toggle="accounts" aria-expanded="false">All accounts &amp; IP addresses <span>(show)</span></button></h2>
+  <div class="admin-body" data-body="accounts" style="display:none">
+    <p class="inactive-warning"><strong>IP addresses are personal data.</strong> Only admins can see them, and each time you open or search this list it is recorded in the action log. Don’t share them.</p>
+    <form class="admin-search" data-accounts-search action="#" method="get"><input type="search" name="q" placeholder="Search by username" aria-label="Search accounts by username"><button class="button button-outline" type="submit">Search</button></form>
+    <div data-accounts-list>Loading…</div>
+    <div class="admin-pager" data-accounts-pager></div>
+    <p><small>“Last seen” is the IP from the member’s most recent visit while signed in. It fills in as members visit; a dash means no visit yet. “Sign-in” is the IP from their latest login session. Shared Wi-Fi, mobile networks and VPNs mean one IP can be many people, so treat an IP as a clue, not proof.</small></p>
+  </div>
+</section>
+
+<section class="admin-section">
   <h2><button class="admin-toggle" type="button" data-toggle="inactive" aria-expanded="false">Inactive accounts <span>(show)</span></button></h2>
   <div class="admin-body" data-body="inactive" style="display:none">
     <p>Members with no activity for 14 days or more. Staff accounts are never listed.</p>

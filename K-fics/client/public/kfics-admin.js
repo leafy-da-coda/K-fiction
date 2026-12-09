@@ -189,6 +189,35 @@
     $("[data-online-refresh]").onclick = startOnline;
   }
 
+  /* ---------- all accounts + IP addresses ---------- */
+  var accountsTerm = "";
+  function ip(v) { return v ? '<code>' + K.esc(v) + '</code>' : "—"; }
+  function loadAccounts(page) {
+    var list = $("[data-accounts-list]");
+    list.textContent = "Loading…";
+    rpc("admin_list_users", { p_search: clean(accountsTerm) || null, p_limit: PAGE + 1, p_offset: page * PAGE }, function (error, rows) {
+      if (error) { list.textContent = /could not find|schema cache/i.test(error.message) ? "Run supabase/accounts.sql in Supabase first." : error.message; $("[data-accounts-pager]").innerHTML = ""; return; }
+      rows = rows || [];
+      var more = rows.length > PAGE, html = "", i, u, n;
+      rows = rows.slice(0, PAGE);
+      for (i = 0; i < rows.length; i++) {
+        u = rows[i]; n = Number(u.story_count) || 0;
+        html += '<div class="admin-row"><strong>' + K.esc(u.display_name) + '</strong>' + (u.is_owner ? ' <span class="tag">owner</span>' : (u.is_admin ? ' <span class="tag">admin</span>' : "")) +
+          '<small>Joined ' + day(u.created_at) + ' · last active ' + (u.last_active ? when(u.last_active) + ' UTC' : 'never') + ' · ' + n + (n === 1 ? ' story' : ' stories') + '</small>' +
+          '<div>Last seen IP: ' + ip(u.last_ip) + (u.last_ip && u.last_ip_seen ? ' <small>(' + when(u.last_ip_seen) + ' UTC)</small>' : '') + '</div>' +
+          '<div>Sign-in IP: ' + ip(u.signin_ip) + '</div>' +
+          '<a class="button button-quiet" href="/profile?id=' + encodeURIComponent(u.id) + '">Profile</a></div>';
+      }
+      list.innerHTML = html || "<p>No accounts found.</p>";
+      pager($("[data-accounts-pager]"), page, more, loadAccounts);
+      loaded.log && page === 0 && loadLog(0);
+    });
+  }
+  function accountsSearch() {
+    var form = $("[data-accounts-search]");
+    form.onsubmit = function (event) { event.preventDefault(); accountsTerm = form.elements.q.value; loadAccounts(0); };
+  }
+
   /* ---------- inactive accounts (14+ days) ---------- */
   var inactiveEmpty = false;
   function day(v) { return String(v || "").slice(0, 10); }
@@ -259,6 +288,7 @@
     stories: function () { storySearch(); loadStories(0); },
     admins: function () { userSearch(); loadAdmins(); },
     online: function () { onlineControls(); },
+    accounts: function () { accountsSearch(); loadAccounts(0); },
     inactive: function () { inactiveControls(); loadTracking(); loadInactive(0); },
     log: function () { loadLog(0); }
   };
