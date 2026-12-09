@@ -22,6 +22,37 @@
       show($("[data-suggest-mine]"), true);
     });
   }
+  function loadCommunity(session) {
+    var list = $("[data-community-list]");
+    K.request("/rest/v1/rpc/community_suggestions", "POST", { p_limit: 100, p_offset: 0 }, null, function (error, rows) {
+      if (error) {
+        list.textContent = /does not exist|schema cache|could not find/i.test(error.message) ? "The community board isn’t set up yet. Ask an admin to run the updated suggestions.sql." : error.message;
+        show($("[data-suggest-community]"), true);
+        return;
+      }
+      var html = "", i, r, myVote, likes, dislikes, id;
+      rows = rows || [];
+      for (i = 0; i < rows.length; i++) {
+        r = rows[i]; id = Number(r.id); myVote = r.my_vote || "";
+        likes = Number(r.likes) || 0; dislikes = Number(r.dislikes) || 0;
+        html += '<article class="suggest-item community-suggest-item"><span class="tag">' + K.esc(STATUS[r.status] || r.status) + '</span> <strong>' + K.esc(CAT[r.category] || r.category) + '</strong><small>Sent ' + day(r.created_at) + '</small><div class="suggest-msg">' + K.esc(r.message) + '</div>' +
+          '<div class="suggest-votes"><button type="button" class="suggest-vote" data-community-vote="like" data-suggestion-id="' + id + '" aria-pressed="' + (myVote === "like" ? "true" : "false") + '">Like (' + likes + ')</button>' +
+          '<button type="button" class="suggest-vote" data-community-vote="dislike" data-suggestion-id="' + id + '" aria-pressed="' + (myVote === "dislike" ? "true" : "false") + '">Dislike (' + dislikes + ')</button></div></article>';
+      }
+      list.innerHTML = html || "<p>No community suggestions yet.</p>";
+      show($("[data-suggest-community]"), true);
+      var buttons = list.querySelectorAll("[data-community-vote]"), j;
+      for (j = 0; j < buttons.length; j++) buttons[j].onclick = function () {
+        var button = this, id = button.getAttribute("data-suggestion-id"), vote = button.getAttribute("aria-pressed") === "true" ? null : button.getAttribute("data-community-vote");
+        var sameSuggestion = list.querySelectorAll('[data-suggestion-id="' + id + '"]'), k;
+        for (k = 0; k < sameSuggestion.length; k++) sameSuggestion[k].disabled = true;
+        K.request("/rest/v1/rpc/vote_suggestion", "POST", { p_id: Number(id), p_vote: vote }, null, function (voteError) {
+          if (voteError) K.notice(voteError.message, "error");
+          loadCommunity(session);
+        });
+      };
+    });
+  }
   function wireForm(session) {
     var form = $("[data-suggest-form]"), counter = $("[data-suggest-count]"), submit = form.querySelector('button[type="submit"]');
     show($("[data-suggest-formwrap]"), true);
@@ -45,5 +76,5 @@
   if (!K.configured()) { K.notice("The suggestion box is unavailable right now.", "error"); return; }
   var session = K.getSession();
   if (!session || !session.user) { show($("[data-suggest-signin]"), true); return; }
-  wireForm(session); loadMine(session);
+  wireForm(session); loadMine(session); loadCommunity(session);
 }());
