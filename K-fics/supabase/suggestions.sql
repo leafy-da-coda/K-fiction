@@ -101,10 +101,10 @@ begin
   select s.id, s.category, s.message, s.status, s.created_at,
     count(v.user_id) filter (where v.vote = 'like'),
     count(v.user_id) filter (where v.vote = 'dislike'),
-    (select mine.vote from public.suggestion_votes mine where mine.suggestion_id = s.id and mine.user_id = auth.uid())
+    case when s.user_id = auth.uid() then 'own'
+      else (select mine.vote from public.suggestion_votes mine where mine.suggestion_id = s.id and mine.user_id = auth.uid()) end
   from public.suggestions s
   left join public.suggestion_votes v on v.suggestion_id = s.id
-  where s.user_id is distinct from auth.uid()
   group by s.id
   order by s.created_at desc, s.id desc
   limit least(greatest(coalesce(p_limit, 100), 1), 100)

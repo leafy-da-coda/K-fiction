@@ -375,4 +375,5 @@ body:not(.view-discover) #discover{display:none}
 .suggest-vote:hover:not(:disabled){background:#f4efe8}
 .suggest-vote:disabled{opacity:.6;cursor:wait}
 .community-suggest-item .tag{margin-right:5px}
+.suggest-own-label{display:inline-block;min-height:44px;padding:13px 2px;color:#586b5c;font-size:12px;font-weight:700}
 .admin-row select{min-height:44px;margin:4px 8px 0 0}

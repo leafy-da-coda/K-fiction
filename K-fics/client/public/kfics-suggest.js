@@ -30,14 +30,16 @@
         show($("[data-suggest-community]"), true);
         return;
       }
-      var html = "", i, r, myVote, likes, dislikes, id;
+      var html = "", i, r, myVote, likes, dislikes, id, voteControls;
       rows = rows || [];
       for (i = 0; i < rows.length; i++) {
         r = rows[i]; id = Number(r.id); myVote = r.my_vote || "";
         likes = Number(r.likes) || 0; dislikes = Number(r.dislikes) || 0;
-        html += '<article class="suggest-item community-suggest-item"><span class="tag">' + K.esc(STATUS[r.status] || r.status) + '</span> <strong>' + K.esc(CAT[r.category] || r.category) + '</strong><small>Sent ' + day(r.created_at) + '</small><div class="suggest-msg">' + K.esc(r.message) + '</div>' +
+        voteControls = myVote === "own" ? '<div class="suggest-votes"><span class="suggest-own-label">Your suggestion · Like (' + likes + ') · Dislike (' + dislikes + ')</span></div>' :
           '<div class="suggest-votes"><button type="button" class="suggest-vote" data-community-vote="like" data-suggestion-id="' + id + '" aria-pressed="' + (myVote === "like" ? "true" : "false") + '">Like (' + likes + ')</button>' +
-          '<button type="button" class="suggest-vote" data-community-vote="dislike" data-suggestion-id="' + id + '" aria-pressed="' + (myVote === "dislike" ? "true" : "false") + '">Dislike (' + dislikes + ')</button></div></article>';
+          '<button type="button" class="suggest-vote" data-community-vote="dislike" data-suggestion-id="' + id + '" aria-pressed="' + (myVote === "dislike" ? "true" : "false") + '">Dislike (' + dislikes + ')</button></div>';
+        html += '<article class="suggest-item community-suggest-item"><span class="tag">' + K.esc(STATUS[r.status] || r.status) + '</span> <strong>' + K.esc(CAT[r.category] || r.category) + '</strong><small>Sent ' + day(r.created_at) + '</small><div class="suggest-msg">' + K.esc(r.message) + '</div>' +
+          voteControls + '</article>';
       }
       list.innerHTML = html || "<p>No community suggestions yet.</p>";
       show($("[data-suggest-community]"), true);
@@ -68,7 +70,7 @@
         if (error) { K.notice(error.message, "error"); return; }
         form.elements.message.value = ""; count();
         K.notice("Thank you! Your suggestion has been sent.", "message");
-        loadMine(session);
+        loadMine(session); loadCommunity(session);
       });
     };
   }
