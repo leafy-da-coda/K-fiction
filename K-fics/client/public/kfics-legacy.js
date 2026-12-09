@@ -126,10 +126,11 @@
       var html = "", i, story;
       for (i = 0; i < stories.length; i++) {
         story = stories[i];
-        html += '<a class="story-card" href="/story?id=' + encodeURIComponent(story.id) + '" data-story-card data-search="' + esc((story.title + " " + story.summary + " " + story.genre).toLowerCase()) + '">' + cover(story, false) + '<div class="story-card-copy"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title) + '</h3><p>' + esc(story.summary || "A story from the K-fics shelf.") + '</p><div class="story-meta"><span>Read</span><span>Open →</span></div></div></a>';
+        html += '<a class="story-card" href="/story?id=' + encodeURIComponent(story.id) + '" data-story-card data-search="' + esc((story.title + " " + story.summary + " " + story.genre + " " + (story.profiles && story.profiles.display_name ? story.profiles.display_name : "")).toLowerCase()) + '">' + cover(story, false) + '<div class="story-card-copy"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title) + '</h3><p>' + esc(story.summary || "A story from the K-fics shelf.") + '</p><div class="story-meta"><span>Read</span><span>Open →</span></div></div></a>';
       }
       if (grid) grid.innerHTML = html;
       else { grid = document.createElement("div"); grid.className = "story-grid"; grid.innerHTML = html; if (shelf) shelf.parentNode.replaceChild(grid, shelf); }
+      reapplyFilter();
       if (done) done(null, stories);
     });
   }
@@ -364,7 +365,92 @@
     if (content && wordCount) content.oninput = function () { var words = content.value.trim() ? content.value.trim().split(/\s+/).length : 0; wordCount.textContent = words + (words === 1 ? " word" : " words"); };
     loadWriterStories(); updateChapterUi();
   }
-  function wireSearch() { var forms = $$(".top-search-wrap, .browse-search"), i; for (i = 0; i < forms.length; i++) forms[i].onsubmit = function (event) { event.preventDefault(); var text = this.querySelector("input").value.toLowerCase(), cards = $$("[data-story-card]"), j; for (j = 0; j < cards.length; j++) cards[j].style.display = !text || cards[j].getAttribute("data-search").indexOf(text) >= 0 ? "" : "none"; }; }
-  function init() { authUi(); accountUi(); if (!configured()) return; loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireRefresh(); var account = $(".account-form:not([data-profile-form])"), profile = $("[data-profile-form]"), writer = $("form[data-write-form]"); if (account) handleAccount(account); if (profile) handleProfile(profile); if (writer) handleWrite(writer); }
+  function filterCards(raw) {
+    var text = String(raw || "").toLowerCase().replace(/^\s+|\s+$/g, ""), cards = $$("[data-story-card]"), j, shown = 0, status = $("[data-search-status]");
+    for (j = 0; j < cards.length; j++) { var hit = !text || cards[j].getAttribute("data-search").indexOf(text) >= 0; cards[j].style.display = hit ? "" : "none"; if (hit) shown++; }
+    if (status) status.textContent = text && cards.length ? (shown ? "Showing " + shown + " of " + cards.length + " stories." : "No stories match “" + raw + "”.") : "";
+  }
+  function reapplyFilter() { var input = $(".browse-search input"); if (input) filterCards(input.value); }
+  function wireSearch() {
+    var forms = $$(".top-search-wrap, .browse-search"), i, input = $(".browse-search input"), q = param("q").replace(/\+/g, " ");
+    for (i = 0; i < forms.length; i++) forms[i].onsubmit = function (event) { event.preventDefault(); var field = this.querySelector("input"); filterCards(field ? field.value : ""); };
+    if (input && q) input.value = q;
+  }
+  /* The landing page has two views on one URL: "/" (welcome) and "/#discover" (browse + search). */
+  function isDiscoverView() { return /^#discover/.test(window.location.hash) || (!!$("#discover") && !!param("q")); }
+  function routeHome() {
+    if (!$("#discover") || !$(".home-only")) return;
+    var on = isDiscoverView(), cls = (document.body.className || "").replace(/(^|\s)view-discover(?=\s|$)/g, "");
+    document.body.className = cls + (on ? " view-discover" : "");
+    markNav(on ? "discover" : "home");
+    window.scrollTo(0, 0);
+  }
+  function wireRouting() {
+    if (!$("#discover") || !$(".home-only")) return;
+    window.onhashchange = routeHome;
+    var links = $$('a[href="#discover"], a[href="/#discover"]'), i;
+    for (i = 0; i < links.length; i++) links[i].onclick = function () { window.setTimeout(routeHome, 0); };
+  }
+  function markNav(name) {
+    var links = $$("[data-site-nav] a"), i;
+    for (i = 0; i < links.length; i++) {
+      var on = links[i].getAttribute("data-nav") === name;
+      links[i].className = on ? "current" : "";
+      if (on) links[i].setAttribute("aria-current", "page"); else links[i].removeAttribute("aria-current");
+    }
+  }
+  /* Profile (cached per page) — also tells the nav whether to show the Admin link. */
+  var profileState = { loaded: false, loading: false, value: null, waiting: [] };
+  function myProfile(done) {
+    if (!session || !session.user) { done(null, null); return; }
+    if (profileState.loaded) { done(null, profileState.value); return; }
+    profileState.waiting.push(done);
+    if (profileState.loading) return;
+    profileState.loading = true;
+    request("/rest/v1/profiles?select=id,display_name,is_admin,is_owner&id=eq." + encodeURIComponent(session.user.id) + "&limit=1", "GET", null, null, function (error, rows) {
+      profileState.loading = false; profileState.loaded = true; profileState.value = !error && rows && rows[0] ? rows[0] : null;
+      var waiting = profileState.waiting; profileState.waiting = [];
+      for (var k = 0; k < waiting.length; k++) waiting[k](error, profileState.value);
+    });
+  }
+  function showAdminLink() {
+    var links = $$("[data-nav-admin]");
+    if (!links.length || !session) return;
+    myProfile(function (error, profile) {
+      if (error || !profile || !(profile.is_admin || profile.is_owner)) return;
+      for (var i = 0; i < links.length; i++) links[i].style.display = "";
+    });
+  }
+  /* Announcements from the admin panel */
+  function dismissedIds() { try { return JSON.parse(window.localStorage.getItem("kfics.dismissed") || "[]"); } catch (e) { return []; } }
+  function dismissId(id) { var list = dismissedIds(); list.push(id); try { window.localStorage.setItem("kfics.dismissed", JSON.stringify(list.slice(-50))); } catch (e) {} }
+  function safePath(path) { return typeof path === "string" && /^\/(?!\/)[A-Za-z0-9\/_#?=&.-]*$/.test(path); }
+  function showAnnouncements() {
+    var slot = $("[data-announcements]");
+    if (!slot) return;
+    request("/rest/v1/announcements?select=id,title,body,link_path,link_label,created_at&order=created_at.desc&limit=5", "GET", null, null, function (error, rows) {
+      if (error || !rows) return;
+      var hidden = dismissedIds(), shown = 0, i, j, row, box, h, body, paras, p, a, btn;
+      while (slot.firstChild) slot.removeChild(slot.firstChild);
+      for (i = 0; i < rows.length && shown < 3; i++) {
+        row = rows[i]; if (hidden.indexOf(row.id) >= 0) continue;
+        shown++; box = document.createElement("section"); box.className = "announcement"; box.setAttribute("role", "note");
+        h = document.createElement("strong"); h.textContent = row.title; box.appendChild(h);
+        paras = String(row.body || "").split(/\n+/);
+        for (j = 0; j < paras.length; j++) if (paras[j]) { p = document.createElement("p"); p.textContent = paras[j]; box.appendChild(p); }
+        if (safePath(row.link_path)) { a = document.createElement("a"); a.className = "button button-outline"; a.href = row.link_path; a.textContent = row.link_label || "Open"; box.appendChild(a); }
+        btn = document.createElement("button"); btn.type = "button"; btn.className = "button button-quiet"; btn.textContent = "Dismiss";
+        btn.onclick = (function (id, node) { return function () { dismissId(id); node.parentNode.removeChild(node); }; }(row.id, box));
+        box.appendChild(btn); slot.appendChild(box);
+      }
+    });
+  }
+  function init() {
+    authUi(); accountUi(); wireRouting(); routeHome();
+    if (!configured()) return;
+    showAdminLink(); loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireRefresh(); showAnnouncements();
+    var account = $(".account-form:not([data-profile-form])"), profile = $("[data-profile-form]"), writer = $("form[data-write-form]"); if (account) handleAccount(account); if (profile) handleProfile(profile); if (writer) handleWrite(writer);
+  }
+  window.KFICS = { request: request, esc: esc, notice: notice, param: param, configured: configured, getSession: function () { return session; }, saveSession: saveSession, myProfile: myProfile, safePath: safePath };
   init();
 }());
