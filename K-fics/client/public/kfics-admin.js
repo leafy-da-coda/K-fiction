@@ -189,6 +189,53 @@
     $("[data-online-refresh]").onclick = startOnline;
   }
 
+  /* ---------- suggestion box ---------- */
+  var suggestFilter = "new", SSTATUS = { "new": "New", reviewed: "Reviewed", planned: "Planned", done: "Done", declined: "Not planned" };
+  var SCAT = { feature: "Feature idea", bug: "Broken", stories: "Stories & content", other: "Other" };
+  function loadSuggestNew() {
+    K.request("/rest/v1/suggestions?select=id&status=eq.new&limit=100", "GET", null, null, function (error, rows) {
+      var tag = $("[data-suggest-new]");
+      if (error || !rows) return;
+      tag.textContent = rows.length ? "(" + (rows.length >= 100 ? "100+" : rows.length) + " new)" : "";
+    });
+  }
+  function loadSuggestions(page) {
+    var list = $("[data-suggest-list]");
+    list.textContent = "Loading…";
+    var path = "/rest/v1/suggestions?select=id,author_name,category,message,status,created_at&order=created_at.desc&limit=" + (PAGE + 1) + "&offset=" + (page * PAGE) + (suggestFilter !== "all" ? "&status=eq." + suggestFilter : "");
+    K.request(path, "GET", null, null, function (error, rows) {
+      if (error) { list.textContent = /does not exist|schema cache|could not find/i.test(error.message) ? "Run supabase/suggestions.sql in Supabase first." : error.message; $("[data-suggest-pager]").innerHTML = ""; return; }
+      var more = rows.length > PAGE, html = "", i, r, k, opts;
+      rows = rows.slice(0, PAGE);
+      for (i = 0; i < rows.length; i++) {
+        r = rows[i]; opts = "";
+        for (k in SSTATUS) if (SSTATUS.hasOwnProperty(k)) opts += '<option value="' + k + '"' + (k === r.status ? " selected" : "") + ">" + SSTATUS[k] + "</option>";
+        html += '<div class="admin-row"><span class="tag">' + K.esc(SSTATUS[r.status] || r.status) + '</span> <strong>' + K.esc(SCAT[r.category] || r.category) + '</strong><small>from ' + K.esc(r.author_name) + ' · ' + when(r.created_at) + ' UTC</small>' +
+          '<div class="suggest-msg">' + K.esc(r.message) + '</div>' +
+          '<select data-suggest-status="' + r.id + '" aria-label="Status">' + opts + '</select><button type="button" class="button button-outline" data-save-suggest="' + r.id + '">Save status</button> ' +
+          '<button type="button" class="button button-outline" data-del-suggest="' + r.id + '">Delete</button></div>';
+      }
+      list.innerHTML = html || "<p>Nothing here.</p>";
+      var saves = $$("[data-save-suggest]", list), j;
+      for (j = 0; j < saves.length; j++) saves[j].onclick = function () {
+        var id = this.getAttribute("data-save-suggest"), status = $('[data-suggest-status="' + id + '"]', list).value, b = this;
+        b.disabled = true;
+        rpc("admin_set_suggestion_status", { p_id: Number(id), p_status: status }, function (err) {
+          if (err) say(err.message, "error"); else say("Suggestion #" + id + " marked as " + SSTATUS[status] + ".");
+          loadSuggestions(page); loadSuggestNew(); loaded.log && loadLog(0);
+        });
+      };
+      armButtons(list, "data-del-suggest", function (id) {
+        rpc("admin_delete_suggestion", { p_id: Number(id) }, function (err) { if (err) say(err.message, "error"); else say("Suggestion deleted."); loadSuggestions(page); loadSuggestNew(); loaded.log && loadLog(0); });
+      });
+      pager($("[data-suggest-pager]"), page, more, loadSuggestions);
+    });
+  }
+  function suggestControls() {
+    var select = $("[data-suggest-filter]");
+    select.onchange = function () { suggestFilter = select.value; loadSuggestions(0); };
+  }
+
   /* ---------- all accounts + IP addresses ---------- */
   var accountsTerm = "";
   function ip(v) { return v ? '<code>' + K.esc(v) + '</code>' : "—"; }
@@ -288,6 +335,7 @@
     stories: function () { storySearch(); loadStories(0); },
     admins: function () { userSearch(); loadAdmins(); },
     online: function () { onlineControls(); },
+    suggestions: function () { suggestControls(); loadSuggestions(0); },
     accounts: function () { accountsSearch(); loadAccounts(0); },
     inactive: function () { inactiveControls(); loadTracking(); loadInactive(0); },
     log: function () { loadLog(0); }
@@ -306,5 +354,6 @@
     if (profile.is_owner) $("[data-owner-tools]").style.display = "";
     $("[data-admin-panels]").style.display = "";
     toggles();
+    loadSuggestNew();
   });
 }());

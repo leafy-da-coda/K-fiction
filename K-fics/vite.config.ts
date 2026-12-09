@@ -175,6 +175,7 @@ export default defineConfig({
         account: path.resolve(import.meta.dirname, "client/account.html"),
         profile: path.resolve(import.meta.dirname, "client/profile.html"),
         admin: path.resolve(import.meta.dirname, "client/admin.html"),
+        suggestions: path.resolve(import.meta.dirname, "client/suggestions.html"),
       },
     },
   },

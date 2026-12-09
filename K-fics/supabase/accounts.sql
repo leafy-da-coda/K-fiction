@@ -122,7 +122,7 @@ begin
   check_name := 'Signed-out visitors cannot write to any table'; ok := v is null; detail := coalesce('Found: ' || v, ''); return next;
 
   select string_agg(table_name || ':' || privilege_type, ', ') into v from information_schema.role_table_grants
-    where grantee = 'authenticated' and table_schema = 'public' and table_name in ('admin_log', 'announcements', 'presence', 'app_meta')
+    where grantee = 'authenticated' and table_schema = 'public' and table_name in ('admin_log', 'announcements', 'presence', 'app_meta', 'suggestions')
       and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE');
   check_name := 'Members cannot write to staff tables directly'; ok := v is null; detail := coalesce('Found: ' || v, 'Staff tables change only through admin functions'); return next;
 

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbf8f2">
+<title>Suggestion box — K-fics</title>
+<link rel="stylesheet" href="/src/index.css">
+</head>
+<body class="static-page"><div class="app-frame">
+<header class="topbar"><a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a><nav class="top-actions" aria-label="Account actions"><a class="button button-quiet" href="/account">Sign in</a><a class="button button-coral top-write" href="/write?v=bc23d1d">Write a story</a></nav></header>
+<nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/write?v=bc23d1d" data-nav="write">Write</a><a href="/profile" data-nav="profile">Profile</a><a href="/suggestions" data-nav="suggest" class="current" aria-current="page">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a></nav>
+<main class="page-wrap suggest-page" data-suggest-page>
+<div data-announcements></div>
+<span class="section-kicker">SUGGESTION BOX</span>
+<h1>Tell us what would make K-fics better</h1>
+<p>Ideas, things that are broken, genres you’d like to see — everything is read by the team. You can send up to 5 a day.</p>
+
+<section class="profile-card" data-suggest-signin style="display:none">
+  <h2>Sign in to send a suggestion</h2>
+  <p>It stops spam and lets you see how your ideas are getting on.</p>
+  <p><a class="button button-coral" href="/account">Sign in →</a></p>
+</section>
+
+<section class="profile-card" data-suggest-formwrap style="display:none">
+  <form class="stack-form" data-suggest-form action="#" method="post">
+    <label class="field-label">WHAT’S IT ABOUT?
+      <select name="category">
+        <option value="feature">A feature idea</option>
+        <option value="bug">Something’s broken</option>
+        <option value="stories">Stories &amp; content</option>
+        <option value="other">Something else</option>
+      </select>
+    </label>
+    <label class="field-label">YOUR SUGGESTION<textarea name="message" rows="6" maxlength="2000" required placeholder="Be as specific as you can — what happened, or what you’d like to see."></textarea></label>
+    <p class="profile-meta"><span data-suggest-count>0</span> / 2000 characters (at least 10)</p>
+    <button class="button button-coral account-submit" type="submit">Send suggestion →</button>
+  </form>
+</section>
+
+<section data-suggest-mine style="display:none">
+  <h2>Your suggestions</h2>
+  <div data-suggest-list></div>
+</section>
+</main>
+<footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
+</div>
+<script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
+<script src="/kfics-legacy.js"></script>
+<script src="/kfics-suggest.js"></script>
+</body>
+</html>
