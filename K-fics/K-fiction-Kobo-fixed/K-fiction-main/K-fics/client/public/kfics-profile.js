@@ -1,0 +1,80 @@
+(function () {
+  "use strict";
+  var K = window.KFICS;
+  if (!K || !document.querySelector("[data-profile-page]")) return;
+  var $ = function (s) { return document.querySelector(s); };
+  function show(el, on) { if (el) el.style.display = on ? "" : "none"; }
+  function text(sel, value) { var el = $(sel); if (el) el.textContent = value; }
+
+  function month(value) {
+    var d = new Date(value); if (isNaN(d.getTime())) return "";
+    return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()] + " " + d.getFullYear();
+  }
+  function storyRow(story, own) {
+    var tag = own ? ' <span class="tag">' + K.esc(story.status) + "</span>" : "";
+    var href = own && story.status !== "published" ? "/write?story=" + encodeURIComponent(story.id) + "&v=bc23d1d" : "/story?id=" + encodeURIComponent(story.id);
+    return '<a class="profile-story" href="' + href + '"><strong>' + K.esc(story.title) + "</strong>" + tag +
+      "<div>" + K.esc(story.summary || "") + '</div><small>' + K.esc(story.genre || "") + "</small></a>";
+  }
+  function render(profile, own, session) {
+    show($("[data-profile-card]"), true);
+    var name = profile.display_name || "K-fics reader";
+    text("[data-profile-name]", name);
+    text("[data-profile-avatar]", name.charAt(0).toUpperCase());
+    text("[data-profile-kicker]", own ? "YOUR PROFILE" : "WRITER PROFILE");
+    var role = profile.is_owner ? " · Owner" : (profile.is_admin ? " · Admin" : "");
+    text("[data-profile-date]", "Joined " + month(profile.created_at) + role);
+    text("[data-profile-bio]", profile.bio || (own ? "You haven’t added a bio yet." : "This writer hasn’t added a bio yet."));
+    show($("[data-library-stat]"), own);
+    var path = "/rest/v1/stories?select=id,title,summary,genre,status&author_id=eq." + encodeURIComponent(profile.id) + "&order=updated_at.desc";
+    K.request(path, "GET", null, null, function (error, stories) {
+      if (error) { K.notice(error.message, "error"); return; }
+      stories = stories || [];
+      var published = 0, i;
+      for (i = 0; i < stories.length; i++) if (stories[i].status === "published") published++;
+      text("[data-story-count]", String(own ? stories.length : published));
+      var html = "";
+      for (i = 0; i < stories.length; i++) html += storyRow(stories[i], own);
+      $("[data-profile-stories]").innerHTML = html || '<div class="empty-inline">' + (own ? "You haven’t written anything yet." : "No published stories yet.") + "</div>";
+      text("[data-profile-stories-title]", own ? "Your stories" : "Published stories");
+      show($("[data-profile-stories-wrap]"), true);
+    });
+    if (own) {
+      K.request("/rest/v1/library_entries?select=id&user_id=eq." + encodeURIComponent(profile.id), "GET", null, null, function (error, rows) {
+        if (!error) text("[data-library-count]", String((rows || []).length));
+      });
+      wireEdit(profile, session);
+    }
+  }
+  function wireEdit(profile, session) {
+    var card = $("[data-profile-edit]"), form = $("[data-profile-edit-form]"), counter = $("[data-bio-count]");
+    show(card, true);
+    form.elements.display_name.value = profile.display_name || "";
+    form.elements.bio.value = profile.bio || "";
+    function count() { counter.textContent = String(form.elements.bio.value.length); }
+    form.elements.bio.oninput = count; count();
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var name = String(form.elements.display_name.value || "").replace(/^\s+|\s+$/g, "");
+      if (!name) { K.notice("Enter a username first.", "error"); return; }
+      K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", { display_name: name, bio: form.elements.bio.value.replace(/^\s+|\s+$/g, "") }, null, function (error) {
+        if (error) { K.notice(error.message, "error"); return; }
+        text("[data-profile-name]", name); text("[data-profile-avatar]", name.charAt(0).toUpperCase());
+        text("[data-profile-bio]", form.elements.bio.value.replace(/^\s+|\s+$/g, "") || "You haven’t added a bio yet.");
+        K.notice("Profile saved.", "message");
+      });
+    };
+    $("[data-profile-signout]").onclick = function () { K.saveSession(null); window.location.href = "/"; };
+  }
+
+  if (!K.configured()) { K.notice("Profiles are unavailable right now.", "error"); return; }
+  var session = K.getSession(), wanted = K.param("id");
+  var viewingOwn = !wanted || (session && session.user && wanted === session.user.id);
+  if (viewingOwn && !(session && session.user)) { show($("[data-profile-signin]"), true); return; }
+  var id = viewingOwn ? session.user.id : wanted;
+  K.request("/rest/v1/profiles?select=id,display_name,bio,created_at,is_admin,is_owner&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
+    if (error) { K.notice(error.message, "error"); return; }
+    if (!rows || !rows[0]) { K.notice("That profile could not be found.", "error"); return; }
+    render(rows[0], viewingOwn, session);
+  });
+}());

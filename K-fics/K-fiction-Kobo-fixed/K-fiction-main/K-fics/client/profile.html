@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbf8f2">
+<title>Profile — K-fics</title>
+<link rel="stylesheet" href="/src/index.css">
+</head>
+<body class="static-page"><div class="app-frame">
+<header class="topbar"><a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a><nav class="top-actions" aria-label="Account actions"><a class="button button-quiet" href="/account">Sign in</a><a class="button button-coral top-write" href="/write?v=bc23d1d">Write a story</a></nav></header>
+<nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/write?v=bc23d1d" data-nav="write">Write</a><a href="/profile" data-nav="profile" class="current" aria-current="page">Profile</a><a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a></nav>
+<main class="page-wrap profile-page" data-profile-page>
+<div data-announcements></div>
+
+<section class="profile-card" data-profile-card style="display:none">
+  <div class="profile-head">
+    <div class="profile-avatar" data-profile-avatar aria-hidden="true">?</div>
+    <div class="profile-id">
+      <span class="section-kicker" data-profile-kicker>YOUR PROFILE</span>
+      <h1 class="profile-name" data-profile-name>Loading…</h1>
+      <p class="profile-meta" data-profile-date></p>
+    </div>
+  </div>
+  <p class="profile-bio" data-profile-bio></p>
+  <div class="profile-stats">
+    <div class="profile-stat"><strong data-story-count>0</strong><span>Stories</span></div>
+    <div class="profile-stat" data-library-stat><strong data-library-count>0</strong><span>In library</span></div>
+  </div>
+</section>
+
+<section class="profile-card" data-profile-signin style="display:none">
+  <span class="section-kicker">YOUR PROFILE</span>
+  <h1 class="profile-name">Sign in to see your profile.</h1>
+  <p>Your name, bio and stories live here.</p>
+  <p><a class="button button-coral" href="/account">Sign in →</a></p>
+</section>
+
+<section class="profile-card" data-profile-edit style="display:none">
+  <h2>Edit your profile</h2>
+  <form class="stack-form" data-profile-edit-form action="#" method="post">
+    <label class="field-label">USERNAME<input type="text" name="display_name" maxlength="40" autocomplete="nickname" required></label>
+    <label class="field-label">ABOUT YOU<textarea name="bio" rows="4" maxlength="500" placeholder="A line or two about what you read and write."></textarea></label>
+    <p class="profile-meta"><span data-bio-count>0</span> / 500 characters</p>
+    <button class="button button-coral account-submit" type="submit">Save profile →</button>
+  </form>
+  <p><button class="button button-quiet" type="button" data-profile-signout>Sign out</button></p>
+</section>
+
+<section class="profile-stories" data-profile-stories-wrap style="display:none">
+  <h2 data-profile-stories-title>Stories</h2>
+  <div data-profile-stories></div>
+</section>
+</main>
+<footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
+</div>
+<script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
+<script src="/kfics-legacy.js"></script>
+<script src="/kfics-profile.js"></script>
+</body>
+</html>
