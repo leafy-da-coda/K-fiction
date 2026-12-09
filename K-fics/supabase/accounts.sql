@@ -25,11 +25,14 @@ revoke all on function public.request_ip() from public, anon, authenticated;
 
 create or replace function public.touch_presence()
 returns void language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
 begin
-  if auth.uid() is null then return; end if;
+  if uid is null then return; end if;
+  if exists (select 1 from public.presence where user_id = uid and last_seen > now() - interval '1 minute') then return; end if;
   insert into public.app_meta (key, value) values ('presence_started', now()) on conflict (key) do nothing;
-  insert into public.presence (user_id, last_seen, ip) values (auth.uid(), now(), public.request_ip())
-  on conflict (user_id) do update set last_seen = now(), ip = coalesce(excluded.ip, public.presence.ip);
+  insert into public.presence (user_id, last_seen, ip) values (uid, now(), public.request_ip())
+  on conflict (user_id) do update set last_seen = now(), ip = coalesce(excluded.ip, public.presence.ip)
+  where public.presence.last_seen <= now() - interval '1 minute';
 end;
 $$;
 revoke all on function public.touch_presence() from public, anon;

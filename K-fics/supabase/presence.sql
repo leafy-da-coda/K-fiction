@@ -15,10 +15,13 @@ for select to authenticated using (public.is_admin());
 -- Signed-in pages call this every couple of minutes. It can only touch the caller's own row.
 create or replace function public.touch_presence()
 returns void language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
 begin
-  if auth.uid() is null then return; end if;
-  insert into public.presence (user_id, last_seen) values (auth.uid(), now())
-  on conflict (user_id) do update set last_seen = now();
+  if uid is null then return; end if;
+  if exists (select 1 from public.presence where user_id = uid and last_seen > now() - interval '1 minute') then return; end if;
+  insert into public.presence (user_id, last_seen) values (uid, now())
+  on conflict (user_id) do update set last_seen = now()
+  where public.presence.last_seen <= now() - interval '1 minute';
 end;
 $$;
 

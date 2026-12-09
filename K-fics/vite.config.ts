@@ -14,6 +14,7 @@ const PROJECT_ROOT = import.meta.dirname;
 const LOG_DIR = path.join(PROJECT_ROOT, ".manus-logs");
 const MAX_LOG_SIZE_BYTES = 1 * 1024 * 1024; // 1MB per log file
 const TRIM_TARGET_BYTES = Math.floor(MAX_LOG_SIZE_BYTES * 0.6); // Trim to 60% to avoid constant re-trimming
+const MAX_DEBUG_PAYLOAD_BYTES = 256 * 1024;
 
 type LogSource = "browserConsole" | "networkRequests" | "sessionReplay";
 
@@ -102,7 +103,63 @@ function vitePluginManusDebugCollector(): Plugin {
           return next();
         }
 
+        const respond = (status: number, result: { success: boolean; error?: string }) => {
+          if (res.headersSent) return;
+          res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+          res.end(JSON.stringify(result));
+        };
+        const origin = req.headers.origin;
+        const host = req.headers.host;
+        const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+        const requestProtocol = ("encrypted" in req.socket && req.socket.encrypted === true) || forwardedProto === "https" ? "https:" : "http:";
+        let originUrl: URL | null = null;
+        try {
+          originUrl = origin ? new URL(origin) : null;
+        } catch {
+          originUrl = null;
+        }
+        const expectedOrigin = host ? `${requestProtocol}//${host}` : "";
+        if (!originUrl || (originUrl.protocol !== "http:" && originUrl.protocol !== "https:") || originUrl.origin.toLowerCase() !== expectedOrigin.toLowerCase()) {
+          respond(403, { success: false, error: "Same-origin requests only." });
+          req.resume();
+          return;
+        }
+        const contentType = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+        if (contentType !== "application/json") {
+          respond(415, { success: false, error: "JSON required." });
+          req.resume();
+          return;
+        }
+        const declaredLength = Number(req.headers["content-length"] || 0);
+        if (declaredLength > MAX_DEBUG_PAYLOAD_BYTES) {
+          respond(413, { success: false, error: "Request too large." });
+          req.resume();
+          return;
+        }
+
         const handlePayload = (payload: any) => {
+          if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+            respond(400, { success: false, error: "Invalid log payload." });
+            return;
+          }
+          const serialized = JSON.stringify(payload);
+          if (Buffer.byteLength(serialized, "utf8") > MAX_DEBUG_PAYLOAD_BYTES) {
+            respond(413, { success: false, error: "Request too large." });
+            return;
+          }
+          const collections = ["consoleLogs", "networkRequests", "sessionEvents"];
+          let totalEntries = 0;
+          for (const name of collections) {
+            if (payload[name] !== undefined && !Array.isArray(payload[name])) {
+              respond(400, { success: false, error: "Invalid log payload." });
+              return;
+            }
+            totalEntries += Array.isArray(payload[name]) ? payload[name].length : 0;
+          }
+          if (totalEntries > 300) {
+            respond(413, { success: false, error: "Too many log entries." });
+            return;
+          }
           // Write logs directly to files
           if (payload.consoleLogs?.length > 0) {
             writeToLogFile("browserConsole", payload.consoleLogs);
@@ -114,8 +171,7 @@ function vitePluginManusDebugCollector(): Plugin {
             writeToLogFile("sessionReplay", payload.sessionEvents);
           }
 
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ success: true }));
+          respond(200, { success: true });
         };
 
         const reqBody = (req as { body?: unknown }).body;
@@ -123,24 +179,33 @@ function vitePluginManusDebugCollector(): Plugin {
           try {
             handlePayload(reqBody);
           } catch (e) {
-            res.writeHead(400, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ success: false, error: String(e) }));
+            respond(400, { success: false, error: "Invalid log payload." });
           }
           return;
         }
 
         let body = "";
+        let bodyBytes = 0;
+        let tooLarge = false;
         req.on("data", (chunk) => {
+          if (tooLarge) return;
+          bodyBytes += Buffer.byteLength(chunk);
+          if (bodyBytes > MAX_DEBUG_PAYLOAD_BYTES) {
+            tooLarge = true;
+            respond(413, { success: false, error: "Request too large." });
+            req.resume();
+            return;
+          }
           body += chunk.toString();
         });
 
         req.on("end", () => {
+          if (tooLarge) return;
           try {
             const payload = JSON.parse(body);
             handlePayload(payload);
           } catch (e) {
-            res.writeHead(400, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ success: false, error: String(e) }));
+            respond(400, { success: false, error: "Invalid log payload." });
           }
         });
       });

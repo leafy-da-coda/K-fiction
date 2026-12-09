@@ -34,6 +34,8 @@ begin
   if p_category is null or p_category not in ('feature', 'bug', 'stories', 'other') then raise exception 'Choose a category.'; end if;
   if char_length(msg) < 10 then raise exception 'Please write at least 10 characters.'; end if;
   if char_length(msg) > 2000 then raise exception 'Please keep it under 2000 characters.'; end if;
+  -- Serialize each member's submissions so concurrent requests cannot race past the daily cap.
+  perform pg_advisory_xact_lock(hashtext(uid::text), 0);
   if (select count(*) from public.suggestions where user_id = uid and created_at > now() - interval '24 hours') >= 5 then
     raise exception 'You have sent 5 suggestions in the last 24 hours. Please try again later.';
   end if;
