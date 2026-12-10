@@ -40,57 +40,71 @@
     while (target.firstChild) target.removeChild(target.firstChild);
     var svg = svgNode("svg", { viewBox: "0 0 120 120", role: "img", "aria-label": "Custom face avatar", focusable: "false" });
     var skin = colors.skinTone[design.skinTone], hair = colors.hairColor[design.hairColor], eye = colors.eyeColor[design.eyeColor];
-    svg.appendChild(svgNode("circle", { cx: 60, cy: 60, r: 59, fill: "#e7e9dc" }));
-    addPath(svg, "M4 120 Q8 94 28 88 L43 83 L77 83 L93 88 Q113 94 116 120Z", "#6d8178");
-    addPath(svg, "M44 91 L60 108 L76 91 L72 86 L48 86Z", "#f8f3e8");
-    svg.appendChild(svgNode("rect", { x: 46, y: 73, width: 28, height: 23, rx: 10, fill: skin }));
+    var ink = "#513d35", hairStroke = design.hairColor === "blonde" || design.hairColor === "silver" ? "#756052" : hair;
+    svg.appendChild(svgNode("circle", { cx: 60, cy: 60, r: 59, fill: "#f3dfd0" }));
+    svg.appendChild(svgNode("circle", { cx: 60, cy: 60, r: 50, fill: "#f8eee2" }));
+    addPath(svg, "M12 120 Q15 99 33 94 L48 89 L60 111 L72 89 L87 94 Q105 99 108 120Z", "#758c83");
+    addPath(svg, "M46 91 L60 109 L74 91 L68 87 L52 87Z", "#fff8ed");
+    addPath(svg, "M49 78 L71 78 L71 99 Q60 106 49 99Z", skin, "#805c4d", 1.3);
 
-    if (design.hairstyle === "long" || design.hairstyle === "bob") {
-      addPath(svg, design.hairstyle === "long" ? "M28 47 Q20 20 43 14 Q69 6 88 23 Q98 34 92 62 L92 100 Q87 108 78 101 L79 51 Q60 36 39 50 L40 100 Q32 107 25 99Z" : "M27 48 Q20 16 51 12 Q83 11 93 41 L91 78 Q85 86 76 77 L77 49 Q59 38 40 50 L42 77 Q32 85 25 77Z", hair);
-    }
-    svg.appendChild(svgNode("ellipse", { cx: 29, cy: 55, rx: 7, ry: 10, fill: skin }));
-    svg.appendChild(svgNode("ellipse", { cx: 91, cy: 55, rx: 7, ry: 10, fill: skin }));
-    addPath(svg, "M31 39 Q31 19 60 17 Q89 19 89 39 L87 64 Q84 86 60 91 Q36 86 33 64Z", skin);
+    var backHair = {
+      long: "M29 48 C22 31 27 15 46 12 C68 6 91 19 94 39 L94 97 Q89 105 81 100 L80 53 Q77 37 63 34 Q48 34 40 51 L40 99 Q32 104 25 98Z",
+      bob: "M28 48 C23 26 31 13 49 12 C72 9 90 23 93 43 L92 79 Q86 87 78 80 L78 52 Q72 38 61 35 Q47 35 40 51 L41 80 Q33 86 26 79Z",
+      curly: "M29 49 C23 39 26 24 36 21 C39 11 51 11 57 17 C65 8 79 15 80 23 C94 25 98 39 91 49 L89 78 L80 75 L78 51 Q73 37 60 34 Q46 35 40 51 L39 76 L30 78Z",
+      bun: "M28 49 C22 28 32 14 49 12 C71 9 89 23 92 43 L91 77 L80 77 L78 52 Q72 37 60 34 Q47 35 40 51 L39 77 L28 77Z M72 22 C70 12 79 5 87 10 C97 14 96 25 88 29 Q78 31 72 22Z"
+    }[design.hairstyle];
+    if (backHair) addPath(svg, backHair, hair, hairStroke, 1.1);
 
+    svg.appendChild(svgNode("ellipse", { cx: 31, cy: 58, rx: 6.5, ry: 9, fill: skin, stroke: "#805c4d", "stroke-width": 1.2 }));
+    svg.appendChild(svgNode("ellipse", { cx: 89, cy: 58, rx: 6.5, ry: 9, fill: skin, stroke: "#805c4d", "stroke-width": 1.2 }));
+    addPath(svg, "M33 41 C33 26 43 19 60 19 C77 19 87 26 87 41 L87 61 C87 80 76 93 60 94 C44 93 33 80 33 61Z", skin, "#805c4d", 1.35);
+
+    svg.appendChild(svgNode("ellipse", { cx: 43, cy: 68, rx: 5, ry: 2.4, fill: "#df8e82", opacity: ".23" }));
+    svg.appendChild(svgNode("ellipse", { cx: 77, cy: 68, rx: 5, ry: 2.4, fill: "#df8e82", opacity: ".23" }));
     var brow = {
-      soft: "M39 47 Q45 44 50 47 M70 47 Q75 44 81 47",
-      straight: "M39 46 L50 46 M70 46 L81 46",
-      bold: "M38 46 Q44 41 51 46 M69 46 Q76 41 82 46",
-      arched: "M38 48 Q43 39 51 46 M69 46 Q77 39 82 48"
+      soft: "M39 46 Q44 43 50 46 M70 46 Q76 43 81 46",
+      straight: "M39 45 Q45 45 51 46 M69 46 Q75 45 81 45",
+      bold: "M38 46 Q44 41 51 45 M69 45 Q76 41 82 46",
+      arched: "M38 47 Q43 39 51 45 M69 45 Q77 39 82 47"
     }[design.eyebrows];
-    addPath(svg, brow, "none", hair, design.eyebrows === "bold" ? 3.5 : 2.1);
+    addPath(svg, brow, "none", hairStroke, design.eyebrows === "bold" ? 3.2 : 2);
 
     if (design.eyeShape === "happy") {
-      addPath(svg, "M38 57 Q44 48 51 57 M69 57 Q76 48 82 57", "none", "#49382f", 2.5);
+      addPath(svg, "M38 57 Q44 50 51 57 M69 57 Q76 50 82 57", "none", ink, 2.4);
     } else if (design.eyeShape === "sleepy") {
-      addPath(svg, "M38 57 Q44 53 51 57 M69 57 Q76 53 82 57", "none", "#49382f", 2.5);
-      addPath(svg, "M40 56 Q45 56 49 57 M71 57 Q76 56 80 56", "none", eye, 2.2);
+      addPath(svg, "M38 56 Q44 52 51 56 M69 56 Q76 52 82 56", "none", ink, 2.2);
+      svg.appendChild(svgNode("ellipse", { cx: 45, cy: 57, rx: 2.1, ry: 1.2, fill: eye }));
+      svg.appendChild(svgNode("ellipse", { cx: 76, cy: 57, rx: 2.1, ry: 1.2, fill: eye }));
     } else {
-      var eyePaths = design.eyeShape === "almond" ? "M37 56 Q44 49 52 56 Q44 63 37 56 M68 56 Q76 49 83 56 Q76 63 68 56" : "M38 56 Q44 48 51 56 Q44 64 38 56 M69 56 Q76 48 82 56 Q76 64 69 56";
-      addPath(svg, eyePaths, "#fffaf1", "#49382f", 1.1);
-      svg.appendChild(svgNode("circle", { cx: 45, cy: 56, r: 3.2, fill: eye }));
-      svg.appendChild(svgNode("circle", { cx: 76, cy: 56, r: 3.2, fill: eye }));
-      svg.appendChild(svgNode("circle", { cx: 45, cy: 56, r: 1.4, fill: "#282624" }));
-      svg.appendChild(svgNode("circle", { cx: 76, cy: 56, r: 1.4, fill: "#282624" }));
+      var eyes = design.eyeShape === "almond"
+        ? "M38 56 Q44 50 51 56 Q45 62 38 56 M69 56 Q76 50 82 56 Q76 62 69 56"
+        : "M38 56 C40 51 49 50 52 56 Q50 62 45 62 Q40 61 38 56 M68 56 C71 50 80 51 82 56 Q80 61 75 62 Q70 62 68 56";
+      addPath(svg, eyes, "#fffaf2", ink, 1.05);
+      svg.appendChild(svgNode("ellipse", { cx: 45, cy: 56, rx: 2.9, ry: 3.4, fill: eye }));
+      svg.appendChild(svgNode("ellipse", { cx: 76, cy: 56, rx: 2.9, ry: 3.4, fill: eye }));
+      svg.appendChild(svgNode("circle", { cx: 45, cy: 56, r: 1.45, fill: "#282624" }));
+      svg.appendChild(svgNode("circle", { cx: 76, cy: 56, r: 1.45, fill: "#282624" }));
+      svg.appendChild(svgNode("circle", { cx: 46, cy: 54.6, r: .9, fill: "#fff" }));
+      svg.appendChild(svgNode("circle", { cx: 77, cy: 54.6, r: .9, fill: "#fff" }));
     }
-    addPath(svg, "M60 57 L57 65 Q60 67 63 65", "none", "#b47b62", 1.5);
+    addPath(svg, "M60 59 Q58 64 58 66 Q60 68 62 66", "none", "#9d6f5c", 1.35);
 
-    if (design.facialHair === "beard") addPath(svg, "M33 67 Q38 79 48 81 Q60 91 72 81 Q83 78 87 67 Q85 86 72 91 Q60 97 48 91 Q35 86 33 67Z", hair);
-    if (design.facialHair === "goatee") addPath(svg, "M51 72 Q60 76 69 72 Q69 86 60 88 Q51 86 51 72Z", hair);
-    if (design.facialHair === "moustache") addPath(svg, "M48 70 Q54 66 60 70 Q66 66 72 70 Q69 78 61 75 Q53 78 48 70Z", hair);
+    if (design.facialHair === "beard") addPath(svg, "M34 68 Q39 75 44 77 Q52 84 60 83 Q69 84 76 77 Q82 75 86 68 Q84 88 72 93 Q60 98 48 93 Q36 88 34 68Z", hair, hairStroke, 1);
+    if (design.facialHair === "goatee") addPath(svg, "M52 74 Q60 77 68 74 Q68 86 60 89 Q52 86 52 74Z", hair, hairStroke, 1);
+    if (design.facialHair === "moustache") addPath(svg, "M47 71 Q53 67 60 71 Q67 67 73 71 Q70 77 64 76 L60 74 L56 76 Q50 77 47 71Z", hair, hairStroke, 1);
 
-    var mouths = { smile: "M49 73 Q60 84 71 73", neutral: "M51 75 L69 75", open: "M52 73 Q60 71 68 73 Q68 83 60 83 Q52 83 52 73Z", small: "M56 75 Q60 78 64 75" };
-    addPath(svg, mouths[design.mouthShape], design.mouthShape === "open" ? "#853f3b" : "none", "#853f3b", 2);
+    var mouths = { smile: "M50 78 Q60 86 70 78", neutral: "M52 79 L68 79", open: "M53 77 Q60 75 67 77 Q67 84 60 84 Q53 84 53 77Z", small: "M56 79 Q60 82 64 79" };
+    addPath(svg, mouths[design.mouthShape], design.mouthShape === "open" ? "#9c4e4c" : "none", "#8b5148", 1.8);
 
     var frontHair = {
-      short: "M29 48 Q24 19 49 15 Q75 10 90 34 L85 48 Q78 38 69 35 Q53 31 43 39 Q36 43 29 52Z",
-      long: "M29 48 Q24 19 49 15 Q75 10 90 34 L85 48 Q78 38 69 35 Q53 31 43 39 Q36 43 29 52Z",
-      curly: "M29 48 Q21 43 27 34 Q19 24 33 20 Q37 10 49 17 Q57 7 66 16 Q79 10 84 24 Q95 30 87 42 L85 50 Q74 38 66 37 Q49 33 42 41 Q35 44 29 52Z",
-      bun: "M29 48 Q23 20 49 15 Q75 11 90 34 L85 48 Q77 38 68 35 Q52 31 43 40 Q36 44 29 52Z M69 21 Q70 7 82 10 Q94 13 88 25 Q82 31 72 28Z",
-      bob: "M29 48 Q24 19 49 15 Q75 10 90 34 L85 48 Q78 38 69 35 Q53 31 43 39 Q36 43 29 52Z",
+      short: "M31 49 C28 34 34 21 48 17 C65 12 81 19 88 32 Q90 39 87 48 Q79 39 71 36 Q57 31 46 38 Q38 42 31 51Z",
+      long: "M31 49 C28 34 34 21 48 17 C65 12 81 19 88 32 Q90 39 87 48 Q79 39 71 36 Q57 31 46 38 Q38 42 31 51Z",
+      curly: "M30 49 Q24 44 29 37 Q24 30 32 26 Q31 17 41 18 Q47 11 55 17 Q63 10 69 17 Q80 13 84 23 Q94 27 90 37 Q92 44 87 50 Q79 40 71 37 Q57 32 46 39 Q38 43 30 52Z",
+      bun: "M31 49 C28 34 34 21 48 17 C65 12 81 19 88 32 Q90 39 87 48 Q79 39 71 36 Q57 31 46 38 Q38 42 31 51Z",
+      bob: "M30 49 C26 33 33 20 48 16 C65 12 82 19 89 34 L86 56 Q80 48 77 42 Q70 36 61 35 Q53 42 42 43 Q36 44 30 51Z",
       none: ""
     }[design.hairstyle];
-    if (frontHair) addPath(svg, frontHair, hair);
+    if (frontHair) addPath(svg, frontHair, hair, hairStroke, 1.1);
     target.appendChild(svg);
   }
   function twemojiPaths(value) {
