@@ -296,7 +296,7 @@
   function loadHome(done) {
     var section = $("#discover"), shelf, grid;
     if (!section || !configured()) { if (section) renderStoryOfDay(null, new Error("The story shelf is not available.")); if (done) done(new Error("The story shelf is not available.")); return; }
-    request("/rest/v1/stories?select=*,profiles(display_name)&status=eq.published&order=id.desc", "GET", null, null, function (error, stories) {
+    request("/rest/v1/stories?select=*,profiles!stories_author_id_fkey(display_name)&status=eq.published&order=id.desc", "GET", null, null, function (error, stories) {
       if (error) { renderStoryOfDay(null, error); if (done) done(error); return; }
       stories = stories || [];
       renderStoryOfDay(stories);
@@ -354,7 +354,7 @@
     var id = param("id");
     if (!id) { notice("Choose a published story from the discovery shelf.", "message"); return; }
     if (!configured()) { notice("Stories are unavailable right now.", "error"); return; }
-    request("/rest/v1/stories?select=*,profiles(display_name,avatar_path)&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
+    request("/rest/v1/stories?select=*,profiles!stories_author_id_fkey(display_name,avatar_path)&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
       if (error || !rows || !rows[0]) { notice(error ? error.message : "This story could not be found.", "error"); return; }
       var story = rows[0], author = story.profiles && story.profiles.display_name ? story.profiles.display_name : "";
       wireBookmarkLink(story.id);
@@ -401,7 +401,7 @@
     var storyId = param("storyId"), chapterId = param("chapterId");
     if (!storyId) { notice("Choose a chapter from a published story.", "message"); return; }
     if (!configured()) { notice("Stories are unavailable right now.", "error"); return; }
-    var query = "/rest/v1/chapters?select=*,stories(title,author_id,age_label,profiles(display_name))&story_id=eq." + encodeURIComponent(storyId) + (chapterId ? "&id=eq." + encodeURIComponent(chapterId) : "") + "&order=chapter_order.asc&limit=1";
+    var query = "/rest/v1/chapters?select=*,stories!chapters_story_id_fkey(title,author_id,age_label,profiles!stories_author_id_fkey(display_name))&story_id=eq." + encodeURIComponent(storyId) + (chapterId ? "&id=eq." + encodeURIComponent(chapterId) : "") + "&order=chapter_order.asc&limit=1";
     request(query, "GET", null, null, function (error, rows) {
       if (error || !rows || !rows[0]) { notice(error ? error.message : "This chapter could not be found.", "error"); return; }
       var chapter = rows[0], story = chapter.stories || {}, author = story.profiles && story.profiles.display_name ? story.profiles.display_name : "";

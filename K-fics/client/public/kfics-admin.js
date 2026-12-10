@@ -77,7 +77,7 @@
   var storyTerm = "";
   function loadStories(page) {
     var list = $("[data-story-list]"), term = clean(storyTerm);
-    var path = "/rest/v1/stories?select=id,title,status,genre,updated_at,profiles(display_name)&order=updated_at.desc&limit=" + (PAGE + 1) + "&offset=" + (page * PAGE) + (term ? "&title=ilike." + encodeURIComponent("*" + term + "*") : "");
+    var path = "/rest/v1/stories?select=id,title,status,genre,updated_at,profiles!stories_author_id_fkey(display_name)&order=updated_at.desc&limit=" + (PAGE + 1) + "&offset=" + (page * PAGE) + (term ? "&title=ilike." + encodeURIComponent("*" + term + "*") : "");
     list.textContent = "Loading…";
     K.request(path, "GET", null, null, function (error, rows) {
       if (error) { list.textContent = error.message; return; }

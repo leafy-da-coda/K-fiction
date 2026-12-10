@@ -42,7 +42,7 @@ function storyCard(story) {
   return `<a class="story-card" href="/story?id=${encodeURIComponent(story.id)}" data-story-card data-search="${escapeHtml(`${story.title} ${story.summary} ${story.genre}`.toLowerCase())}">${storyCover(story)}<div class="story-card-copy"><span class="eyebrow">${escapeHtml(story.genre || "Story")}</span><h3>${escapeHtml(story.title)}</h3><p>${escapeHtml(story.summary || "A story from the K-fics shelf.")}</p><div class="story-meta"><span>${formatDate(story.updated_at)}</span><span>Read →</span></div></div></a>`;
 }
 async function loadStories() {
-  return api("/rest/v1/stories?select=*,profiles(display_name)&status=eq.published&order=updated_at.desc");
+  return api("/rest/v1/stories?select=*,profiles!stories_author_id_fkey(display_name)&status=eq.published&order=updated_at.desc");
 }
 async function loadHome() {
   const shelf = document.querySelector(".empty-shelf");
@@ -67,7 +67,7 @@ async function loadStory() {
   if (!root || !configured()) return;
   try {
     const id = qs("id") || root.dataset.storyId;
-    const stories = await api(`/rest/v1/stories?select=*,profiles(display_name)&id=eq.${encodeURIComponent(id)}&limit=1`);
+    const stories = await api(`/rest/v1/stories?select=*,profiles!stories_author_id_fkey(display_name)&id=eq.${encodeURIComponent(id)}&limit=1`);
     const story = stories[0];
     if (!story) throw new Error("That story could not be found.");
     root.querySelector("[data-story-cover]").innerHTML = storyCover(story);
