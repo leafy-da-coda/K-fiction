@@ -236,6 +236,7 @@ export default defineConfig({
         story: path.resolve(import.meta.dirname, "client/story.html"),
         read: path.resolve(import.meta.dirname, "client/read.html"),
         write: path.resolve(import.meta.dirname, "client/write.html"),
+        desk: path.resolve(import.meta.dirname, "client/desk.html"),
         library: path.resolve(import.meta.dirname, "client/library.html"),
         account: path.resolve(import.meta.dirname, "client/account.html"),
         profile: path.resolve(import.meta.dirname, "client/profile.html"),

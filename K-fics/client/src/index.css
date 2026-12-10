@@ -509,3 +509,35 @@ body:not(.view-discover) #discover{display:none}
   .static-page .story-of-day-copy{display:block}
   .static-page .story-of-day-copy h3{font-size:22px}
 }
+
+
+/* Writer's Desk: all authored drafts and published books in one responsive list. */
+.desk-wrap{max-width:1000px;margin:12px auto 45px}
+.desk-title-row{margin-bottom:14px}
+.desk-title-row h1{font:400 40px/1.08 var(--serif);letter-spacing:-.4px;margin:6px 0}
+.desk-status{min-height:1.4em;color:#8a8076;font-size:11px;margin:0 0 10px}
+.desk-section{margin:16px 0;padding:17px 18px 18px;border:1px solid #eee5da;border-radius:22px;background:#f4efe8}
+.desk-section-heading{display:block;margin:0 0 12px}
+.desk-section-heading h2{font:400 25px/1.15 var(--serif);margin:5px 0 0}
+.desk-book-list{display:block}
+.desk-book{display:flex;align-items:center;gap:14px;padding:12px;margin:9px 0;border:1px solid #eee6dd;border-radius:18px;background:#fffdf9;box-shadow:0 5px 16px rgba(61,45,31,.05)}
+.desk-book-cover{width:54px;height:70px;flex:none}
+.desk-book-copy{flex:1;min-width:0}
+.desk-book-title{font:400 20px/1.18 var(--serif);margin:3px 0 5px;overflow-wrap:anywhere}
+.desk-book-summary{font-size:11px;line-height:1.5;color:#847a70;margin:0;overflow-wrap:anywhere}
+.desk-book-status{display:inline-block;padding:4px 9px;border-radius:999px;background:#eee9e1;color:#786f66;font-size:9px;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+.desk-book-status.published{background:#eaf0e8;color:#5d7559}
+.desk-book-actions{flex:none}
+.desk-book-actions .button{min-height:40px}
+.desk-empty{padding:15px;border-radius:14px;background:#fffdf9;color:#786f66;font-size:12px}
+.desk-empty a{display:inline-block;margin-left:6px}
+@media(max-width:760px){
+  .desk-wrap{margin-top:8px}
+  .desk-section{padding:14px;border-radius:19px}
+  .desk-book{display:block;padding:12px}
+  .desk-book-cover{display:inline-block;vertical-align:top;margin-right:10px}
+  .desk-book-copy{display:inline-block;vertical-align:top;width:calc(100% - 72px)}
+  .desk-book-actions{display:block;margin-top:10px}
+  .desk-book-actions .button{display:block;width:100%;min-height:44px}
+  .desk-title-row h1{font-size:34px}
+}

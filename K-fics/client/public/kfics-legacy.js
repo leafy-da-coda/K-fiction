@@ -257,7 +257,7 @@
       nav = navs[i]; signIn = nav.querySelector('a[href="/account"]'); primary = nav.querySelector(".top-write"); out = nav.querySelector("[data-signout]");
       if (session) {
         if (signIn && signIn.textContent.toLowerCase().indexOf("sign in") >= 0 && signIn.parentNode) signIn.parentNode.removeChild(signIn);
-        if (primary) { primary.textContent = "Write book"; primary.href = "/write?v=bc23d1d"; }
+        if (primary) { primary.textContent = "Write book"; primary.href = "/desk"; }
         if (!out) {
           out = document.createElement("button"); out.className = "button button-quiet"; out.type = "button"; out.setAttribute("data-signout", ""); out.textContent = "Sign out";
           out.onclick = function () { saveSession(null); window.location.reload(); };
@@ -291,7 +291,7 @@
   function loadHome(done) {
     var section = $("#discover"), shelf, grid;
     if (!section || !configured()) { if (section) renderStoryOfDay(null, new Error("The story shelf is not available.")); if (done) done(new Error("The story shelf is not available.")); return; }
-    request("/rest/v1/stories?select=*,profiles(display_name)&status=eq.published&order=updated_at.desc", "GET", null, null, function (error, stories) {
+    request("/rest/v1/stories?select=*,profiles(display_name)&status=eq.published&order=id.desc", "GET", null, null, function (error, stories) {
       if (error) { renderStoryOfDay(null, error); if (done) done(error); return; }
       stories = stories || [];
       renderStoryOfDay(stories);
@@ -299,7 +299,7 @@
       if (!stories.length) {
         if (grid) {
           shelf = document.createElement("div"); shelf.className = "empty-shelf";
-          shelf.innerHTML = '<div class="empty-shelf-mark">♧</div><span class="section-kicker">A BLANK SHELF, FOR NOW</span><h3>The first story starts with you.</h3><p>There are no published stories here yet. Be the person who puts the first one on the shelf.</p><a class="button button-coral" href="/write?v=bc23d1d">Write the first story <span>→</span></a>';
+          shelf.innerHTML = '<div class="empty-shelf-mark">♧</div><span class="section-kicker">A BLANK SHELF, FOR NOW</span><h3>The first story starts with you.</h3><p>There are no published stories here yet. Be the person who puts the first one on the shelf.</p><a class="button button-coral" href="/desk">Write the first story <span>→</span></a>';
           grid.parentNode.replaceChild(shelf, grid);
         }
         if (done) done(null, stories);
@@ -402,6 +402,43 @@
     });
   }
   function loadLibrary() { var root = $("[data-library-page]"); if (!root || !session || !configured()) return; request("/rest/v1/library_entries?select=story_id,stories(*)&user_id=eq." + session.user.id + "&order=updated_at.desc", "GET", null, null, function (error, entries) { if (error || !entries || !entries.length) return; var grid = document.createElement("div"); grid.className = "library-list"; var html = "", i, story; for (i = 0; i < entries.length; i++) { story = entries[i].stories || {}; html += '<a class="library-card" href="/story?id=' + entries[i].story_id + '">' + cover(story, true) + '<div class="library-card-copy"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title || "Saved story") + '</h3><p>' + esc(story.summary || "") + '</p><div class="library-meta">Saved to your library</div></div><span class="chapter-open">Open →</span></a>'; } grid.innerHTML = html; root.querySelector(".empty-shelf").parentNode.replaceChild(grid, root.querySelector(".empty-shelf")); }); }
+  function loadDesk() {
+    var root = $("[data-desk-page]"), status = root && $("[data-desk-status]", root);
+    var draftsSlot = root && $("[data-desk-drafts]", root), publishedSlot = root && $("[data-desk-published]", root);
+    if (!root) return;
+    markNav("desk");
+    if (!configured()) { if (status) status.textContent = "Your desk is unavailable right now."; return; }
+    if (!session || !session.user) {
+      if (status) status.innerHTML = 'Sign in to see your drafts and published books. <a class="text-link" href="/account">Sign in</a>.';
+      return;
+    }
+    if (status) status.textContent = "Loading your books…";
+    request("/rest/v1/stories?select=id,title,summary,genre,status&author_id=eq." + encodeURIComponent(session.user.id) + "&order=updated_at.desc", "GET", null, null, function (error, stories) {
+      if (error) { if (status) status.textContent = "Could not load your desk. Please try again."; notice(error.message, "error"); return; }
+      stories = stories || [];
+      var drafts = [], published = [], i;
+      for (i = 0; i < stories.length; i++) {
+        if (String(stories[i].status).toLowerCase() === "published") published.push(stories[i]);
+        else drafts.push(stories[i]);
+      }
+      function renderBooks(slot, rows, isPublished) {
+        if (!slot) return;
+        var html = "", j, story, badge, editHref;
+        for (j = 0; j < rows.length; j++) {
+          story = rows[j]; badge = isPublished ? "Published" : "Draft";
+          editHref = "/write?story=" + encodeURIComponent(story.id) + "&amp;edit=1&amp;v=bc23d1d";
+          html += '<article class="desk-book"><div class="desk-book-cover" aria-hidden="true">' + cover(story, true) + '</div><div class="desk-book-copy"><span class="desk-book-status' + (isPublished ? ' published' : '') + '">' + badge + '</span><h3 class="desk-book-title">' + esc(story.title || "Untitled book") + '</h3><p class="desk-book-summary">' + esc(story.summary || "No summary yet.") + '</p></div><div class="desk-book-actions"><a class="button button-outline" href="' + editHref + '" title="Edit this book">Edit book</a></div></article>';
+        }
+        if (!html) html = isPublished ? '<div class="desk-empty">No published books yet.</div>' : '<div class="desk-empty">No drafts yet. <a class="text-link" href="/write?new=1&amp;v=bc23d1d">Create your first book →</a></div>';
+        slot.innerHTML = html;
+      }
+      renderBooks(draftsSlot, drafts, false); renderBooks(publishedSlot, published, true);
+      var draftCount = $("[data-desk-draft-count]", root), publishedCount = $("[data-desk-published-count]", root);
+      if (draftCount) draftCount.textContent = String(drafts.length);
+      if (publishedCount) publishedCount.textContent = String(published.length);
+      if (status) status.textContent = drafts.length + (drafts.length === 1 ? " draft" : " drafts") + " · " + published.length + (published.length === 1 ? " published book" : " published books");
+    });
+  }
   function accountMode(form, mode) {
     var signup = mode === "signup", title = $(".account-card h1"), intro = $(".account-card > p"), submit = $(".account-submit", form), switcher = $(".account-links button:first-child"), nameLabel = $("[data-username-field]", form), nameInput = form.elements.username;
     if (!title) return;
@@ -743,12 +780,15 @@
   }
   function init() {
     authUi(); accountUi(); wireRouting(); routeHome();
-    if (!configured()) return;
-    showAdminLink(); heartbeat(); window.setInterval(heartbeat, 120000); loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireRefresh(); showAnnouncements();
+    if (!configured()) { loadDesk(); return; }
+    showAdminLink(); heartbeat(); window.setInterval(heartbeat, 120000); loadHome(); loadStory(); loadReader(); loadLibrary(); loadDesk(); wireSearch(); wireRefresh(); showAnnouncements();
     var account = $(".account-form:not([data-profile-form])"), profile = $("[data-profile-form]"), writer = $("form[data-write-form]");
     if (account) handleAccount(account);
     if (profile) handleProfile(profile);
-    if (writer) gateFeaturePage($("main.editor-wrap"), "writing", function () { handleWrite(writer); });
+    if (writer) {
+      if (!param("story") && param("new") !== "1") { window.location.replace("/desk"); return; }
+      gateFeaturePage($("main.editor-wrap"), "writing", function () { handleWrite(writer); });
+    }
   }
   window.KFICS = { request: request, esc: esc, notice: notice, param: param, configured: configured, getSession: function () { return session; }, saveSession: saveSession, myProfile: myProfile, safePath: safePath, checkFeatureAccess: checkFeatureAccess, gateFeaturePage: gateFeaturePage };
   init();

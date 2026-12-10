@@ -116,8 +116,8 @@ function updateAuthUi() {
     const primary = nav.querySelector(".top-write");
     if (signIn && signIn.textContent.toLowerCase().includes("sign in")) signIn.hidden = Boolean(state.session);
     if (primary) {
-      primary.textContent = state.session ? "Write a story" : "Create account";
-      primary.href = state.session ? "/write" : "/account?mode=signup";
+      primary.textContent = state.session ? "Write book" : "Create account";
+      primary.href = state.session ? "/desk" : "/account?mode=signup";
       primary.dataset.accountMode = state.session ? "" : "signup";
     }
     if (state.session && !nav.querySelector("[data-signout]")) {

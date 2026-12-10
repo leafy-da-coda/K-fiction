@@ -12,7 +12,7 @@
   }
   function storyRow(story, own) {
     var tag = own ? ' <span class="tag">' + K.esc(story.status) + "</span>" : "";
-    var href = own && story.status !== "published" ? "/write?story=" + encodeURIComponent(story.id) + "&v=bc23d1d" : "/story?id=" + encodeURIComponent(story.id);
+    var href = own && story.status !== "published" ? "/write?story=" + encodeURIComponent(story.id) + "&edit=1&v=bc23d1d" : "/story?id=" + encodeURIComponent(story.id);
     return '<a class="profile-story" href="' + href + '"><strong>' + K.esc(story.title) + "</strong>" + tag +
       "<div>" + K.esc(story.summary || "") + '</div><small>' + K.esc(story.genre || "") + "</small></a>";
   }
