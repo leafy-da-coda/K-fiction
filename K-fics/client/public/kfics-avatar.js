@@ -1,6 +1,7 @@
 (function () {
   "use strict";
   var NS = "http://www.w3.org/2000/svg";
+  var PIXEL_PALETTE = ["#2c2826", "#e96448", "#d18a52", "#e7c66b", "#7e9675", "#6e91a5", "#9a79a5", "#cc8191", "#ffffff"];
   // Twemoji artwork by Twitter and contributors; licensed under CC BY 4.0.
   var TWEMOJI = "https://cdn.jsdelivr.net/gh/jdecked/twemoji@v17.0.2/assets/72x72/";
   var choices = {
@@ -231,9 +232,44 @@
     if (paths.length) img.src = TWEMOJI + paths[0] + ".png";
     return img;
   }
+  function cleanPixelAnimation(value) {
+    var i, frames = [], source = value && value.frames;
+    if (!value || Number(value.version) !== 1 || Object.prototype.toString.call(source) !== "[object Array]" || source.length < 1 || source.length > 12) return null;
+    for (i = 0; i < source.length; i++) {
+      if (typeof source[i] !== "string" || !/^[0-8]{1024}$/.test(source[i])) return null;
+      frames.push(source[i]);
+    }
+    var frameMs = Number(value.frame_ms);
+    if (!isFinite(frameMs) || frameMs < 150 || frameMs > 2000) frameMs = 400;
+    return { frames: frames, frameMs: frameMs };
+  }
+  function renderPixelAnimation(target, animation) {
+    while (target.firstChild) target.removeChild(target.firstChild);
+    target.className += " profile-avatar-animation";
+    var canvas = document.createElement("canvas"), ctx, index = 0;
+    canvas.width = 32; canvas.height = 32; canvas.setAttribute("aria-hidden", "true");
+    ctx = canvas.getContext && canvas.getContext("2d");
+    if (!ctx) { target.textContent = "K"; return; }
+    if ("imageSmoothingEnabled" in ctx) ctx.imageSmoothingEnabled = false;
+    target.appendChild(canvas);
+    function paint() {
+      var pixels = animation.frames[index], x, y, colorIndex;
+      ctx.fillStyle = "#fffdf9"; ctx.fillRect(0, 0, 32, 32);
+      for (y = 0; y < 32; y++) for (x = 0; x < 32; x++) {
+        colorIndex = pixels.charCodeAt(y * 32 + x) - 48;
+        if (colorIndex >= 0 && colorIndex < PIXEL_PALETTE.length - 1) { ctx.fillStyle = PIXEL_PALETTE[colorIndex]; ctx.fillRect(x, y, 1, 1); }
+      }
+      index = (index + 1) % animation.frames.length;
+    }
+    paint();
+    if (animation.frames.length > 1) target._kficsAnimationTimer = window.setInterval(paint, animation.frameMs);
+  }
   function render(target, profile, fallback) {
     profile = profile || {};
-    target.className = target.className.replace(/\sprofile-avatar-(?:emoji|drawing)\b/g, "");
+    if (target._kficsAnimationTimer) { window.clearInterval(target._kficsAnimationTimer); target._kficsAnimationTimer = null; }
+    target.className = target.className.replace(/\sprofile-avatar-(?:emoji|drawing|animation)\b/g, "");
+    var animation = cleanPixelAnimation(profile.avatar_animation);
+    if (animation) { renderPixelAnimation(target, animation); return; }
     if (profile.avatar_emoji) {
       while (target.firstChild) target.removeChild(target.firstChild);
       target.className += " profile-avatar-emoji";
@@ -256,7 +292,7 @@
     var emojiPanel = document.createElement("section"), emojiLabel = document.createElement("label"), emojiInput = document.createElement("input"), emojiButton = document.createElement("button");
     emojiPanel.className = "avatar-choice-card"; emojiLabel.className = "field-label"; emojiLabel.textContent = "TYPE OR PASTE AN EMOJI"; emojiInput.type = "text"; emojiInput.maxLength = 48; emojiInput.autocomplete = "off"; emojiInput.setAttribute("aria-label", "Type or paste any emoji"); emojiInput.placeholder = "Type or paste an emoji"; emojiInput.value = profile.avatar_emoji || ""; emojiLabel.appendChild(emojiInput);
     var emojiHelp = document.createElement("small"); emojiHelp.textContent = "No premade list—use your device keyboard or paste an emoji."; emojiLabel.appendChild(emojiHelp); emojiButton.type = "button"; emojiButton.className = "button button-outline"; emojiButton.textContent = "Save emoji"; emojiPanel.appendChild(emojiLabel); emojiPanel.appendChild(emojiButton);
-    emojiButton.onclick = function () { var emoji = emojiInput.value.replace(/^\s+|\s+$/g, ""), count = 0, i, code; if (!emoji) { status.textContent = "Type or paste an emoji first."; return; } for (i = 0; i < emoji.length; i++) { code = emoji.charCodeAt(i); if (code >= 55296 && code <= 56319 && i + 1 < emoji.length) i++; count++; } if (count > 16) { status.textContent = "Use 16 Unicode characters or fewer."; return; } submit({ avatar_path: null, avatar_emoji: emoji, avatar_design: null }, emojiButton, "Emoji saved."); };
+    emojiButton.onclick = function () { var emoji = emojiInput.value.replace(/^\s+|\s+$/g, ""), count = 0, i, code; if (!emoji) { status.textContent = "Type or paste an emoji first."; return; } for (i = 0; i < emoji.length; i++) { code = emoji.charCodeAt(i); if (code >= 55296 && code <= 56319 && i + 1 < emoji.length) i++; count++; } if (count > 16) { status.textContent = "Use 16 Unicode characters or fewer."; return; } submit({ avatar_path: null, avatar_emoji: emoji, avatar_design: null, avatar_animation: null }, emojiButton, "Emoji saved."); };
 
     function submit(payload, button, message) { button.disabled = true; status.textContent = "Saving…"; save(payload, function (error) { button.disabled = false; status.textContent = error ? error.message : message; }); }
 

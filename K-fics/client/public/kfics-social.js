@@ -52,7 +52,10 @@
         rows.forEach(function (r) {
           var row = el("div", null, "social-row"), copy = el("span", null), actions = el("span", null);
           var direction = r.status === "accepted" ? "Friend" : (r.direction === "incoming" ? "Incoming request" : "Request sent");
-          copy.appendChild(el("span", "@" + r.username, "social-username")); copy.appendChild(document.createTextNode(" · " + direction)); row.appendChild(copy);
+          var profileLink = el("a", "@" + r.username, "social-username social-profile-link");
+          profileLink.href = "/profile?id=" + encodeURIComponent(r.user_id);
+          profileLink.setAttribute("aria-label", "View @" + r.username + "’s profile");
+          copy.appendChild(profileLink); copy.appendChild(document.createTextNode(" · " + direction)); row.appendChild(copy);
           if (r.status === "pending" && r.direction === "incoming") {
             actions.appendChild(button("Accept", function () { rpc("social_respond_friend", { p_request_id: r.request_id, p_accept: true }).then(refreshAll).catch(rpcError); }, "button button-coral social-action"));
             actions.appendChild(button("Decline", function () { rpc("social_respond_friend", { p_request_id: r.request_id, p_accept: false }).then(refreshAll).catch(rpcError); }));
@@ -104,7 +107,9 @@
         clear(resultBox); rows = rows || [];
         if (!rows.length) { resultBox.appendChild(el("p", "No matching usernames found.", "social-empty")); return; }
         rows.forEach(function (u) {
-          var row = el("div", null, "social-row"), name = el("span", "@" + u.username, "social-username"), add;
+          var row = el("div", null, "social-row"), name = el("a", "@" + u.username, "social-username social-profile-link"), add;
+          name.href = "/profile?id=" + encodeURIComponent(u.user_id);
+          name.setAttribute("aria-label", "View @" + u.username + "’s profile");
           row.appendChild(name);
           add = button("Add friend", function () { add.disabled = true; rpc("social_request_friend", { p_username: u.username }).then(function () { message("Friend request sent to @" + u.username + "."); return refreshAll(); }).catch(function (e) { rpcError(e); add.disabled = false; }); });
           row.appendChild(add); resultBox.appendChild(row);

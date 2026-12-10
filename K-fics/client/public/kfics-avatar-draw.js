@@ -20,15 +20,22 @@
     }
     return result.length ? result : [blankFrame()];
   }
+  function framesFromAnimation(value) {
+    var source = value && value.frames, result = [], i, j, encoded, frame, index;
+    if (!value || Number(value.version) !== 1 || Object.prototype.toString.call(source) !== "[object Array]" || source.length < 1 || source.length > MAX_FRAMES) return null;
+    for (i = 0; i < source.length; i++) {
+      encoded = source[i];
+      if (typeof encoded !== "string" || !/^[0-8]{1024}$/.test(encoded)) return null;
+      frame = [];
+      for (j = 0; j < SIZE * SIZE; j++) { index = encoded.charCodeAt(j) - 48; frame.push(PALETTE[index]); }
+      result.push(frame);
+    }
+    return result;
+  }
   function makeButton(text, className, title) {
     var button = document.createElement("button"); button.type = "button"; button.className = className || "button button-outline button-small"; button.textContent = text;
     if (title) button.setAttribute("aria-label", title);
     return button;
-  }
-  function copyBlobFromDataUrl(dataUrl) {
-    var bits = dataUrl.split(","), raw = window.atob(bits[1]), bytes = new Uint8Array(raw.length), i;
-    for (i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    return new Blob([bytes], { type: "image/png" });
   }
   function create(profile, saveDrawing, status) {
     profile = profile || {};
@@ -36,11 +43,11 @@
     panel.className = "avatar-choice-card avatar-pixel-card";
     heading.textContent = "DRAW YOUR OWN";
     intro.className = "avatar-pixel-intro";
-    intro.textContent = "Draw on a 32 × 32 pixel canvas. Animation plays here; saving uses the frame you are viewing as a PNG profile picture.";
+    intro.textContent = "Draw on a 32 × 32 pixel canvas. Save every frame as your animated profile picture; it will play across K-fics.";
     panel.appendChild(heading); panel.appendChild(intro);
 
-    var frameKey = STORAGE_PREFIX + String(profile.id || "guest"), frames = [blankFrame()], active = 0, color = PALETTE[0], brushSize = 1, tool = "brush", clipboard = null, history = [], playing = false, timer = null;
-    try { frames = safeFrames(JSON.parse(window.localStorage.getItem(frameKey) || "null")); } catch (ignore) { frames = [blankFrame()]; }
+    var frameKey = STORAGE_PREFIX + String(profile.id || "guest"), frames = [blankFrame()], active = 0, color = PALETTE[0], brushSize = 1, tool = "brush", clipboard = null, history = [], playing = false, timer = null, localDrawing = null;
+    try { localDrawing = window.localStorage.getItem(frameKey); if (localDrawing) frames = safeFrames(JSON.parse(localDrawing)); else frames = framesFromAnimation(profile.avatar_animation) || [blankFrame()]; } catch (ignore) { frames = framesFromAnimation(profile.avatar_animation) || [blankFrame()]; }
 
     var canvas = document.createElement("canvas"); canvas.width = SIZE * SCALE; canvas.height = SIZE * SCALE; canvas.className = "avatar-pixel-canvas";
     canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", "32 by 32 pixel art drawing canvas"); canvas.setAttribute("tabindex", "0");
@@ -75,9 +82,18 @@
     var frameRow = document.createElement("div"), frameLabel = document.createElement("span"), frameControls = document.createElement("div"), previous = makeButton("Previous", "avatar-pixel-action"), next = makeButton("Next", "avatar-pixel-action"), add = makeButton("Add frame", "avatar-pixel-action"), duplicate = makeButton("Duplicate", "avatar-pixel-action"), remove = makeButton("Delete frame", "avatar-pixel-action"), play = makeButton("Play animation", "avatar-pixel-action");
     frameRow.className = "avatar-pixel-frame-row"; frameLabel.className = "avatar-pixel-frame-label"; frameControls.className = "avatar-pixel-actions avatar-pixel-frame-controls";
     [previous, next, add, duplicate, remove, play].forEach(function (b) { frameControls.appendChild(b); }); frameRow.appendChild(frameLabel); frameRow.appendChild(frameControls); panel.appendChild(frameRow);
-    var saveButton = makeButton("Save this frame as my picture", "button button-coral avatar-pixel-save"); panel.appendChild(saveButton);
+    var saveButton = makeButton("Save full animation as my picture", "button button-coral avatar-pixel-save"); panel.appendChild(saveButton);
 
     function persist() { try { window.localStorage.setItem(frameKey, JSON.stringify(frames)); } catch (ignore) {} updateFrameLabel(); }
+    function serializeAnimation() {
+      var encoded = [], i, j, frame, text;
+      for (i = 0; i < frames.length; i++) {
+        frame = frames[i]; text = "";
+        for (j = 0; j < SIZE * SIZE; j++) text += String(Math.max(0, PALETTE.indexOf(validColor(frame[j]))));
+        encoded.push(text);
+      }
+      return { version: 1, frame_ms: 400, frames: encoded };
+    }
     function updateFrameLabel() { frameLabel.textContent = "Frame " + (active + 1) + " of " + frames.length; remove.disabled = frames.length <= 1; previous.disabled = frames.length <= 1; next.disabled = frames.length <= 1; duplicate.disabled = frames.length >= MAX_FRAMES; add.disabled = frames.length >= MAX_FRAMES; }
     function renderGrid(target, frame, showGrid) {
       target.fillStyle = "#fffdf9"; target.fillRect(0, 0, SIZE * SCALE, SIZE * SCALE);
@@ -99,7 +115,7 @@
     play.onclick = function () {
       if (playing) { window.clearInterval(timer); timer = null; playing = false; play.textContent = "Play animation"; if (status) status.textContent = "Animation stopped."; return; }
       if (frames.length < 2) { if (status) status.textContent = "Add or duplicate a frame before playing."; return; }
-      playing = true; play.textContent = "Stop animation"; if (status) status.textContent = "Playing animation preview. The saved profile picture is one frame.";
+      playing = true; play.textContent = "Stop animation"; if (status) status.textContent = "Playing animation preview. Saving includes all frames.";
       timer = window.setInterval(function () { active = (active + 1) % frames.length; render(); }, 400);
     };
 
@@ -146,16 +162,14 @@
       canvas.addEventListener("touchend", gestureEnd, false); canvas.addEventListener("touchcancel", gestureEnd, false);
       canvas.addEventListener("mousedown", function (e) { gestureStart(e, null); }, false); document.addEventListener("mousemove", function (e) { gestureMove(e, null); }, false); document.addEventListener("mouseup", gestureEnd, false);
     }
-    function saveCurrentFrame(blob) {
+    function saveAnimation(animation) {
       if (!saveDrawing) { if (status) status.textContent = "Drawing upload is unavailable."; return; }
-      saveButton.disabled = true; if (status) status.textContent = "Saving your drawing…";
-      saveDrawing(blob, function (error) { saveButton.disabled = false; if (status) status.textContent = error ? error.message : "Pixel-art profile picture saved."; });
+      saveButton.disabled = true; if (status) status.textContent = "Saving all " + frames.length + " frame" + (frames.length === 1 ? "" : "s") + "…";
+      saveDrawing(animation, function (error) { saveButton.disabled = false; if (status) status.textContent = error ? error.message : "Animated profile picture saved."; });
     }
     saveButton.onclick = function () {
       if (playing) { window.clearInterval(timer); timer = null; playing = false; play.textContent = "Play animation"; }
-      var out = document.createElement("canvas"); out.width = SIZE * SCALE; out.height = SIZE * SCALE; var outCtx = out.getContext("2d"); renderGrid(outCtx, frames[active], false);
-      if (out.toBlob) out.toBlob(function (blob) { if (!blob) { try { saveCurrentFrame(copyBlobFromDataUrl(out.toDataURL("image/png"))); } catch (error) { if (status) status.textContent = "Could not prepare the drawing: " + error.message; } return; } saveCurrentFrame(blob); }, "image/png");
-      else { try { saveCurrentFrame(copyBlobFromDataUrl(out.toDataURL("image/png"))); } catch (error) { if (status) status.textContent = "Could not prepare the drawing: " + error.message; } }
+      saveAnimation(serializeAnimation());
     };
     panel.appendChild(document.createElement("br"));
     var note = document.createElement("small"); note.textContent = "Frames are kept on this device for editing. Copy/paste works between frames; Move supports both dragging and one-pixel nudges."; panel.appendChild(note);

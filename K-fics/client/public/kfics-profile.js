@@ -57,12 +57,12 @@
     show(card, true);
     form.elements.display_name.value = profile.display_name || "";
     form.elements.bio.value = profile.bio || "";
-    if (remove) remove.hidden = !(profile.avatar_path || profile.avatar_emoji || profile.avatar_design);
+    if (remove) remove.hidden = !(profile.avatar_path || profile.avatar_emoji || profile.avatar_design || profile.avatar_animation);
     if (window.KficsAvatar) window.KficsAvatar.mountEditor($("[data-avatar-maker]"), profile, function (payload, done) {
       var oldPath = profile.avatar_path || "", tools = window.KficsBookTools;
       K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", payload, null, function (error) {
         if (!error) {
-          profile.avatar_path = payload.avatar_path; profile.avatar_emoji = payload.avatar_emoji; profile.avatar_design = payload.avatar_design;
+          profile.avatar_path = payload.avatar_path; profile.avatar_emoji = payload.avatar_emoji; profile.avatar_design = payload.avatar_design; profile.avatar_animation = payload.avatar_animation;
           setAvatar(form.elements.display_name.value, profile);
           if (remove) remove.hidden = false;
           if (file) file.value = "";
@@ -74,9 +74,9 @@
       var oldPath = profile.avatar_path || "", tools = window.KficsBookTools;
       if (!tools) { done(new Error("Image uploads are unavailable.")); return; }
       Promise.resolve().then(function () { return tools.uploadImage(image, "avatars"); }).then(function (path) {
-        K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", { avatar_path: path, avatar_emoji: null, avatar_design: null }, null, function (error) {
+        K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", { avatar_path: path, avatar_emoji: null, avatar_design: null, avatar_animation: null }, null, function (error) {
           if (error) { tools.deleteImage(path).catch(function () {}); done(error); return; }
-          profile.avatar_path = path; profile.avatar_emoji = null; profile.avatar_design = null;
+          profile.avatar_path = path; profile.avatar_emoji = null; profile.avatar_design = null; profile.avatar_animation = null;
           setAvatar(form.elements.display_name.value, profile);
           if (remove) remove.hidden = false;
           if (file) file.value = "";
@@ -105,21 +105,21 @@
       if (!tools) { status.textContent = "Image uploads are unavailable."; return; }
       file.disabled = true; status.textContent = "Uploading picture…";
       tools.uploadImage(image, "avatars").then(function (path) {
-        K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", { avatar_path: path, avatar_emoji: null, avatar_design: null }, null, function (error) {
+        K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", { avatar_path: path, avatar_emoji: null, avatar_design: null, avatar_animation: null }, null, function (error) {
           if (error) { tools.deleteImage(path).catch(function () {}); status.textContent = "Could not save this picture: " + error.message; return; }
-          profile.avatar_path = path; profile.avatar_emoji = null; profile.avatar_design = null; setAvatar(form.elements.display_name.value, profile); remove.hidden = false; status.textContent = "Profile picture saved.";
+          profile.avatar_path = path; profile.avatar_emoji = null; profile.avatar_design = null; profile.avatar_animation = null; setAvatar(form.elements.display_name.value, profile); remove.hidden = false; status.textContent = "Profile picture saved.";
           if (oldPath) tools.deleteImage(oldPath).catch(function () {});
         });
       }).catch(function (error) { status.textContent = error.message; }).then(function () { file.disabled = false; file.value = ""; });
     };
     if (remove) remove.onclick = function () {
       var oldPath = profile.avatar_path;
-      if (!oldPath && !profile.avatar_emoji && !profile.avatar_design) return;
+      if (!oldPath && !profile.avatar_emoji && !profile.avatar_design && !profile.avatar_animation) return;
       remove.disabled = true; status.textContent = "Removing picture…";
-      K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", { avatar_path: null, avatar_emoji: null, avatar_design: null }, null, function (error) {
+      K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", { avatar_path: null, avatar_emoji: null, avatar_design: null, avatar_animation: null }, null, function (error) {
         remove.disabled = false;
         if (error) { status.textContent = "Could not remove this picture: " + error.message; return; }
-        profile.avatar_path = null; profile.avatar_emoji = null; profile.avatar_design = null; setAvatar(form.elements.display_name.value, profile); remove.hidden = true; status.textContent = "Profile picture removed.";
+        profile.avatar_path = null; profile.avatar_emoji = null; profile.avatar_design = null; profile.avatar_animation = null; setAvatar(form.elements.display_name.value, profile); remove.hidden = true; status.textContent = "Profile picture removed.";
         if (window.KficsBookTools) window.KficsBookTools.deleteImage(oldPath).catch(function () {});
       });
     };
@@ -132,7 +132,7 @@
   var viewingOwn = !wanted || (session && session.user && wanted === session.user.id);
   if (viewingOwn && !(session && session.user)) { show($("[data-profile-signin]"), true); return; }
   var id = viewingOwn ? session.user.id : wanted;
-  K.request("/rest/v1/profiles?select=id,display_name,bio,created_at,is_admin,is_owner,avatar_path,avatar_emoji,avatar_design&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
+  K.request("/rest/v1/profiles?select=id,display_name,bio,created_at,is_admin,is_owner,avatar_path,avatar_emoji,avatar_design,avatar_animation&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
     if (error) { K.notice(error.message, "error"); return; }
     if (!rows || !rows[0]) { K.notice("That profile could not be found.", "error"); return; }
     render(rows[0], viewingOwn, session);
