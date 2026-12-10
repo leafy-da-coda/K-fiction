@@ -253,7 +253,23 @@
   function notice(message, kind) { var box = $("[data-notice]"); if (!box) { box = document.createElement("div"); box.setAttribute("data-notice", ""); var main = $("main"); if (main) main.insertBefore(box, main.firstChild); } box.className = "account-" + (kind || "message"); box.textContent = message; }
   function authUi() {
     var navs = $$(".top-actions"), i, nav, signIn, primary, out;
-    for (i = 0; i < navs.length; i++) { nav = navs[i]; signIn = nav.querySelector('a[href="/account"]'); primary = nav.querySelector(".top-write"); if (signIn && signIn.textContent.toLowerCase().indexOf("sign in") >= 0) signIn.style.display = session ? "none" : ""; if (primary) { primary.textContent = session ? "Write a story" : "Create account"; primary.href = session ? "/write?v=bc23d1d" : "/account?mode=signup"; } if (session && !nav.querySelector("[data-signout]")) { out = document.createElement("button"); out.className = "button button-quiet"; out.type = "button"; out.setAttribute("data-signout", ""); out.textContent = "Sign out"; out.onclick = function () { saveSession(null); window.location.reload(); }; nav.appendChild(out); } }
+    for (i = 0; i < navs.length; i++) {
+      nav = navs[i]; signIn = nav.querySelector('a[href="/account"]'); primary = nav.querySelector(".top-write"); out = nav.querySelector("[data-signout]");
+      if (session) {
+        if (signIn && signIn.textContent.toLowerCase().indexOf("sign in") >= 0 && signIn.parentNode) signIn.parentNode.removeChild(signIn);
+        if (primary) { primary.textContent = "Write book"; primary.href = "/write?v=bc23d1d"; }
+        if (!out) {
+          out = document.createElement("button"); out.className = "button button-quiet"; out.type = "button"; out.setAttribute("data-signout", ""); out.textContent = "Sign out";
+          out.onclick = function () { saveSession(null); window.location.reload(); };
+        }
+        if (primary) nav.insertBefore(out, primary);
+        else if (out.parentNode !== nav) nav.insertBefore(out, nav.firstChild);
+      } else {
+        if (out && out.parentNode === nav) nav.removeChild(out);
+        if (signIn && signIn.textContent.toLowerCase().indexOf("sign in") >= 0) signIn.style.display = "";
+        if (primary) { primary.textContent = "Create account"; primary.href = "/account?mode=signup"; }
+      }
+    }
   }
   function cover(story, small) { var style = /^(coral|sage|blue|plum|gold)$/.test(story.cover_style) ? story.cover_style : "coral"; return '<div class="story-cover cover-' + style + (small ? " cover-small" : "") + '"><span class="cover-letter">' + esc((story.title || "K").charAt(0).toUpperCase()) + '</span><span class="cover-ornament">✦</span><span class="cover-baseline">' + esc(story.title || "K-FICS") + "</span></div>"; }
   function loadHome(done) {
