@@ -1,0 +1,27 @@
+{
+  "name": "k-fiction",
+  "pages_build_output_dir": "./dist/public",
+  "compatibility_date": "2026-12-08",
+  "compatibility_flags": [],
+  "ai": { "binding": "AI" },
+  "vars": {
+    "VITE_SUPABASE_URL": "https://jppfywsuvsucrhdrnkqw.supabase.co",
+    "VITE_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_J8Vc91FM8dP0h9IBdZ0SGQ_PT0gWA9t"
+  },
+  "env": {
+    "production": {
+      "ai": { "binding": "AI" },
+      "vars": {
+        "VITE_SUPABASE_URL": "https://jppfywsuvsucrhdrnkqw.supabase.co",
+        "VITE_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_J8Vc91FM8dP0h9IBdZ0SGQ_PT0gWA9t"
+      }
+    },
+    "preview": {
+      "ai": { "binding": "AI" },
+      "vars": {
+        "VITE_SUPABASE_URL": "https://jppfywsuvsucrhdrnkqw.supabase.co",
+        "VITE_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_J8Vc91FM8dP0h9IBdZ0SGQ_PT0gWA9t"
+      }
+    }
+  }
+}

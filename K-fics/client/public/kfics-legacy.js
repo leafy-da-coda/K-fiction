@@ -17,7 +17,7 @@
   function configured() { return !!(url && key && url.indexOf("%VITE_") !== 0 && key.indexOf("%VITE_") !== 0); }
   function esc(value) { return String(value || "").replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" })[c]; }); }
   function renderStoryContent(raw, target) {
-    var source = String(raw || ""), allowed = { a:1, b:1, strong:1, i:1, em:1, u:1, s:1, del:1, ins:1, sub:1, sup:1, p:1, br:1, hr:1, blockquote:1, ul:1, ol:1, li:1, pre:1, code:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, small:1, mark:1, span:1, div:1, dl:1, dt:1, dd:1, abbr:1, cite:1, q:1, table:1, thead:1, tbody:1, tfoot:1, tr:1, th:1, td:1, caption:1, marquee:1 };
+    var source = String(raw || ""), allowed = { a:1, b:1, strong:1, i:1, em:1, u:1, s:1, del:1, ins:1, sub:1, sup:1, p:1, br:1, hr:1, blockquote:1, ul:1, ol:1, li:1, pre:1, code:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, small:1, mark:1, span:1, div:1, dl:1, dt:1, dd:1, abbr:1, cite:1, q:1, table:1, thead:1, tbody:1, tfoot:1, tr:1, th:1, td:1, caption:1, marquee:1, address:1, article:1, aside:1, bdi:1, bdo:1, data:1, details:1, dfn:1, figcaption:1, figure:1, footer:1, header:1, kbd:1, label:1, main:1, nav:1, output:1, progress:1, rp:1, rt:1, ruby:1, samp:1, section:1, summary:1, time:1, var:1, wbr:1, acronym:1, big:1, center:1, fieldset:1, font:1, hgroup:1, legend:1, menu:1, meter:1, strike:1, tt:1 };
     var blocked = { script:1, style:1, iframe:1, frame:1, frameset:1, object:1, embed:1, applet:1, svg:1, math:1, template:1, noscript:1, form:1, input:1, button:1, textarea:1, select:1, option:1, video:1, audio:1, source:1, link:1, meta:1, base:1 };
     function copyChildren(from, to) {
       var child = from.firstChild;
@@ -39,7 +39,7 @@
         if (/^(left|right|up|down)$/i.test(direction || "")) clean.setAttribute("direction", direction.toLowerCase());
         if (/^(scroll|slide|alternate)$/i.test(behavior || "")) clean.setAttribute("behavior", behavior.toLowerCase());
         numeric = parseInt(node.getAttribute("loop"), 10); if (numeric >= 1 && numeric <= 100) clean.setAttribute("loop", String(numeric));
-        numeric = parseInt(node.getAttribute("scrollamount"), 10); if (numeric >= 1 && numeric <= 20) clean.setAttribute("scrollamount", String(numeric));
+        numeric = parseInt(node.getAttribute("scrollamount"), 10); if (numeric >= 1 && numeric <= 100) clean.setAttribute("scrollamount", String(numeric));
         numeric = parseInt(node.getAttribute("scrolldelay"), 10); if (numeric >= 20 && numeric <= 1000) clean.setAttribute("scrolldelay", String(numeric));
       }
       parent.appendChild(clean);
@@ -503,6 +503,16 @@
     var editMode = param("edit") === "1", editStoryId = param("story"), chaptersData = [], editingChapterId = "";
     var chapterCountLabel = $("[data-chapter-count]"), chapterHeading = $("[data-chapter-heading]"), chapterHelp = $("[data-chapter-help]"), savedList = $("[data-saved-chapters]"), saveButton = form.querySelector('button[type="submit"]');
     var cancelChapterButton = $("[data-cancel-chapter-edit]", form), statusLabel = $(".editor-top .draft-status");
+    var aiButton = $("[data-ai-generate]"), aiDirection = $("[data-ai-direction]"), aiConsent = $("[data-ai-consent]"), aiStatus = $("[data-ai-status]"), aiBusy = false;
+    function updateAIState() {
+      if (!aiButton) return;
+      aiButton.disabled = aiBusy || !storyId || selectedStatus !== "draft" || !aiConsent || !aiConsent.checked;
+      if (!aiStatus || aiBusy) return;
+      if (!storyId) aiStatus.textContent = "Save a draft with at least one chapter first.";
+      else if (selectedStatus !== "draft") aiStatus.textContent = "Use Edit book to unpublish this story before adding a draft chapter.";
+      else if (!aiConsent || !aiConsent.checked) aiStatus.textContent = "Confirm consent to send the selected story context to Cloudflare.";
+      else aiStatus.textContent = "Up to 2 generations per person per UTC day.";
+    }
     function updateChapterUi() {
       if (chapterCountLabel) chapterCountLabel.textContent = chapterCount + (chapterCount === 1 ? " chapter" : " chapters");
       if (chapterHeading) chapterHeading.textContent = editingChapterId ? "Edit a saved chapter" : (chapterCount ? "Add another chapter" : "First chapter");
@@ -511,6 +521,7 @@
       if (cancelChapterButton) { cancelChapterButton.hidden = !editingChapterId; cancelChapterButton.style.display = editingChapterId ? "" : "none"; }
       if (statusLabel) { statusLabel.textContent = selectedStatus === "published" ? "Published" : "Draft · not published"; statusLabel.className = "draft-status" + (selectedStatus === "published" ? " published" : ""); }
       if (publish) { publish.disabled = !storyId || !chapterCount || selectedStatus === "published"; publish.textContent = selectedStatus === "published" ? "Published ✓" : "Publish story →"; }
+      updateAIState();
     }
     function showChapters(chapters) {
       var html = "", i, order, chapter;
@@ -677,6 +688,75 @@
       wordCount.setAttribute("data-over-limit", words > READER_LIMITS.wordsPerPage * READER_LIMITS.maxPagesPerChapter ? "true" : "false");
     }
     if (content) content.oninput = updateWordCount;
+    if (aiConsent) aiConsent.onchange = updateAIState;
+    if (aiButton) aiButton.onclick = function () {
+      if (!storyId || selectedStatus !== "draft" || !aiConsent || !aiConsent.checked || aiBusy) { updateAIState(); return; }
+      aiBusy = true; aiButton.setAttribute("data-busy", "true"); aiButton.disabled = true;
+      if (aiStatus) aiStatus.textContent = "Reserving today's allowance…";
+      var refreshed = false;
+      var generationId = "", reservation = null, generationConsumed = false;
+      function rpc(name, payload) {
+        return new Promise(function (resolve, reject) {
+          request("/rest/v1/rpc/" + name, "POST", payload, null, function (error, result) {
+            if (error) reject(error); else resolve(result);
+          });
+        });
+      }
+      function sendGeneration(context) {
+        if (!session || !session.access_token) return Promise.reject(new Error("Sign in again before generating a chapter."));
+        return fetch("/api/ai/chapter", { method: "POST", headers: { "content-type": "application/json", "authorization": "Bearer " + session.access_token }, body: JSON.stringify({ generationId: generationId, context: context, direction: aiDirection ? aiDirection.value : "", consent: true }) })
+          .then(function (response) { return response.json().then(function (body) { return { response: response, body: body }; }); })
+          .then(function (result) {
+            if (result.response.status === 401 && !refreshed && session && session.refresh_token) {
+              refreshed = true;
+              return new Promise(function (resolve, reject) { refreshSession(function (error) { if (error) { error.generationConsumed = result.body && result.body.generationConsumed === true; reject(error); } else resolve(sendGeneration(context)); }); });
+            }
+            if (!result.response.ok) { var generationError = new Error(result.body && result.body.error || "The chapter could not be generated."); generationError.generationConsumed = result.body && result.body.generationConsumed === true; throw generationError; }
+            if (!result.body || !result.body.chapter || !result.body.chapter.title || !result.body.chapter.content) throw new Error("Cloudflare did not return a complete chapter.");
+            return result.body;
+          });
+      }
+      rpc("reserve_ai_chapter_generation", { p_story_id: Number(storyId) }).then(function (reserved) {
+        reservation = reserved;
+        generationId = reserved && reserved.id;
+        if (!generationId) throw new Error("The daily allowance could not be reserved. Try again.");
+        if (aiStatus) aiStatus.textContent = "Generating your draft chapter with Cloudflare Workers AI…";
+        return rpc("get_ai_chapter_generation_context", { p_generation_id: generationId }).then(function (context) {
+          generationConsumed = true;
+          if (aiStatus) aiStatus.textContent = "Generating your draft chapter with Cloudflare Workers AI…";
+          return sendGeneration(context);
+        });
+      }).then(function (body) {
+        var generated = body.chapter;
+        return rpc("finish_ai_chapter_generation", { p_generation_id: generationId, p_title: generated.title, p_content: generated.content, p_provider: "cloudflare-workers-ai" }).catch(function (error) { error.generationConsumed = true; throw error; });
+      }).then(function (saved) {
+        var usedToday = Number(reservation && reservation.usedToday) || 1;
+        chaptersData.push({ id: saved.id, title: saved.title, content: "", chapter_order: saved.chapter_order });
+        showChapters(chaptersData);
+        if (aiDirection) aiDirection.value = "";
+        generationId = "";
+        if (aiStatus) aiStatus.textContent = "Draft chapter saved. " + Math.max(0, 2 - usedToday) + " generation(s) left today (UTC).";
+      }).catch(function (error) {
+        if (generationConsumed && error && typeof error.generationConsumed !== "boolean") error.generationConsumed = true;
+        var message = error && error.message ? error.message : "The chapter could not be generated. Try again later.";
+        if (!generationId) { if (aiStatus) aiStatus.textContent = message; return; }
+        var failedId = generationId; generationId = "";
+        rpc("release_ai_chapter_generation", { p_generation_id: failedId }).then(function () {
+          if (!aiStatus) return;
+          if (/both AI chapter generations/.test(message)) aiStatus.textContent = message;
+          else if (error && error.generationConsumed === true) aiStatus.textContent = message + " This generation used one of today's two slots.";
+          else if (generationConsumed) aiStatus.textContent = message + " Cloudflare did not start another AI request; this unused attempt cannot be reused.";
+          else aiStatus.textContent = message + " The unused reservation was released.";
+        }, function () {
+          if (!aiStatus) return;
+          if (error && error.generationConsumed === true) aiStatus.textContent = message + " This generation used one of today's two slots.";
+          else if (generationConsumed) aiStatus.textContent = message + " No provider request was confirmed; the unused reservation will expire within 15 minutes.";
+          else aiStatus.textContent = message + " The unused reservation will expire within 15 minutes.";
+        });
+      }).then(function () {
+        aiBusy = false; aiButton.removeAttribute("data-busy"); updateAIState();
+      });
+    };
     loadReaderLimits(function (settingsError, limits) {
       if (settingsError) {
         if (limitNote) limitNote.textContent = "750 words per page · 10 pages per chapter (default; server migration not installed)";

@@ -4,19 +4,31 @@
 
 1. In Supabase, open **SQL Editor** and choose **New query**.
 2. Open `supabase/schema.sql` from this project, copy all of it into the query editor, and click **Run**. It creates the empty K-fics tables and row-level security policies; it does not insert sample stories.
-3. Apply the supporting SQL files in this order, each in its own query: `admin.sql`, `presence.sql`, `accounts.sql`, `inactive.sql`, `suggestions.sql`, `reader_limits.sql`, then `chat.sql`. The chat migration uses the admin audit helpers, the server-observed IP helper from `accounts.sql`, and the suggestions tables.
+3. Apply the supporting SQL files in this order, each in its own query: `admin.sql`, `presence.sql`, `accounts.sql`, `inactive.sql`, `suggestions.sql`, `reader_limits.sql`, then `chat.sql`, followed by `cloudflare_ai_chapters.sql` for AI chapter quotas. The chat migration uses the admin audit helpers, the server-observed IP helper from `accounts.sql`, and the suggestions tables.
 4. `reader_limits.sql` defaults to 750 words per page and 10 pages per chapter. It stops without applying changes if existing chapters exceed the initial 7,500-word cap; follow the chapter IDs in the error and edit or split those chapters before retrying. Later admin reductions are also rejected if they would place any existing chapter over the new cap. No chapter text is truncated.
 5. `chat.sql` adds chat moderation and admin-managed IP/network and browser-profile device bans. Each ban must target chat, writing, suggestions, or all three. The matching page shows an access-blocked message, while database policies and RPC checks reject that feature’s data actions. Other features remain available when a ban targets only one feature. IPv4 network bans must be `/24` or narrower; IPv6 bans must be `/48` or narrower. The chat device list records the latest request IP and a random browser-profile token for chat posters. Add this IP/device data collection to the site privacy notice. The token is not a hardware identifier; a visitor can reset or spoof it. IPs can be shared by family members, schools, mobile networks, VPNs, and other users.
 6. These controls block access to the selected K-fics features and database operations. Cloudflare Pages still serves the static page shell, and Supabase Auth sign-in endpoints are not blocked by these database bans. A full front-door network block would require separate Cloudflare edge rules and Auth controls.
 7. Check **Authentication → Sign In / Providers** and ensure Email is enabled. For real visitors to confirm sign-ups or reset passwords, configure a custom SMTP sender under **Authentication → SMTP Settings**. Supabase's built-in sender is for testing and only delivers to emails belonging to the project's organization. Do not disable confirmation for a public launch unless you knowingly accept unverified email accounts.
 8. Under **Authentication → URL Configuration**, add the Cloudflare Pages site URL to **Site URL** and **Redirect URLs**. Add your preview URL too if you use Cloudflare preview deployments.
 
+## Cloudflare Workers AI chapter drafts
+
+Apply `supabase/cloudflare_ai_chapters.sql` after `chat.sql` to the existing Supabase project. It adds a private quota ledger and server-side RPCs that limit each signed-in writer to two generation attempts per UTC day. The browser reserves and saves through Supabase so IP and device writing bans use the visitor's actual request context. The Cloudflare Pages Function verifies the signed-in user's recent reservation and returns generated text; it does not write to the database. A reservation that never reaches generation can be released, and abandoned unused reservations expire. Once a provider request starts, it counts toward the daily limit even if generation or saving fails. Successful chapters are inserted only into the author's draft.
+
+`wrangler.jsonc` defines the `AI` Workers AI binding for production and preview. It preserves the existing public Supabase URL and publishable key. Cloudflare treats this Wrangler file as the source of truth for Pages Functions configuration after deployment. Keep the `AI` binding and `pages_build_output_dir` in the file.
+
+Before generation, the editor asks the writer to consent to sending the story title, summary, genre, requested direction, and an excerpt from the previous chapter to Cloudflare Workers AI. No external provider API key is used in this phase.
+
+## Story HTML safety
+
+The reader keeps a safe formatting and semantic-tag allowlist, including numeric `<marquee scrollamount="5">` values from 1 to 100. It discards event-handler attributes and unsafe link schemes. Scripts, styles, forms, frames, embedded media, and other active-content tags remain blocked.
+
 ## Cloudflare Pages build settings
 
 - Framework preset: **Vite**
 - Build command: `pnpm build:static`
 - Build output directory: `dist/public`
-- Root directory: `/`
+- Root directory: `K-fics`
 - Environment variables (Production, and Preview if wanted):
   - `VITE_SUPABASE_URL` = `https://YOUR_PROJECT_REF.supabase.co` (the base URL, without `/rest/v1/`)
   - `VITE_SUPABASE_PUBLISHABLE_KEY` = your `sb_publishable_...` key

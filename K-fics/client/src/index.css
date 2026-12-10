@@ -541,3 +541,19 @@ body:not(.view-discover) #discover{display:none}
   .desk-book-actions .button{display:block;width:100%;min-height:44px}
   .desk-title-row h1{font-size:34px}
 }
+
+
+/* Cloudflare Workers AI chapter drafting panel */
+.static-page .ai-chapter-panel { border-color: #ead8ce; background: #fffaf6; }
+.static-page .ai-chapter-panel > p { color: #766c63; font-size: 12px; line-height: 1.65; margin: 0 0 14px; }
+.static-page .ai-consent { display: flex; align-items: flex-start; gap: 9px; margin: 10px 0 14px; color: #6f655c; font-size: 11px; line-height: 1.55; }
+.static-page .ai-consent input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: #e96448; }
+.static-page .ai-generate-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.static-page .ai-generate-status { min-height: 1.4em; color: #73695f; font-size: 11px; }
+@media (max-width: 900px) {
+  .static-page .ai-generate-row { display: block; }
+  .static-page .ai-generate-row .button { display: inline-block; margin: 4px 6px 4px 0; }
+}
+@media (max-width: 520px) {
+  .static-page .ai-generate-row .button { display: block; width: 100%; margin: 8px 0; }
+}
