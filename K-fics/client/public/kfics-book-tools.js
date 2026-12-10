@@ -5,7 +5,7 @@
   var config = window.__KFICS_CONFIG__ || {};
   var baseUrl = String(config.url || "").replace(/\/$/, "");
   var apiKey = config.key || "";
-  var labels = ["G", "PG", "T", "Mature"];
+  var labels = ["G", "PG", "T", "Mature", "R18"];
   var SESSION_KEY = "kfics.session";
   var progressQueue = Promise.resolve();
 
@@ -117,7 +117,7 @@
   }
 
   function listComments(storyId) {
-    return request("/rest/v1/story_comments?select=id,story_id,author_id,username,body,created_at&story_id=eq." + query(storyId) + "&order=created_at.asc,id.asc&limit=100", "GET");
+    return request("/rest/v1/story_comments?select=id,story_id,author_id,username,body,created_at,profiles!story_comments_author_id_fkey(id,display_name,avatar_path,avatar_emoji,avatar_design,avatar_animation)&story_id=eq." + query(storyId) + "&order=created_at.asc,id.asc&limit=100", "GET");
   }
   function postComment(storyId, text) {
     requireReady();
@@ -151,9 +151,14 @@
       var html = "", viewer = signedInUser(), isOwner = viewer && String(story.author_id) === String(viewer.id), i, row, canDelete;
       for (i = 0; i < rows.length; i++) {
         row = rows[i]; canDelete = viewer && (String(row.author_id) === String(viewer.id) || isOwner);
-        html += '<article class="kfics-comment"><header><strong>' + esc(row.username) + '</strong><time datetime="' + esc(row.created_at) + '">' + esc(new Date(row.created_at).toLocaleString()) + '</time></header><p>' + esc(row.body) + '</p>' + (canDelete ? '<button type="button" data-kfics-delete="' + esc(row.id) + '">Remove</button>' : '') + '</article>';
+        html += '<article class="kfics-comment"><header><span class="kfics-comment-author"><span class="inline-author-avatar comment-author-avatar" data-comment-avatar="' + esc(row.id) + '" aria-hidden="true"></span><strong>' + esc(row.username) + '</strong></span><time datetime="' + esc(row.created_at) + '">' + esc(new Date(row.created_at).toLocaleString()) + '</time></header><p>' + esc(row.body) + '</p>' + (canDelete ? '<button type="button" data-kfics-delete="' + esc(row.id) + '">Remove</button>' : '') + '</article>';
       }
       list.innerHTML = html || '<p>No comments yet. Start the conversation.</p>';
+      if (window.KficsAvatar) Array.prototype.forEach.call(list.querySelectorAll("[data-comment-avatar]"), function (avatar) {
+        var comment;
+        for (var index = 0; index < rows.length; index++) if (String(rows[index].id) === avatar.getAttribute("data-comment-avatar")) { comment = rows[index]; break; }
+        if (comment) { var profile = comment.profiles && (Array.isArray(comment.profiles) ? comment.profiles[0] : comment.profiles); window.KficsAvatar.render(avatar, profile || { display_name: comment.username }, comment.username); }
+      });
       Array.prototype.forEach.call(list.querySelectorAll("[data-kfics-delete]"), function (button) {
         button.addEventListener("click", function () {
           button.disabled = true;

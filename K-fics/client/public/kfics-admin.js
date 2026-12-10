@@ -10,6 +10,18 @@
   function say(msg, kind) { var box = $("[data-admin-notice]"); box.className = msg ? "account-" + (kind || "message") : ""; box.textContent = msg || ""; }
   function clean(term) { return trim(term).replace(/[*,()%\\"']/g, " ").replace(/\s+/g, " "); }
   function rpc(name, args, done) { K.request("/rest/v1/rpc/" + name, "POST", args || {}, null, done); }
+  function avatarMarkup(id, name) { return '<span class="inline-author-avatar admin-avatar" data-admin-avatar="' + K.esc(id || "") + '" data-avatar-name="' + K.esc(name || "?") + '" aria-hidden="true"></span>'; }
+  function hydrateAvatars(container) {
+    if (!container || !window.KficsAvatar) return;
+    var nodes = $$("[data-admin-avatar]", container), ids = [], seen = {}, i, id;
+    for (i = 0; i < nodes.length; i++) { id = nodes[i].getAttribute("data-admin-avatar"); if (id && !seen[id]) { seen[id] = true; ids.push(id); } }
+    if (!ids.length) { for (i = 0; i < nodes.length; i++) window.KficsAvatar.render(nodes[i], {}, nodes[i].getAttribute("data-avatar-name")); return; }
+    K.request("/rest/v1/profiles?select=id,display_name,avatar_path,avatar_emoji,avatar_design,avatar_animation&id=in." + encodeURIComponent("(" + ids.join(",") + ")"), "GET", null, null, function (error, profiles) {
+      var byId = {}, j, profile;
+      if (!error && profiles) for (j = 0; j < profiles.length; j++) byId[profiles[j].id] = profiles[j];
+      for (j = 0; j < nodes.length; j++) { profile = byId[nodes[j].getAttribute("data-admin-avatar")] || {}; window.KficsAvatar.render(nodes[j], profile, nodes[j].getAttribute("data-avatar-name")); }
+    });
+  }
   function pager(el, page, hasMore, go) {
     el.innerHTML = '<button type="button" class="button button-outline" data-newer>‹ Newer</button> <span>Page ' + (page + 1) + '</span> <button type="button" class="button button-outline" data-older>Older ›</button>';
     var newer = $("[data-newer]", el), older = $("[data-older]", el);
@@ -77,7 +89,7 @@
   var storyTerm = "";
   function loadStories(page) {
     var list = $("[data-story-list]"), term = clean(storyTerm);
-    var path = "/rest/v1/stories?select=id,title,status,genre,updated_at,profiles!stories_author_id_fkey(display_name)&order=updated_at.desc&limit=" + (PAGE + 1) + "&offset=" + (page * PAGE) + (term ? "&title=ilike." + encodeURIComponent("*" + term + "*") : "");
+    var path = "/rest/v1/stories?select=id,title,status,genre,updated_at,author_id,profiles!stories_author_id_fkey(display_name)&order=updated_at.desc&limit=" + (PAGE + 1) + "&offset=" + (page * PAGE) + (term ? "&title=ilike." + encodeURIComponent("*" + term + "*") : "");
     list.textContent = "Loading…";
     K.request(path, "GET", null, null, function (error, rows) {
       if (error) { list.textContent = error.message; return; }
@@ -85,10 +97,10 @@
       rows = rows.slice(0, PAGE);
       for (i = 0; i < rows.length; i++) {
         s = rows[i]; author = s.profiles && s.profiles.display_name ? s.profiles.display_name : "unknown";
-        html += '<div class="admin-row"><strong>' + K.esc(s.title) + '</strong> <span class="tag">' + K.esc(s.status) + '</span><small>by ' + K.esc(author) + ' · ' + K.esc(s.genre) + ' · ' + when(s.updated_at) + ' UTC</small>' +
+        html += '<div class="admin-row"><strong>' + K.esc(s.title) + '</strong> <span class="tag">' + K.esc(s.status) + '</span><small>by ' + avatarMarkup(s.author_id, author) + K.esc(author) + ' · ' + K.esc(s.genre) + ' · ' + when(s.updated_at) + ' UTC</small>' +
           '<a class="button button-quiet" href="/story?id=' + s.id + '">View</a> <button type="button" class="button button-outline" data-del-story="' + s.id + '">Delete</button></div>';
       }
-      list.innerHTML = html || "<p>No stories found.</p>";
+      list.innerHTML = html || "<p>No stories found.</p>"; hydrateAvatars(list);
       armButtons(list, "data-del-story", function (id) {
         rpc("admin_delete_story", { p_story_id: Number(id) }, function (err) { if (err) say(err.message, "error"); else say("Story deleted."); loadStories(page); loaded.log && loadLog(0); });
       });
@@ -108,10 +120,10 @@
       var html = "", i, p;
       for (i = 0; i < rows.length; i++) {
         p = rows[i];
-        html += '<div class="admin-row"><strong>' + K.esc(p.display_name) + '</strong> <span class="tag">' + (p.is_owner ? "owner" : "admin") + '</span>' +
+        html += '<div class="admin-row"><strong>' + avatarMarkup(p.id, p.display_name) + K.esc(p.display_name) + '</strong> <span class="tag">' + (p.is_owner ? "owner" : "admin") + '</span>' +
           (me.is_owner && !p.is_owner ? '<button type="button" class="button button-outline" data-del-admin="' + K.esc(p.id) + '">Remove admin</button>' : "") + "</div>";
       }
-      list.innerHTML = html || "<p>No admins yet.</p>";
+      list.innerHTML = html || "<p>No admins yet.</p>"; hydrateAvatars(list);
       armAdminButtons(list);
     });
   }
@@ -140,9 +152,9 @@
         var html = "", i, p;
         for (i = 0; i < rows.length; i++) {
           p = rows[i];
-          html += '<div class="admin-row"><strong>' + K.esc(p.display_name) + '</strong>' + (p.is_owner ? ' <span class="tag">owner</span>' : (p.is_admin ? ' <span class="tag">admin</span>' : '<button type="button" class="button button-outline" data-make-admin="' + K.esc(p.id) + '">Make admin</button>')) + "</div>";
+          html += '<div class="admin-row"><strong>' + avatarMarkup(p.id, p.display_name) + K.esc(p.display_name) + '</strong>' + (p.is_owner ? ' <span class="tag">owner</span>' : (p.is_admin ? ' <span class="tag">admin</span>' : '<button type="button" class="button button-outline" data-make-admin="' + K.esc(p.id) + '">Make admin</button>')) + "</div>";
         }
-        out.innerHTML = html || "<p>No users found.</p>";
+        out.innerHTML = html || "<p>No users found.</p>"; hydrateAvatars(out);
         var buttons = $$("[data-make-admin]", out), j;
         for (j = 0; j < buttons.length; j++) buttons[j].onclick = function () {
           var b = this; b.disabled = true; b.textContent = "Saving…";
@@ -165,9 +177,9 @@
       var html = "", i, p;
       for (i = 0; i < rows.length; i++) {
         p = rows[i];
-        html += '<div class="admin-row"><strong>' + K.esc(p.display_name) + '</strong>' + (p.is_owner ? ' <span class="tag">owner</span>' : (p.is_admin ? ' <span class="tag">admin</span>' : "")) + '<small>active ' + ago(Number(p.seconds_ago) || 0) + '</small><a class="button button-quiet" href="/profile?id=' + encodeURIComponent(p.id) + '">Profile</a></div>';
+        html += '<div class="admin-row"><strong>' + avatarMarkup(p.id, p.display_name) + K.esc(p.display_name) + '</strong>' + (p.is_owner ? ' <span class="tag">owner</span>' : (p.is_admin ? ' <span class="tag">admin</span>' : "")) + '<small>active ' + ago(Number(p.seconds_ago) || 0) + '</small><a class="button button-quiet" href="/profile?id=' + encodeURIComponent(p.id) + '">Profile</a></div>';
       }
-      list.innerHTML = html || "<p>Nobody else is online right now.</p>";
+      list.innerHTML = html || "<p>Nobody else is online right now.</p>"; hydrateAvatars(list);
       $("[data-online-updated]").textContent = "Updated " + clock();
     });
   }
@@ -202,7 +214,7 @@
   function loadSuggestions(page) {
     var list = $("[data-suggest-list]");
     list.textContent = "Loading…";
-    var path = "/rest/v1/suggestions?select=id,author_name,category,message,status,created_at&order=created_at.desc&limit=" + (PAGE + 1) + "&offset=" + (page * PAGE) + (suggestFilter !== "all" ? "&status=eq." + suggestFilter : "");
+    var path = "/rest/v1/suggestions?select=id,user_id,author_name,category,message,status,created_at&order=created_at.desc&limit=" + (PAGE + 1) + "&offset=" + (page * PAGE) + (suggestFilter !== "all" ? "&status=eq." + suggestFilter : "");
     K.request(path, "GET", null, null, function (error, rows) {
       if (error) { list.textContent = /does not exist|schema cache|could not find/i.test(error.message) ? "Run supabase/suggestions.sql in Supabase first." : error.message; $("[data-suggest-pager]").innerHTML = ""; return; }
       var more = rows.length > PAGE, html = "", i, r, k, opts;
@@ -210,12 +222,12 @@
       for (i = 0; i < rows.length; i++) {
         r = rows[i]; opts = "";
         for (k in SSTATUS) if (SSTATUS.hasOwnProperty(k)) opts += '<option value="' + k + '"' + (k === r.status ? " selected" : "") + ">" + SSTATUS[k] + "</option>";
-        html += '<div class="admin-row"><span class="tag">' + K.esc(SSTATUS[r.status] || r.status) + '</span> <strong>' + K.esc(SCAT[r.category] || r.category) + '</strong><small>from ' + K.esc(r.author_name) + ' · ' + when(r.created_at) + ' UTC</small>' +
+        html += '<div class="admin-row"><span class="tag">' + K.esc(SSTATUS[r.status] || r.status) + '</span> <strong>' + K.esc(SCAT[r.category] || r.category) + '</strong><small>from ' + avatarMarkup(r.user_id, r.author_name) + K.esc(r.author_name) + ' · ' + when(r.created_at) + ' UTC</small>' +
           '<div class="suggest-msg">' + K.esc(r.message) + '</div>' +
           '<select data-suggest-status="' + r.id + '" aria-label="Status">' + opts + '</select><button type="button" class="button button-outline" data-save-suggest="' + r.id + '">Save status</button> ' +
           '<button type="button" class="button button-outline" data-del-suggest="' + r.id + '">Delete</button></div>';
       }
-      list.innerHTML = html || "<p>Nothing here.</p>";
+      list.innerHTML = html || "<p>Nothing here.</p>"; hydrateAvatars(list);
       var saves = $$("[data-save-suggest]", list), j;
       for (j = 0; j < saves.length; j++) saves[j].onclick = function () {
         var id = this.getAttribute("data-save-suggest"), status = $('[data-suggest-status="' + id + '"]', list).value, b = this;
@@ -249,12 +261,12 @@
       rows = rows.slice(0, PAGE);
       for (i = 0; i < rows.length; i++) {
         u = rows[i]; n = Number(u.story_count) || 0;
-        html += '<div class="admin-row"><strong>' + K.esc(u.display_name) + '</strong>' + (u.is_owner ? ' <span class="tag">owner</span>' : (u.is_admin ? ' <span class="tag">admin</span>' : "")) +
+        html += '<div class="admin-row"><strong>' + avatarMarkup(u.id, u.display_name) + K.esc(u.display_name) + '</strong>' + (u.is_owner ? ' <span class="tag">owner</span>' : (u.is_admin ? ' <span class="tag">admin</span>' : "")) +
           '<small>Joined ' + day(u.created_at) + ' · last active ' + (u.last_active ? when(u.last_active) + ' UTC' : 'never') + ' · ' + n + (n === 1 ? ' story' : ' stories') + '</small>' +
           (me.is_owner ? '<div>Last seen IP: ' + ip(u.last_ip) + (u.last_ip && u.last_ip_seen ? ' <small>(' + when(u.last_ip_seen) + ' UTC)</small>' : '') + '</div><div>Sign-in IP: ' + ip(u.signin_ip) + '</div>' : '<div>IP addresses are visible to the owner only.</div>') +
           '<a class="button button-quiet" href="/profile?id=' + encodeURIComponent(u.id) + '">Profile</a></div>';
       }
-      list.innerHTML = html || "<p>No accounts found.</p>";
+      list.innerHTML = html || "<p>No accounts found.</p>"; hydrateAvatars(list);
       pager($("[data-accounts-pager]"), page, more, loadAccounts);
       loaded.log && page === 0 && loadLog(0);
     });
@@ -286,11 +298,11 @@
       rows = rows.slice(0, PAGE);
       for (i = 0; i < rows.length; i++) {
         u = rows[i]; n = Number(u.story_count) || 0;
-        html += '<div class="admin-row"><strong>' + K.esc(u.display_name) + '</strong><small>Last active ' + (Number(u.days_inactive) || 0) + ' days ago (' + day(u.last_active) + ') · joined ' + day(u.created_at) + '</small>' +
+        html += '<div class="admin-row"><strong>' + avatarMarkup(u.id, u.display_name) + K.esc(u.display_name) + '</strong><small>Last active ' + (Number(u.days_inactive) || 0) + ' days ago (' + day(u.last_active) + ') · joined ' + day(u.created_at) + '</small>' +
           '<div>' + n + (n === 1 ? " story" : " stories") + (n ? " (" + (Number(u.published_count) || 0) + " published)" : "") + '</div>' +
           '<a class="button button-quiet" href="/profile?id=' + encodeURIComponent(u.id) + '">Profile</a> <button type="button" class="button button-outline" data-del-user="' + K.esc(u.id) + '" data-name="' + K.esc(u.display_name) + '" data-stories="' + n + '">Delete account</button></div>';
       }
-      list.innerHTML = html || "<p>No inactive accounts to show.</p>";
+      list.innerHTML = html || "<p>No inactive accounts to show.</p>"; hydrateAvatars(list);
       armUserButtons(list, page);
       pager($("[data-inactive-pager]"), page, more, loadInactive);
     });
@@ -319,12 +331,12 @@
   /* ---------- log ---------- */
   function loadLog(page) {
     var list = $("[data-log-list]");
-    K.request("/rest/v1/admin_log?select=actor_name,action,detail,created_at&order=created_at.desc&limit=" + (LOG_PAGE + 1) + "&offset=" + (page * LOG_PAGE), "GET", null, null, function (error, rows) {
+    K.request("/rest/v1/admin_log?select=actor_id,actor_name,action,detail,created_at&order=created_at.desc&limit=" + (LOG_PAGE + 1) + "&offset=" + (page * LOG_PAGE), "GET", null, null, function (error, rows) {
       if (error) { list.textContent = error.message; return; }
       var more = rows.length > LOG_PAGE, html = "", i;
       rows = rows.slice(0, LOG_PAGE);
-      for (i = 0; i < rows.length; i++) html += '<div class="admin-row"><strong>' + K.esc(rows[i].actor_name) + '</strong><small>' + when(rows[i].created_at) + ' UTC</small><div>' + K.esc(rows[i].detail) + "</div></div>";
-      list.innerHTML = html || "<p>No actions logged yet.</p>";
+      for (i = 0; i < rows.length; i++) html += '<div class="admin-row"><strong>' + avatarMarkup(rows[i].actor_id, rows[i].actor_name) + K.esc(rows[i].actor_name) + '</strong><small>' + when(rows[i].created_at) + ' UTC</small><div>' + K.esc(rows[i].detail) + "</div></div>";
+      list.innerHTML = html || "<p>No actions logged yet.</p>"; hydrateAvatars(list);
       pager($("[data-log-pager]"), page, more, loadLog);
     });
   }
@@ -372,9 +384,9 @@
       var html = "", i, report;
       for (i = 0; rows && i < rows.length; i++) {
         report = rows[i];
-        html += '<div class="admin-row"><strong>' + K.esc(report.reason) + '</strong><small>Reported by ' + K.esc(report.reporter_name) + ' · message by ' + K.esc(report.author_name) + ' · ' + when(report.reported_at) + ' UTC</small><p class="chat-report-text">' + K.esc(report.message_content) + '</p><button type="button" class="button button-outline" data-dismiss-chat-report="' + K.esc(report.report_id) + '">Dismiss report</button> <button type="button" class="button button-outline" data-remove-chat-message="' + K.esc(report.report_id) + '">Remove message</button></div>';
+        html += '<div class="admin-row"><strong>' + K.esc(report.reason) + '</strong><small>Reported by ' + avatarMarkup(report.reporter_id, report.reporter_name) + K.esc(report.reporter_name) + ' · message by ' + avatarMarkup(report.author_id, report.author_name) + K.esc(report.author_name) + ' · ' + when(report.reported_at) + ' UTC</small><p class="chat-report-text">' + K.esc(report.message_content) + '</p><button type="button" class="button button-outline" data-dismiss-chat-report="' + K.esc(report.report_id) + '">Dismiss report</button> <button type="button" class="button button-outline" data-remove-chat-message="' + K.esc(report.report_id) + '">Remove message</button></div>';
       }
-      list.innerHTML = html || "<p>No open chat reports.</p>";
+      list.innerHTML = html || "<p>No open chat reports.</p>"; hydrateAvatars(list);
       var dismiss = $$ ("[data-dismiss-chat-report]", list), j;
       for (j = 0; j < dismiss.length; j++) dismiss[j].onclick = function () {
         var button = this, id = Number(button.getAttribute("data-dismiss-chat-report"));
@@ -436,9 +448,9 @@
       for (i = 0; rows && i < rows.length; i++) {
         device = rows[i];
         var scopes = String(device.banned_scopes || ""), scopeList = String(device.banned_scopes || "").split(", "), chatBlocked = scopeList.indexOf("chat") >= 0 || scopeList.indexOf("all") >= 0;
-        html += '<div class="admin-row"><strong>' + K.esc(device.display_name) + (scopes ? ' <span class="tag">blocked: ' + K.esc(scopes) + '</span>' : "") + '</strong><small>Last seen ' + when(device.last_seen) + ' UTC · IP ' + K.esc(me.is_owner ? (device.last_ip || "unavailable") : "hidden — owner only") + '</small><code>' + K.esc(device.device_id) + '</code>' + (!chatBlocked ? ' <button type="button" class="button button-outline" data-block-device="' + K.esc(device.device_id) + '">Block from chat</button>' : "") + '</div>';
+        html += '<div class="admin-row"><strong>' + avatarMarkup(device.user_id, device.display_name) + K.esc(device.display_name) + (scopes ? ' <span class="tag">blocked: ' + K.esc(scopes) + '</span>' : "") + '</strong><small>Last seen ' + when(device.last_seen) + ' UTC · IP ' + K.esc(me.is_owner ? (device.last_ip || "unavailable") : "hidden — owner only") + '</small><code>' + K.esc(device.device_id) + '</code>' + (!chatBlocked ? ' <button type="button" class="button button-outline" data-block-device="' + K.esc(device.device_id) + '">Block from chat</button>' : "") + '</div>';
       }
-      list.innerHTML = html || "<p>No chat devices have been observed yet. A device appears after its first chat message.</p>";
+      list.innerHTML = html || "<p>No chat devices have been observed yet. A device appears after its first chat message.</p>"; hydrateAvatars(list);
       var buttons = $$("[data-block-device]", list), j;
       for (j = 0; j < buttons.length; j++) buttons[j].onclick = function () {
         var button = this, id = button.getAttribute("data-block-device");
@@ -508,7 +520,10 @@
     if (error || !profile) { status.textContent = error ? error.message : "Your profile could not be loaded."; return; }
     if (!(profile.is_admin || profile.is_owner)) { status.textContent = "This page is for admins only."; return; }
     me = profile;
-    status.textContent = "Signed in as " + profile.display_name + " (" + (profile.is_owner ? "owner" : "admin") + ").";
+    status.textContent = "";
+    var currentAvatar = document.createElement("span"); currentAvatar.className = "inline-author-avatar admin-avatar"; currentAvatar.setAttribute("aria-hidden", "true");
+    if (window.KficsAvatar) window.KficsAvatar.render(currentAvatar, profile, profile.display_name);
+    status.appendChild(currentAvatar); status.appendChild(document.createTextNode(" Signed in as " + profile.display_name + " (" + (profile.is_owner ? "owner" : "admin") + ")."));
     $("[data-admins-note]").textContent = profile.is_owner ? "As owner you can add and remove admins." : "Only the owner can add or remove admins.";
     if (profile.is_owner) $("[data-owner-tools]").style.display = "";
     $("[data-admin-panels]").style.display = "";

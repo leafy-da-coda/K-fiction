@@ -116,7 +116,7 @@
     var save = el("button", "Save quiz", "button button-coral"); save.type = "submit"; form.appendChild(save);
     form.onsubmit = function (event) {
       event.preventDefault();
-      if (!session || !session.user) { status(root, "Sign in as the book author to manage this quiz.", true); return; }
+      if (!session || !session.user) { status(root, "Sign in as the book owner or an invited collaborator to manage this quiz.", true); return; }
       var payload = [], cards = list.children, c, inputs, correctRadio, optionValues, x;
       if (!cards.length || cards.length > 30) { status(root, "A quiz needs 1–30 questions.", true); return; }
       for (c = 0; c < cards.length; c++) {
@@ -137,7 +137,7 @@
         status(root, error ? error.message : "Quiz saved.", !!error);
       });
     };
-    root.appendChild(form); status(root, "Only you can manage questions and correct answers for your book.", false);
+    root.appendChild(form); status(root, "The book owner and invited collaborators can manage questions and correct answers.", false);
   }
   function mount(root) {
     if (!root) return;
@@ -145,7 +145,7 @@
     if (!storyId || storyId < 1 || (mode !== "reader" && mode !== "author")) return;
     if (root.getAttribute("data-kfics-quiz-mounted") === String(mode + ":" + storyId)) return;
     root.setAttribute("data-kfics-quiz-mounted", mode + ":" + storyId);
-    if (mode === "author" && (!session || !session.user)) { status(root, "Sign in as the book author to manage a quiz.", true); return; }
+    if (mode === "author" && (!session || !session.user)) { status(root, "Sign in as the book owner or an invited collaborator to manage a quiz.", true); return; }
     status(root, "Loading quiz…", false);
     if (mode === "author") request("author_get_book_quiz", { p_story_id: storyId }, function (error, quiz) {
       if (error) { status(root, error.message, true); return; }

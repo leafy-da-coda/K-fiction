@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8f2">
+  <title>Confirm your age — K-fics</title>
+  <link rel="stylesheet" href="/src/index.css">
+</head>
+<body class="static-page">
+  <div class="app-frame">
+    <header class="topbar"><a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a><nav class="top-actions" aria-label="Account actions"><a class="button button-quiet" href="/account">Sign in</a><a class="button button-coral top-write" href="/desk">My desk</a></nav></header>
+    <nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/r18" data-nav="r18">R18</a><a href="/desk" data-nav="desk">Desk</a><a href="/profile" data-nav="profile">Profile</a><a href="/community" data-nav="community">Community</a><a href="https://orbit-chat.therealandyfromtoystory.workers.dev/" data-nav="chat">Chat</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a></nav>
+    <main class="page-wrap">
+      <section class="profile-card r18-confirm-card" aria-labelledby="r18-title">
+        <span class="section-kicker">BEFORE YOU CONTINUE</span>
+        <h1 id="r18-title">This section is for adults.</h1>
+        <p>The R18 shelf may contain explicit sexual content, graphic violence, or other mature themes. You must be 18 or older to enter. K-fics uses this confirmation to reduce accidental access; it is not identity or legal-age verification.</p>
+        <form data-r18-confirm-form>
+          <label class="r18-age-check"><input type="checkbox" name="age18" required><span>I confirm that I am 18 years of age or older and want to continue.</span></label>
+          <button class="button button-coral" type="submit">I’m 18 or older — continue</button>
+          <a class="button button-outline" href="/">No, return to K-fics</a>
+        </form>
+        <div data-notice role="status" aria-live="polite"></div>
+      </section>
+    </main>
+    <footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
+  </div>
+  <script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
+  <script src="/kfics-legacy.js"></script>
+</body>
+</html>

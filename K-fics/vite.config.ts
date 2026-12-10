@@ -244,6 +244,8 @@ export default defineConfig({
         suggestions: path.resolve(import.meta.dirname, "client/suggestions.html"),
         community: path.resolve(import.meta.dirname, "client/community.html"),
         chat: path.resolve(import.meta.dirname, "client/chat.html"),
+        r18: path.resolve(import.meta.dirname, "client/r18.html"),
+        r18Confirm: path.resolve(import.meta.dirname, "client/r18-confirm.html"),
         signout: path.resolve(import.meta.dirname, "client/signout.html"),
       },
     },

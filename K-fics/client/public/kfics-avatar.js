@@ -264,6 +264,11 @@
     paint();
     if (animation.frames.length > 1) target._kficsAnimationTimer = window.setInterval(paint, animation.frameMs);
   }
+  function publicPhotoUrl(path) {
+    if (window.KficsBookTools && window.KficsBookTools.publicImageUrl) return window.KficsBookTools.publicImageUrl(path);
+    var config = window.__KFICS_CONFIG__ || {};
+    return path && config.url ? String(config.url).replace(/\/$/, "") + "/storage/v1/object/public/kfics-media/" + String(path).split("/").map(encodeURIComponent).join("/") : "";
+  }
   function render(target, profile, fallback) {
     profile = profile || {};
     if (target._kficsAnimationTimer) { window.clearInterval(target._kficsAnimationTimer); target._kficsAnimationTimer = null; }
@@ -278,7 +283,7 @@
       return;
     }
     if (profile.avatar_design) { target.className += " profile-avatar-drawing"; draw(target, profile.avatar_design); return; }
-    if (profile.avatar_path && window.KficsBookTools) { while (target.firstChild) target.removeChild(target.firstChild); var img = document.createElement("img"); img.className = "profile-avatar-photo"; img.src = window.KficsBookTools.publicImageUrl(profile.avatar_path); img.alt = ""; target.appendChild(img); return; }
+    if (profile.avatar_path) { var photoUrl = publicPhotoUrl(profile.avatar_path); if (photoUrl) { while (target.firstChild) target.removeChild(target.firstChild); var img = document.createElement("img"); img.className = "profile-avatar-photo"; img.src = photoUrl; img.alt = ""; target.appendChild(img); return; } }
     while (target.firstChild) target.removeChild(target.firstChild);
     target.textContent = String(fallback || profile.display_name || "?").charAt(0).toUpperCase();
   }

@@ -32,7 +32,7 @@
     text("[data-profile-date]", "Joined " + month(profile.created_at) + role);
     text("[data-profile-bio]", profile.bio || (own ? "You haven’t added a bio yet." : "This writer hasn’t added a bio yet."));
     show($("[data-library-stat]"), own);
-    var path = "/rest/v1/stories?select=id,title,summary,genre,status&author_id=eq." + encodeURIComponent(profile.id) + "&order=updated_at.desc";
+    var path = "/rest/v1/stories?select=id,title,summary,genre,status&author_id=eq." + encodeURIComponent(profile.id) + (own ? "" : "&age_label=neq.R18") + "&order=updated_at.desc";
     K.request(path, "GET", null, null, function (error, stories) {
       if (error) { K.notice(error.message, "error"); return; }
       stories = stories || [];
