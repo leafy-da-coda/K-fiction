@@ -695,15 +695,11 @@ button, input, textarea, select { border-radius: 5px; }
 .avatar-maker-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .avatar-maker-field { display: grid; gap: 5px; color: #665d54; font-size: 11px; }
 .avatar-maker-field select { box-sizing: border-box; width: 100%; min-height: 38px; border: 1px solid #d8cfc3; border-radius: 6px; padding: 6px 8px; background: #fff; color: #332f2b; font: inherit; }
-.emoji-picker-grid { display: flex; flex-wrap: wrap; gap: 4px; max-height: 230px; margin-top: 10px; overflow: auto; border: 1px solid #e4dbcf; border-radius: 7px; padding: 6px; }
-.emoji-picker-option { width: 38px; height: 38px; border: 1px solid transparent; border-radius: 6px; background: #fff; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; font-size: 23px; cursor: pointer; }
-.emoji-picker-option:hover, .emoji-picker-option:focus { border-color: #b55a45; background: #f7eee5; outline: 2px solid #d49c84; }
 .avatar-maker-status { min-height: 1.4em; margin: 0; color: #6c6258; font-size: 12px; }
 @media (max-width: 520px) {
   .avatar-choice-card { padding: 12px; }
   .avatar-maker-fields { grid-template-columns: 1fr; }
   .avatar-maker-field select { min-height: 42px; font-size: 14px; }
-  .emoji-picker-option { width: 42px; height: 42px; }
 }
 
 /* Image-based emoji and tap choices avoid missing-font squares and native Kobo menus. */
@@ -711,9 +707,6 @@ button, input, textarea, select { border-radius: 5px; }
 .profile-avatar-emoji .twemoji-avatar { display: block; width: 100%; height: 100%; padding: 4px; object-fit: contain; }
 .inline-author-avatar.profile-avatar-emoji { display: inline-block; }
 .inline-author-avatar.profile-avatar-emoji .twemoji-avatar { padding: 0; }
-.emoji-picker-grid { display: block; max-height: none; overflow: visible; padding: 4px 0; border: 0; }
-.emoji-picker-option { display: inline-block; width: 44px; height: 44px; margin: 2px; padding: 5px; vertical-align: top; }
-.emoji-picker-image { display: block; width: 30px; height: 30px; margin: auto; object-fit: contain; }
 .avatar-maker-controls { display: block; }
 .avatar-maker-field { display: block; margin: 12px 0; }
 .avatar-maker-label { margin: 0 0 5px; color: #665d54; font-size: 12px; font-weight: 700; }
@@ -724,9 +717,37 @@ button, input, textarea, select { border-radius: 5px; }
 .avatar-maker-preview svg { max-width: none; }
 @media screen and (max-width: 900px) {
   .static-page .avatar-maker-controls, .static-page .avatar-choice-card,
-  .static-page .avatar-maker-field, .static-page .avatar-maker-options,
-  .static-page .emoji-picker-grid { display: block !important; }
+  .static-page .avatar-maker-field, .static-page .avatar-maker-options { display: block !important; }
   .static-page .avatar-maker-option { min-height: 44px; margin: 4px 5px 4px 0; padding: 10px 12px; }
-  .static-page .emoji-picker-option { width: 44px; height: 44px; min-height: 44px; padding: 5px; }
   .static-page .avatar-maker-preview { display: block; width: 112px; height: 112px; }
+}
+
+
+/* Kobo-friendly profile drawing and pixel-animation studio. */
+.avatar-pixel-card { margin-bottom: 14px; }
+.avatar-pixel-intro { margin: 0 0 12px; color: #756b60; font-size: 12px; line-height: 1.5; }
+.avatar-pixel-canvas-wrap { width: 100%; max-width: 320px; margin: 0 auto 12px; border: 1px solid #bdb2a5; background: #fffdf9; }
+.avatar-pixel-canvas { display: block; width: 100%; max-width: 320px; height: auto; background: #fffdf9; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; -ms-touch-action: none; cursor: crosshair; }
+.avatar-pixel-tools, .avatar-pixel-actions, .avatar-pixel-palette, .avatar-pixel-size-options { display: block; margin: 6px 0; }
+.avatar-pixel-tool, .avatar-pixel-action { display: inline-block; min-width: 44px; min-height: 44px; margin: 3px 4px 3px 0; padding: 8px 11px; border: 1px solid #bcb2a2; border-radius: 6px; background: #fffefa; color: #302e29; font: inherit; font-size: 13px; vertical-align: middle; cursor: pointer; }
+.avatar-pixel-tool[aria-pressed="true"], .avatar-pixel-action[aria-pressed="true"] { border-color: #934631; background: #eee7d9; font-weight: 700; }
+.avatar-pixel-tool:disabled, .avatar-pixel-action:disabled { opacity: .55; }
+.avatar-pixel-row { display: block; margin: 10px 0; }
+.avatar-pixel-label { display: block; margin: 5px 0; color: #665d54; font-size: 12px; }
+.avatar-pixel-swatch { display: inline-block; width: 38px; height: 38px; min-height: 38px; margin: 3px 4px 3px 0; border: 2px solid #aaa094; border-radius: 5px; vertical-align: middle; cursor: pointer; }
+.avatar-pixel-swatch[aria-pressed="true"] { outline: 3px solid #934631; outline-offset: 1px; }
+.avatar-pixel-frame-row { display: block; margin: 12px 0; padding: 10px 0; border-top: 1px solid #e4dbcf; border-bottom: 1px solid #e4dbcf; }
+.avatar-pixel-frame-label { display: block; margin: 4px 0 7px; font-weight: 700; color: #575047; }
+.avatar-pixel-save { min-height: 46px; margin-top: 8px; }
+.avatar-pixel-card small { display: block; margin-top: 9px; color: #756b60; font-size: 11px; line-height: 1.45; }
+@media screen and (max-width: 900px) {
+  .static-page .avatar-pixel-canvas-wrap { width: 100%; max-width: 320px; }
+  .static-page .avatar-pixel-tool, .static-page .avatar-pixel-action { min-height: 46px; margin: 4px 5px 4px 0; padding: 10px 12px; }
+  .static-page .avatar-pixel-swatch { min-height: 42px; }
+  .static-page .avatar-pixel-frame-row, .static-page .avatar-pixel-row { display: block; }
+}
+@media (max-width: 420px) {
+  .avatar-pixel-card { padding: 10px; }
+  .avatar-pixel-tool, .avatar-pixel-action { font-size: 12px; padding: 8px 9px; }
+  .avatar-pixel-swatch { width: 34px; height: 36px; margin-right: 2px; }
 }

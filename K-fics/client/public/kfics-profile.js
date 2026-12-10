@@ -59,15 +59,31 @@
     form.elements.bio.value = profile.bio || "";
     if (remove) remove.hidden = !(profile.avatar_path || profile.avatar_emoji || profile.avatar_design);
     if (window.KficsAvatar) window.KficsAvatar.mountEditor($("[data-avatar-maker]"), profile, function (payload, done) {
+      var oldPath = profile.avatar_path || "", tools = window.KficsBookTools;
       K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", payload, null, function (error) {
         if (!error) {
           profile.avatar_path = payload.avatar_path; profile.avatar_emoji = payload.avatar_emoji; profile.avatar_design = payload.avatar_design;
           setAvatar(form.elements.display_name.value, profile);
           if (remove) remove.hidden = false;
           if (file) file.value = "";
+          if (oldPath && oldPath !== payload.avatar_path && tools) tools.deleteImage(oldPath).catch(function () {});
         }
         done(error);
       });
+    }, function (image, done) {
+      var oldPath = profile.avatar_path || "", tools = window.KficsBookTools;
+      if (!tools) { done(new Error("Image uploads are unavailable.")); return; }
+      Promise.resolve().then(function () { return tools.uploadImage(image, "avatars"); }).then(function (path) {
+        K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", { avatar_path: path, avatar_emoji: null, avatar_design: null }, null, function (error) {
+          if (error) { tools.deleteImage(path).catch(function () {}); done(error); return; }
+          profile.avatar_path = path; profile.avatar_emoji = null; profile.avatar_design = null;
+          setAvatar(form.elements.display_name.value, profile);
+          if (remove) remove.hidden = false;
+          if (file) file.value = "";
+          if (oldPath) tools.deleteImage(oldPath).catch(function () {});
+          done(null);
+        });
+      }).catch(done);
     });
     function count() { counter.textContent = String(form.elements.bio.value.length); }
     form.elements.bio.oninput = count; count();
