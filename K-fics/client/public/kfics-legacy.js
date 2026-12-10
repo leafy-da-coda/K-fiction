@@ -125,39 +125,39 @@
     for (i = 0; chapters && i < chapters.length; i++) if (String(chapters[i].id) === String(chapter.id)) { chapterIndex = i; break; }
     if (chapterIndex < 0) for (i = 0; chapters && i < chapters.length; i++) if (Number(chapters[i].chapter_order) === Number(chapter.chapter_order)) { chapterIndex = i; break; }
     function chapterHref(index) { return "/read?storyId=" + encodeURIComponent(storyId) + "&chapterId=" + encodeURIComponent(chapters[index].id); }
+    function setVisible(node, visible) {
+      if (!node) return;
+      node.hidden = !visible;
+      node.style.display = visible ? "" : "none";
+    }
+    var nav = $("[data-reader-controls]", root), pageControls = $("[data-reader-page-controls]", root);
+    var chapterControls = $("[data-reader-chapter-controls]", root), statuses = $$('[data-reader-page-status]', root);
+    var previousPages = $$('[data-reader-prev-page]', root), nextPages = $$('[data-reader-next-page]', root);
+    var previousChapters = $$('[data-reader-prev-chapter]', root), nextChapters = $$('[data-reader-next-chapter]', root);
+    var hasPreviousChapter = chapterIndex > 0, hasNextChapter = chapterIndex >= 0 && chapterIndex < chapters.length - 1;
+    for (i = 0; i < previousChapters.length; i++) {
+      setVisible(previousChapters[i], hasPreviousChapter);
+      if (hasPreviousChapter) previousChapters[i].onclick = (function (target) { return function () { window.location.href = chapterHref(target); }; }(chapterIndex - 1));
+    }
+    for (i = 0; i < nextChapters.length; i++) {
+      setVisible(nextChapters[i], hasNextChapter);
+      if (hasNextChapter) nextChapters[i].onclick = (function (target) { return function () { window.location.href = chapterHref(target); }; }(chapterIndex + 1));
+    }
     function updatePage(index, scroll) {
       pageIndex = Math.max(0, Math.min(index, pages.length - 1));
       for (var p = 0; p < pages.length; p++) { pages[p].hidden = p !== pageIndex; pages[p].style.display = p === pageIndex ? "" : "none"; }
-      var statuses = $$('[data-reader-page-status]', root), prevPages = $$('[data-reader-prev-page]', root), nextPages = $$('[data-reader-next-page]', root), p;
       for (p = 0; p < statuses.length; p++) statuses[p].textContent = "Page " + (pageIndex + 1) + " of " + pages.length;
-      for (p = 0; p < prevPages.length; p++) prevPages[p].disabled = pageIndex === 0;
-      for (p = 0; p < nextPages.length; p++) nextPages[p].disabled = pageIndex >= pages.length - 1;
-      var end = $(".reader-end", root), next = $("[data-reader-next]", root), nextChapter = chapterIndex >= 0 && chapters[chapterIndex + 1];
+      for (p = 0; p < previousPages.length; p++) setVisible(previousPages[p], pageIndex > 0);
+      for (p = 0; p < nextPages.length; p++) setVisible(nextPages[p], pageIndex < pages.length - 1);
+      setVisible(pageControls, pages.length > 1);
+      setVisible(chapterControls, hasPreviousChapter || hasNextChapter);
+      setVisible(nav, pages.length > 1 || hasPreviousChapter || hasNextChapter);
+      var end = $(".reader-end", root);
       if (end) { end.hidden = pageIndex < pages.length - 1; end.style.display = pageIndex < pages.length - 1 ? "none" : ""; }
-      if (next) {
-        if (pageIndex < pages.length - 1) {
-          next.textContent = "Next page →"; next.href = "#reader-copy";
-          next.onclick = function (event) { event.preventDefault(); updatePage(pageIndex + 1, true); };
-        } else if (nextChapter) {
-          next.textContent = "Next chapter →"; next.href = chapterHref(chapterIndex + 1); next.onclick = null;
-        } else {
-          next.textContent = "Back to story →"; next.href = "/story?id=" + encodeURIComponent(storyId); next.onclick = null;
-        }
-      }
       if (scroll) window.scrollTo(0, 0);
     }
-    var previousPages = $$('[data-reader-prev-page]', root), nextPages = $$('[data-reader-next-page]', root);
     for (i = 0; i < previousPages.length; i++) previousPages[i].onclick = function () { updatePage(pageIndex - 1, true); };
     for (i = 0; i < nextPages.length; i++) nextPages[i].onclick = function () { updatePage(pageIndex + 1, true); };
-    var previousChapters = $$('[data-reader-prev-chapter]', root), nextChapters = $$('[data-reader-next-chapter]', root);
-    for (i = 0; i < previousChapters.length; i++) {
-      previousChapters[i].disabled = chapterIndex <= 0;
-      if (chapterIndex > 0) previousChapters[i].onclick = (function (target) { return function () { window.location.href = chapterHref(target); }; }(chapterIndex - 1));
-    }
-    for (i = 0; i < nextChapters.length; i++) {
-      nextChapters[i].disabled = chapterIndex < 0 || chapterIndex >= chapters.length - 1;
-      if (chapterIndex >= 0 && chapterIndex < chapters.length - 1) nextChapters[i].onclick = (function (target) { return function () { window.location.href = chapterHref(target); }; }(chapterIndex + 1));
-    }
     updatePage(0, false);
   }
   function param(name) { var match = new RegExp("[?&]" + name + "=([^&]*)").exec(window.location.search); return match ? decodeURIComponent(match[1]) : ""; }
