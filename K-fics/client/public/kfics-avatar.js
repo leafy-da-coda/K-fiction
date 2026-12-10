@@ -250,33 +250,19 @@
     profile = profile || {};
     if (!root) return;
     while (root.firstChild) root.removeChild(root.firstChild);
-    var controls = document.createElement("div"), preview = document.createElement("div"), status = document.createElement("p");
-    controls.className = "avatar-maker-controls"; preview.className = "avatar-maker-preview"; preview.setAttribute("aria-label", "Avatar preview"); status.className = "avatar-maker-status"; status.setAttribute("role", "status");
+    var controls = document.createElement("div"), status = document.createElement("p");
+    controls.className = "avatar-maker-controls"; status.className = "avatar-maker-status"; status.setAttribute("role", "status");
 
     var emojiPanel = document.createElement("section"), emojiLabel = document.createElement("label"), emojiInput = document.createElement("input"), emojiButton = document.createElement("button");
     emojiPanel.className = "avatar-choice-card"; emojiLabel.className = "field-label"; emojiLabel.textContent = "TYPE OR PASTE AN EMOJI"; emojiInput.type = "text"; emojiInput.maxLength = 48; emojiInput.autocomplete = "off"; emojiInput.setAttribute("aria-label", "Type or paste any emoji"); emojiInput.placeholder = "Type or paste an emoji"; emojiInput.value = profile.avatar_emoji || ""; emojiLabel.appendChild(emojiInput);
     var emojiHelp = document.createElement("small"); emojiHelp.textContent = "No premade list—use your device keyboard or paste an emoji."; emojiLabel.appendChild(emojiHelp); emojiButton.type = "button"; emojiButton.className = "button button-outline"; emojiButton.textContent = "Save emoji"; emojiPanel.appendChild(emojiLabel); emojiPanel.appendChild(emojiButton);
     emojiButton.onclick = function () { var emoji = emojiInput.value.replace(/^\s+|\s+$/g, ""), count = 0, i, code; if (!emoji) { status.textContent = "Type or paste an emoji first."; return; } for (i = 0; i < emoji.length; i++) { code = emoji.charCodeAt(i); if (code >= 55296 && code <= 56319 && i + 1 < emoji.length) i++; count++; } if (count > 16) { status.textContent = "Use 16 Unicode characters or fewer."; return; } submit({ avatar_path: null, avatar_emoji: emoji, avatar_design: null }, emojiButton, "Emoji saved."); };
 
-    var designPanel = document.createElement("section"), heading = document.createElement("h3"), current = cleanDesign(profile.avatar_design);
-    designPanel.className = "avatar-choice-card"; heading.textContent = "MAKE A FACE"; designPanel.appendChild(heading); designPanel.appendChild(preview);
-    Object.keys(choices).forEach(function (key) {
-      var field = document.createElement("div"), name = document.createElement("div"), options = document.createElement("div");
-      field.className = "avatar-maker-field"; name.className = "avatar-maker-label"; name.textContent = labels[key]; options.className = "avatar-maker-options"; options.setAttribute("role", "group"); options.setAttribute("aria-label", labels[key]); field.appendChild(name); field.appendChild(options);
-      Object.keys(choices[key]).forEach(function (value) {
-        var option = document.createElement("button"); option.type = "button"; option.className = "avatar-maker-option"; option.textContent = choices[key][value]; option.setAttribute("aria-pressed", value === current[key] ? "true" : "false");
-        option.onclick = function () { var siblings = options.getElementsByTagName("button"), j; current[key] = value; for (j = 0; j < siblings.length; j++) siblings[j].setAttribute("aria-pressed", siblings[j] === option ? "true" : "false"); draw(preview, current); };
-        options.appendChild(option);
-      });
-      designPanel.appendChild(field);
-    });
-    var saveButton = document.createElement("button"); saveButton.type = "button"; saveButton.className = "button button-coral"; saveButton.textContent = "Save my face"; designPanel.appendChild(saveButton);
     function submit(payload, button, message) { button.disabled = true; status.textContent = "Saving…"; save(payload, function (error) { button.disabled = false; status.textContent = error ? error.message : message; }); }
-    saveButton.onclick = function () { submit({ avatar_path: null, avatar_emoji: null, avatar_design: cleanDesign(current) }, saveButton, "Avatar saved."); };
 
     controls.appendChild(emojiPanel);
     if (window.KficsAvatarDrawing) controls.appendChild(window.KficsAvatarDrawing.create(profile, saveDrawing, status));
-    controls.appendChild(designPanel); controls.appendChild(status); root.appendChild(controls); draw(preview, current);
+    controls.appendChild(status); root.appendChild(controls);
   }
   window.KficsAvatar = { render: render, draw: draw, mountEditor: mountEditor, defaults: defaults };
 }());

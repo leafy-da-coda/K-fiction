@@ -3,7 +3,13 @@
   var config = window.__KFICS_CONFIG__ || {}, base = String(config.url || "").replace(/\/$/, ""), key = config.key || "";
   var sessionKey = "kfics.session", session = readSession();
   var status = document.querySelector("[data-social-status]");
-  function readSession() { try { return JSON.parse(localStorage.getItem(sessionKey) || "null"); } catch (_) { return null; } }
+  function readSession() {
+    var value = null;
+    try { value = JSON.parse(localStorage.getItem(sessionKey) || "null"); } catch (_) { value = null; }
+    if (value && value.access_token && value.user && value.user.id) return value;
+    if (value) try { localStorage.removeItem(sessionKey); } catch (_) {}
+    return null;
+  }
   function saveSession(value) { session = value; try { if (value) localStorage.setItem(sessionKey, JSON.stringify(value)); else localStorage.removeItem(sessionKey); } catch (_) {} }
   function message(text, bad) { if (status) { status.textContent = text || ""; status.style.color = bad ? "#a12b20" : ""; } }
   function el(tag, text, cls) { var n = document.createElement(tag); if (text != null) n.textContent = String(text); if (cls) n.className = cls; return n; }
@@ -12,7 +18,7 @@
   function refreshToken() {
     if (!session || !session.refresh_token) return Promise.reject(new Error("Your sign-in expired. Please sign in again."));
     return fetch(base + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh_token }) })
-      .then(function (r) { return r.json().then(function (v) { if (!r.ok) throw new Error(v.message || v.error_description || "Sign-in expired"); return v; }); })
+      .then(function (r) { return r.text().then(function (raw) { var v = {}; try { v = raw ? JSON.parse(raw) : {}; } catch (_) {} if (!r.ok) { if (r.status === 400 || r.status === 401) saveSession(null); throw new Error(v.message || v.error_description || "Sign-in expired"); } if (!v.access_token || !v.user || !v.user.id) { saveSession(null); throw new Error("Your sign-in expired. Please sign in again."); } return v; }); })
       .then(function (v) { saveSession(v); return v; });
   }
   function api(path, method, payload, retry) {
@@ -22,11 +28,22 @@
   }
   function rpc(name, args) { return api("/rest/v1/rpc/" + encodeURIComponent(name), "POST", args || {}); }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
-  function rpcError(err) { message(err && err.message || "Could not complete that request.", true); }
+  function showSignIn() {
+    if (!status) return;
+    clear(status);
+    status.appendChild(document.createTextNode("You’re signed out or your sign-in expired. "));
+    var link = el("a", "Sign in or create an account", "button button-coral"); link.href = "/account"; status.appendChild(link);
+  }
+  function rpcError(err) { if (!signedIn()) { showSignIn(); return; } message(err && err.message || "Could not complete that request.", true); }
   function init() {
     var searchForm = document.querySelector("[data-social-search]"), resultBox = document.querySelector("[data-social-results]");
     var friendsBox = document.querySelector("[data-social-friends]"), draftsBox = document.querySelector("[data-social-my-drafts]"), sharedBox = document.querySelector("[data-social-shared]");
-    if (!signedIn()) { message("Sign in to use Community.", true); [searchForm, friendsBox, draftsBox, sharedBox].forEach(function (n) { if (n) n.setAttribute("aria-disabled", "true"); }); return; }
+    if (!signedIn()) {
+      showSignIn();
+      [searchForm, friendsBox, draftsBox, sharedBox].forEach(function (n) { if (n) n.setAttribute("aria-disabled", "true"); });
+      if (searchForm) Array.prototype.forEach.call(searchForm.querySelectorAll("input,button"), function (control) { control.disabled = true; });
+      return;
+    }
     message("Signed in. Search by username or manage your connections.");
     function loadFriends() {
       return rpc("social_list_friends", {}).then(function (rows) {

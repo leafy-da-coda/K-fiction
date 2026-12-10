@@ -12,8 +12,19 @@
 
   function $(selector, root) { return (root || document).querySelector(selector); }
   function $$(selector, root) { return (root || document).querySelectorAll(selector); }
-  function readSession() { try { return JSON.parse(window.localStorage.getItem(sessionKey) || "null"); } catch (e) { return null; } }
+  function readSession() {
+    var value = null;
+    try { value = JSON.parse(window.localStorage.getItem(sessionKey) || "null"); } catch (e) { return null; }
+    if (value && value.access_token && value.user && value.user.id) return value;
+    if (value) try { window.localStorage.removeItem(sessionKey); } catch (ignore) {}
+    return null;
+  }
   function saveSession(value) { session = value; if (value) window.localStorage.setItem(sessionKey, JSON.stringify(value)); else window.localStorage.removeItem(sessionKey); }
+  function requestSignOut(trigger) {
+    if (!trigger) return;
+    var returnTo = window.location.pathname + window.location.search + window.location.hash;
+    window.location.href = "/signout.html?returnTo=" + encodeURIComponent(returnTo);
+  }
   function configured() { return !!(url && key && url.indexOf("%VITE_") !== 0 && key.indexOf("%VITE_") !== 0); }
   function esc(value) { return String(value || "").replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" })[c]; }); }
   function renderStoryContent(raw, target) {
@@ -264,7 +275,7 @@
         if (primary) { primary.textContent = "Write book"; primary.href = "/desk"; }
         if (!out) {
           out = document.createElement("button"); out.className = "button button-quiet"; out.type = "button"; out.setAttribute("data-signout", ""); out.textContent = "Sign out";
-          out.onclick = function () { if (!window.confirm("Are you sure you want to sign out?")) return; saveSession(null); window.location.reload(); };
+          out.onclick = function () { requestSignOut(out); };
         }
         if (primary) nav.insertBefore(out, primary);
         else if (out.parentNode !== nav) nav.insertBefore(out, nav.firstChild);
@@ -923,6 +934,6 @@
       gateFeaturePage($("main.editor-wrap"), "writing", function () { handleWrite(writer); });
     }
   }
-  window.KFICS = { request: request, esc: esc, notice: notice, param: param, configured: configured, getSession: function () { return session; }, saveSession: saveSession, myProfile: myProfile, safePath: safePath, checkFeatureAccess: checkFeatureAccess, gateFeaturePage: gateFeaturePage };
+  window.KFICS = { request: request, esc: esc, notice: notice, param: param, configured: configured, getSession: function () { return session; }, saveSession: saveSession, requestSignOut: requestSignOut, myProfile: myProfile, safePath: safePath, checkFeatureAccess: checkFeatureAccess, gateFeaturePage: gateFeaturePage };
   init();
 }());

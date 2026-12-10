@@ -124,7 +124,7 @@
       });
     };
     var signout = $("[data-profile-signout]");
-    if (signout) signout.onclick = function () { if (!window.confirm("Are you sure you want to sign out?")) return; K.saveSession(null); window.location.href = "/"; };
+    if (signout) signout.onclick = function () { if (K.requestSignOut) K.requestSignOut(signout); else window.location.href = "/signout.html?returnTo=%2Fprofile"; };
   }
 
   if (!K.configured()) { K.notice("Profiles are unavailable right now.", "error"); return; }

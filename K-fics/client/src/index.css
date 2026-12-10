@@ -751,3 +751,7 @@ button, input, textarea, select { border-radius: 5px; }
   .avatar-pixel-tool, .avatar-pixel-action { font-size: 12px; padding: 8px 9px; }
   .avatar-pixel-swatch { width: 34px; height: 36px; margin-right: 2px; }
 }
+
+
+/* Dedicated sign-out confirmation, intentionally simple for mobile and Kobo browsers. */
+.signout-page{max-width:680px;margin:clamp(30px,10vh,100px) auto;padding:0 16px}.signout-card{text-align:center;padding:clamp(22px,6vw,42px)}.signout-card h1{font:400 clamp(30px,6vw,44px)/1.12 var(--serif);margin:12px 0}.signout-card p{color:#74685e;line-height:1.6}.signout-actions{margin-top:24px}.signout-actions .button{margin:6px;min-width:140px}@media(max-width:520px){.signout-page{margin:24px auto}.signout-actions .button{display:block;width:100%;margin:10px 0}}

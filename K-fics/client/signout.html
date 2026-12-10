@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8f2">
+  <title>Sign out? — K-fics</title>
+  <link rel="stylesheet" href="/src/index.css">
+</head>
+<body class="static-page">
+  <div class="app-frame">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a>
+    </header>
+    <main class="signout-page" data-signout-page>
+      <section class="profile-card signout-card" aria-labelledby="signout-title">
+        <span class="section-kicker">ONE LAST CHECK</span>
+        <h1 id="signout-title">Are you sure you wish to sign out?</h1>
+        <p>You can sign back in whenever you’re ready.</p>
+        <div class="signout-actions">
+          <button class="button button-coral" type="button" data-signout-proceed>Proceed</button>
+          <button class="button button-outline" type="button" data-signout-cancel>Fuck no</button>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
+  </div>
+  <script>
+    (function () {
+      "use strict";
+      var match = /(?:^|&)returnTo=([^&]*)/.exec(window.location.search.replace(/^\?/, ""));
+      var requested = "/";
+      try { requested = match ? decodeURIComponent(match[1].replace(/\+/g, " ")) : "/"; } catch (ignore) { requested = "/"; }
+      var returnTo = /^\/(?!\/)[A-Za-z0-9/_#?=&.%+-]*$/.test(requested) && requested.indexOf("/signout.html") !== 0 ? requested : "/";
+      var proceed = document.querySelector("[data-signout-proceed]");
+      var cancel = document.querySelector("[data-signout-cancel]");
+      proceed.addEventListener("click", function () {
+        try { window.localStorage.removeItem("kfics.session"); } catch (ignore) {}
+        window.location.replace("/");
+      });
+      cancel.addEventListener("click", function () { window.location.replace(returnTo); });
+    }());
+  </script>
+</body>
+</html>

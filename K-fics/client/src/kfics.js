@@ -208,6 +208,6 @@ function init() {
   loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireLibrarySaves();
   const account = document.querySelector(".account-form"); if (account) handleAccount(account);
   const writer = document.querySelector(".editor-card form") || document.querySelector("form[data-write-form]"); if (writer) handleWrite(writer);
-  document.querySelectorAll("[data-signout]").forEach(button => button.addEventListener("click", () => { if (!window.confirm("Are you sure you want to sign out?")) return; saveSession(null); location.href = "/"; }));
+  document.querySelectorAll("[data-signout]").forEach(button => button.addEventListener("click", () => { location.href = "/signout.html?returnTo=" + encodeURIComponent(location.pathname + location.search + location.hash); }));
 }
 init();
