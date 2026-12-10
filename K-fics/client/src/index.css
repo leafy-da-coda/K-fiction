@@ -705,3 +705,28 @@ button, input, textarea, select { border-radius: 5px; }
   .avatar-maker-field select { min-height: 42px; font-size: 14px; }
   .emoji-picker-option { width: 42px; height: 42px; }
 }
+
+/* Image-based emoji and tap choices avoid missing-font squares and native Kobo menus. */
+.profile-avatar-emoji { display: block; line-height: normal; }
+.profile-avatar-emoji .twemoji-avatar { display: block; width: 100%; height: 100%; padding: 4px; object-fit: contain; }
+.inline-author-avatar.profile-avatar-emoji { display: inline-block; }
+.inline-author-avatar.profile-avatar-emoji .twemoji-avatar { padding: 0; }
+.emoji-picker-grid { display: block; max-height: none; overflow: visible; padding: 4px 0; border: 0; }
+.emoji-picker-option { display: inline-block; width: 44px; height: 44px; margin: 2px; padding: 5px; vertical-align: top; }
+.emoji-picker-image { display: block; width: 30px; height: 30px; margin: auto; object-fit: contain; }
+.avatar-maker-controls { display: block; }
+.avatar-maker-field { display: block; margin: 12px 0; }
+.avatar-maker-label { margin: 0 0 5px; color: #665d54; font-size: 12px; font-weight: 700; }
+.avatar-maker-options { display: block; }
+.avatar-maker-option { display: inline-block; min-height: 40px; margin: 3px 4px 3px 0; padding: 8px 11px; border: 1px solid #bcb2a2; border-radius: 5px; background: #fffefa; color: #302e29; font: inherit; font-size: 13px; vertical-align: top; }
+.avatar-maker-option[aria-pressed="true"] { border-color: #934631; background: #eee7d9; color: #302e29; font-weight: 700; }
+.avatar-maker-option:focus { outline: 2px solid #b45f49; outline-offset: 1px; }
+.avatar-maker-preview svg { max-width: none; }
+@media screen and (max-width: 900px) {
+  .static-page .avatar-maker-controls, .static-page .avatar-choice-card,
+  .static-page .avatar-maker-field, .static-page .avatar-maker-options,
+  .static-page .emoji-picker-grid { display: block !important; }
+  .static-page .avatar-maker-option { min-height: 44px; margin: 4px 5px 4px 0; padding: 10px 12px; }
+  .static-page .emoji-picker-option { width: 44px; height: 44px; min-height: 44px; padding: 5px; }
+  .static-page .avatar-maker-preview { display: block; width: 112px; height: 112px; }
+}

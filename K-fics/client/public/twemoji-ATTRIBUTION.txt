@@ -1,0 +1,6 @@
+Emoji artwork: Twemoji by Twitter and contributors.
+Source: https://github.com/jdecked/twemoji
+Artwork license: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License: https://creativecommons.org/licenses/by/4.0/
+
+The emoji PNG files are loaded from the pinned Twemoji v17.0.2 asset set on jsDelivr.
