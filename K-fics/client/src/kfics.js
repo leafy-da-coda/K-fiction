@@ -126,7 +126,6 @@ function updateAuthUi() {
       signOut.type = "button";
       signOut.dataset.signout = "";
       signOut.textContent = "Sign out";
-      signOut.addEventListener("click", () => { saveSession(null); location.reload(); });
       nav.append(signOut);
     }
   });
@@ -209,6 +208,6 @@ function init() {
   loadHome(); loadStory(); loadReader(); loadLibrary(); wireSearch(); wireLibrarySaves();
   const account = document.querySelector(".account-form"); if (account) handleAccount(account);
   const writer = document.querySelector(".editor-card form") || document.querySelector("form[data-write-form]"); if (writer) handleWrite(writer);
-  document.querySelectorAll("[data-signout]").forEach(button => button.addEventListener("click", () => { saveSession(null); location.href = "/"; }));
+  document.querySelectorAll("[data-signout]").forEach(button => button.addEventListener("click", () => { if (!window.confirm("Are you sure you want to sign out?")) return; saveSession(null); location.href = "/"; }));
 }
 init();

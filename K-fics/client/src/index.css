@@ -562,3 +562,132 @@ body:not(.view-discover) #discover{display:none}
 /* Additive book tools, quiz, and community UI. */
 .feature-card,.kfics-book-tools{margin:18px 0;padding:18px 20px;background:#fffdf9;border:1px solid #eee6dd;border-radius:13px}.kfics-comments h2,.kfics-quiz-reader h2,.kfics-quiz-author h2{font:400 24px var(--serif);margin:0 0 12px}.kfics-comment{padding:12px 0;border-bottom:1px solid #f0ebe5}.kfics-comment header{display:flex;justify-content:space-between;gap:10px;color:#81766c;font-size:10px}.kfics-comment p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.kfics-comment button{min-height:36px}.kfics-comments form label,.kfics-quiz-author label{display:grid;gap:7px;margin:10px 0;font-size:11px;font-weight:600}.kfics-comments textarea,.kfics-quiz-author textarea,.kfics-quiz-author input[type=text],.kfics-quiz-author>label input{width:100%;min-height:42px;padding:10px;border:1px solid #e6ded5;border-radius:8px;background:#fffefa}.kfics-quiz-question{border:1px solid #eee6dd;border-radius:10px;padding:12px;margin:12px 0}.kfics-quiz-question legend{font-weight:600;line-height:1.55;padding:0 5px}.kfics-quiz-option{display:block;padding:7px;line-height:1.45}.kfics-quiz-answer{display:flex;align-items:center;gap:8px;margin:8px 0}.kfics-quiz-answer label{display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap}.reader-age-label{display:inline-block;background:#f1ece5;border:1px solid #e6ded5;border-radius:30px;padding:6px 10px;font-size:10px;color:#6e655c}.kfics-age-field{display:grid;gap:7px;max-width:250px;margin:0 0 14px;font-size:10px;font-weight:700;color:#756b61}.kfics-age-field select{width:100%;min-height:42px;border:1px solid #e6ded5;border-radius:8px;background:#fffefa;padding:10px}.feature-card[hidden]{display:none!important}
 @media(max-width:760px){.feature-card,.kfics-book-tools{padding:14px}.kfics-comment header{display:block}.kfics-comment header>*{display:block;margin:4px 0}.kfics-quiz-answer{display:block}.kfics-quiz-answer label{display:block!important}.kfics-quiz-answer input[type=text]{display:block;margin-top:6px}}
+
+
+/* K-fics editorial finish: paper, ink and a little worn-in colour; no glossy app-template chrome. */
+:root {
+  font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+  color: #302e29;
+  background: #f6f2e9;
+  --ink: #302e29;
+  --muted: #79746b;
+  --coral: #b45f49;
+  --coral-dark: #934631;
+  --paper: #f6f2e9;
+  --card: #fffcf5;
+  --line: #ddd5c7;
+  --olive: #596a54;
+  --serif: Georgia, "Times New Roman", serif;
+  --radius: 5px;
+  --radius-soft: 5px;
+  --radius-card: 6px;
+  --surface-shadow: none;
+}
+body { background: #f6f2e9; color: #302e29; }
+.topbar { background: #f6f2e9; border-bottom: 1px solid #302e29; backdrop-filter: none; }
+.brand { letter-spacing: -.4px; font-weight: 700; }
+.brand-mark { border-radius: 4px; transform: none; }
+.site-nav { background: #f6f2e9; border-bottom: 1px solid #cfc6b7; }
+.site-nav a { border-radius: 0 !important; color: #514b42; letter-spacing: 0; }
+.site-nav a.current { color: #302e29; border-bottom-color: #b45f49; }
+.button, .icon-button, .rail-link, .genre-chip, .tag, .suggest-tag,
+.admin-page .tag, .count-bubble, .draft-status, .editor-card-head .chapter-count,
+.top-search-wrap, .browse-search, .top-search-wrap kbd,
+.hero-panel, .story-detail, .reader-page, .auth-wall, .account-card,
+.editor-card, .profile-card, .admin-section, .chat-panel, .chat-guidelines,
+.announcement, .empty-shelf, .rail-note, .publish-bar, .story-card, .draft-row,
+.library-card, .profile-story, .suggest-item, .story-cover, .chapter-row,
+.field-label input, .field-label textarea, .field-label select,
+.stack-form .field-label input, .stack-form .field-label textarea,
+.stack-form .field-label select, .profile-card textarea, .admin-page textarea,
+.admin-page select, .admin-page input[type=search] { border-radius: 5px !important; }
+.button { box-shadow: none !important; transform: none !important; transition: none !important; font-weight: 700; }
+.button-coral { background: #b45f49; }
+.button-coral:hover:not(:disabled) { background: #934631; }
+.button-outline { border-color: #bcb2a2; background: transparent; }
+.button-quiet:hover, .button-outline:hover:not(:disabled) { background: #eee8dc; }
+.top-search-wrap, .browse-search { background: #fffcf5; border: 1px solid #d9d0c2; }
+.hero-panel { background: #eee7d9; border: 1px solid #d7cbb9; box-shadow: none; }
+.hero-panel h1, .section-heading h2, .detail-copy h1, .page-title-row h1,
+.editor-top h1, .auth-wall h1, .desk-title-row h1 { letter-spacing: -.7px; }
+.hero-panel h1 em, .section-heading h2 em { color: #a85640; }
+.hero-art { opacity: .82; }
+.art-sun { background: #d8bda0; opacity: .65; }
+.story-grid { gap: 18px; }
+.story-card, .draft-row, .library-card, .profile-story, .suggest-item,
+.reader-page, .editor-card, .profile-card, .admin-section, .announcement,
+.auth-wall, .account-card, .chat-panel, .chat-guidelines {
+  background: #fffcf5;
+  border: 1px solid #ddd5c7;
+  box-shadow: none;
+}
+.story-card:hover, .draft-row:hover, .profile-story:hover { border-color: #a99b87; box-shadow: none; transform: none; }
+.story-card .story-cover { border-radius: 0 !important; }
+.cover-coral { background: #ad5a43; }
+.cover-sage { background: #69785f; }
+.cover-blue { background: #506778; }
+.cover-plum { background: #78616b; }
+.cover-gold { background: #a27d46; }
+.story-cover:after { display: none; }
+.story-cover:before { border-radius: 1px !important; border-color: #fff4da90; }
+.cover-font-sans .cover-letter, .cover-font-sans .cover-baseline { font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif; }
+.cover-font-display .cover-letter, .cover-font-display .cover-baseline { font-family: Impact, "Arial Narrow", sans-serif; letter-spacing: .02em; }
+.cover-photo { position: absolute; z-index: -1; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; opacity: .82; }
+.story-cover.has-cover-photo { background-color: #57463d; }
+.story-of-day { background: #eee7d9; border: 1px solid #d7cbb9; border-radius: 5px; padding: 18px; }
+.story-of-day-card { background: #fffcf5; border: 1px solid #cfc6b7; border-left: 4px solid #b45f49; border-radius: 4px; box-shadow: none; }
+.story-of-day-card:hover { box-shadow: none; }
+.story-of-day-cover { border-radius: 2px !important; box-shadow: none; }
+.story-of-day-copy h3, .story-card h3, .desk-book-title, .draft-copy strong { font-family: var(--serif); }
+.story-meta, .story-card-copy { border-color: #e3dccf; }
+.section-kicker, .rail-heading, .welcome-kicker { color: #777064; letter-spacing: .75px; }
+.eyebrow { color: #8d523f; letter-spacing: .35px; }
+.fresh-badge, .genre-chip.selected, .draft-status, .desk-book-status,
+.desk-book-status.published { border-radius: 3px !important; }
+.editor-card { padding: 19px 21px; }
+.editor-card-head { border-bottom: 1px solid #e5ded1; padding-bottom: 12px; }
+.editor-card-head > span:first-child { color: #a35f49; }
+.field-label { letter-spacing: .1px; color: #575147; }
+.field-label input, .field-label textarea, .field-label select,
+.profile-card textarea, .admin-page textarea, .admin-page select,
+.admin-page input[type=search] { background: #fffefa; border-color: #cfc6b7; box-shadow: none; }
+.field-label input:focus, .field-label textarea:focus, .field-label select:focus { border-color: #a35f49; box-shadow: 0 0 0 2px #b45f4922; }
+.publish-bar, .desk-section { border: 1px solid #d7cbb9; border-radius: 5px; background: #eee7d9; box-shadow: none; }
+.profile-card { padding: 22px; }
+.profile-avatar { background: #a65d47; color: #fff8ed; border: 2px solid #302e29; overflow: hidden; }
+.profile-avatar-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
+.profile-avatar-actions { margin: 3px 0 15px; color: #79746b; font-size: 12px; }
+.profile-avatar-actions span { display: inline-block; margin-left: 9px; }
+.profile-card .field-label small, .cover-editor .field-label small { color: #79746b; font-weight: 400; line-height: 1.5; }
+.cover-editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 190px; align-items: start; gap: 22px; }
+.cover-preview-wrap { padding: 10px 12px 14px; border-left: 1px solid #e3dccf; }
+.cover-preview { width: 132px; margin: 10px auto 0; }
+.cover-preview .story-cover { height: 170px; min-height: 170px; }
+.cover-editor-status { min-height: 1.4em; color: #79746b; font-size: 12px; }
+.site-footer { color: #81796e; }
+.site-footer span:last-child { color: #958c7f; }
+.reader-page { border-top: 3px solid #b45f49; }
+.reading-copy { color: #38352f; }
+.auth-wall { background: #eee7d9; border-color: #d7cbb9; }
+.empty-shelf { background: #eee7d9; border-color: #bfb4a2; }
+.empty-shelf-mark { border-radius: 4px !important; background: #fffcf5; color: #a85640; }
+.rail-note { background: #eee7d9; border-left: 3px solid #b45f49; }
+.rail-link:hover, .rail-link.active { background: #eee8dc; }
+@media (max-width: 900px) {
+  .static-page .cover-editor-grid { display: block; }
+  .static-page .cover-preview-wrap { margin-top: 14px; padding: 12px 0 0; border-left: 0; border-top: 1px solid #e3dccf; }
+  .static-page .cover-preview { margin-left: 0; }
+  .static-page .story-of-day-card { border-left-width: 3px; }
+  .static-page .profile-avatar-actions span { display: block; margin: 8px 0; }
+}
+
+
+.inline-author-avatar { width: 24px; height: 24px; display: inline-block; vertical-align: middle; margin-right: 6px; border: 1px solid #302e29; border-radius: 50%; object-fit: cover; }
+.story-meta .inline-author-avatar { width: 20px; height: 20px; }
+.detail-author .inline-author-avatar { width: 25px; height: 25px; margin: 0 5px 0 0; }
+.story-of-day-author { display: flex; align-items: center; gap: 5px; }
+button, input, textarea, select { border-radius: 5px; }
+@media (max-width: 520px) {
+  .cover-preview .story-cover { width: 125px; height: 162px; min-height: 162px; }
+  .inline-author-avatar { width: 22px; height: 22px; }
+}

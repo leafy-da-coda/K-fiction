@@ -38,6 +38,8 @@
   <h2>Edit your profile</h2>
   <form class="stack-form" data-profile-edit-form action="#" method="post">
     <label class="field-label">USERNAME<input type="text" name="display_name" maxlength="40" autocomplete="nickname" required></label>
+    <label class="field-label">PROFILE PICTURE<input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" data-avatar-file><small>JPG, PNG or WebP · up to 5 MB. Your picture is public on your profile.</small></label>
+    <p class="profile-avatar-actions"><button class="button button-outline button-small" type="button" data-avatar-remove hidden>Remove profile picture</button><span data-avatar-status role="status"></span></p>
     <label class="field-label">ABOUT YOU<textarea name="bio" rows="4" maxlength="500" placeholder="A line or two about what you read and write."></textarea></label>
     <p class="profile-meta"><span data-bio-count>0</span> / 500 characters</p>
     <button class="button button-coral account-submit" type="submit">Save profile →</button>
@@ -53,7 +55,7 @@
 <footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
 </div>
 <script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
-<script src="/kfics-legacy.js"></script>
+<script src="/kfics-book-tools.js"></script><script src="/kfics-legacy.js"></script>
 <script src="/kfics-profile.js"></script>
 </body>
 </html>

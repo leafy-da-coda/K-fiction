@@ -63,6 +63,32 @@
     return { age_label: value };
   }
 
+  function encodeObjectPath(path) { return String(path || "").split("/").map(encodeURIComponent).join("/"); }
+  function publicImageUrl(path) {
+    if (!path) return "";
+    return baseUrl + "/storage/v1/object/public/kfics-media/" + encodeObjectPath(path);
+  }
+  function uploadImage(file, folder) {
+    requireReady();
+    if (!file || ["image/jpeg", "image/png", "image/webp"].indexOf(file.type) < 0) return Promise.reject(new Error("Choose a JPG, PNG or WebP image."));
+    if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error("Images must be 5 MB or smaller."));
+    if (["avatars", "covers"].indexOf(folder) < 0) return Promise.reject(new Error("That image location is not allowed."));
+    var user = signedInUser(), ext = file.type === "image/jpeg" ? "jpg" : (file.type === "image/png" ? "png" : "webp");
+    var random = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    var path = user.id + "/" + folder + "/" + random + "." + ext, auth = session();
+    return window.fetch(baseUrl + "/storage/v1/object/kfics-media/" + encodeObjectPath(path), {
+      method: "POST", headers: { apikey: apiKey, Authorization: "Bearer " + (auth.access_token || apiKey), "Content-Type": file.type, "x-upsert": "false", "cache-control": "3600" }, body: file
+    }).then(function (response) {
+      if (!response.ok) return response.text().then(function (body) { var data; try { data = JSON.parse(body); } catch (ignore) { data = {}; } throw new Error(data.message || data.error || "The image could not be uploaded."); });
+      return path;
+    });
+  }
+  function deleteImage(path) {
+    if (!path) return Promise.resolve();
+    requireReady();
+    return request("/storage/v1/object/kfics-media/" + encodeObjectPath(path), "DELETE", null, "return=minimal");
+  }
+
   function saveBookmark(storyId) {
     requireReady();
     return request("/rest/v1/library_entries?on_conflict=user_id%2Cstory_id", "POST", {
@@ -163,6 +189,7 @@
 
   window.KficsBookTools = {
     ageLabels: labels.slice(), mountAgeLabel: mountAgeLabel, agePayload: agePayload,
+    publicImageUrl: publicImageUrl, uploadImage: uploadImage, deleteImage: deleteImage,
     saveBookmark: saveBookmark, removeBookmark: removeBookmark, getLibraryEntry: getLibraryEntry,
     saveProgress: saveProgress, listComments: listComments, postComment: postComment,
     deleteComment: deleteComment, mountBookTools: mountBookTools

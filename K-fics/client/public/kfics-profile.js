@@ -5,6 +5,15 @@
   var $ = function (s) { return document.querySelector(s); };
   function show(el, on) { if (el) el.style.display = on ? "" : "none"; }
   function text(sel, value) { var el = $(sel); if (el) el.textContent = value; }
+  function setAvatar(name, path) {
+    var el = $("[data-profile-avatar]"), img;
+    if (!el) return;
+    while (el.firstChild) el.removeChild(el.firstChild);
+    if (path && window.KficsBookTools) {
+      img = document.createElement("img"); img.className = "profile-avatar-photo";
+      img.src = window.KficsBookTools.publicImageUrl(path); img.alt = ""; el.appendChild(img);
+    } else el.textContent = String(name || "?").charAt(0).toUpperCase();
+  }
 
   function month(value) {
     var d = new Date(value); if (isNaN(d.getTime())) return "";
@@ -20,7 +29,7 @@
     show($("[data-profile-card]"), true);
     var name = profile.display_name || "K-fics reader";
     text("[data-profile-name]", name);
-    text("[data-profile-avatar]", name.charAt(0).toUpperCase());
+    setAvatar(name, profile.avatar_path);
     text("[data-profile-kicker]", own ? "YOUR PROFILE" : "WRITER PROFILE");
     var role = profile.is_owner ? " · Owner" : (profile.is_admin ? " · Admin" : "");
     text("[data-profile-date]", "Joined " + month(profile.created_at) + role);
@@ -47,10 +56,11 @@
     }
   }
   function wireEdit(profile, session) {
-    var card = $("[data-profile-edit]"), form = $("[data-profile-edit-form]"), counter = $("[data-bio-count]");
+    var card = $("[data-profile-edit]"), form = $("[data-profile-edit-form]"), counter = $("[data-bio-count]"), file = $("[data-avatar-file]"), remove = $("[data-avatar-remove]"), status = $("[data-avatar-status]");
     show(card, true);
     form.elements.display_name.value = profile.display_name || "";
     form.elements.bio.value = profile.bio || "";
+    if (remove) remove.hidden = !profile.avatar_path;
     function count() { counter.textContent = String(form.elements.bio.value.length); }
     form.elements.bio.oninput = count; count();
     form.onsubmit = function (event) {
@@ -59,12 +69,37 @@
       if (!name) { K.notice("Enter a username first.", "error"); return; }
       K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", { display_name: name, bio: form.elements.bio.value.replace(/^\s+|\s+$/g, "") }, null, function (error) {
         if (error) { K.notice(error.message, "error"); return; }
-        text("[data-profile-name]", name); text("[data-profile-avatar]", name.charAt(0).toUpperCase());
+        text("[data-profile-name]", name); setAvatar(name, profile.avatar_path);
         text("[data-profile-bio]", form.elements.bio.value.replace(/^\s+|\s+$/g, "") || "You haven’t added a bio yet.");
         K.notice("Profile saved.", "message");
       });
     };
-    $("[data-profile-signout]").onclick = function () { K.saveSession(null); window.location.href = "/"; };
+    if (file) file.onchange = function () {
+      var image = file.files && file.files[0], oldPath = profile.avatar_path || "", tools = window.KficsBookTools;
+      if (!image) return;
+      if (!tools) { status.textContent = "Image uploads are unavailable."; return; }
+      file.disabled = true; status.textContent = "Uploading picture…";
+      tools.uploadImage(image, "avatars").then(function (path) {
+        K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", { avatar_path: path }, null, function (error) {
+          if (error) { tools.deleteImage(path).catch(function () {}); status.textContent = "Could not save this picture: " + error.message; return; }
+          profile.avatar_path = path; setAvatar(form.elements.display_name.value, path); remove.hidden = false; status.textContent = "Profile picture saved.";
+          if (oldPath) tools.deleteImage(oldPath).catch(function () {});
+        });
+      }).catch(function (error) { status.textContent = error.message; }).then(function () { file.disabled = false; file.value = ""; });
+    };
+    if (remove) remove.onclick = function () {
+      var oldPath = profile.avatar_path;
+      if (!oldPath) return;
+      remove.disabled = true; status.textContent = "Removing picture…";
+      K.request("/rest/v1/profiles?id=eq." + encodeURIComponent(session.user.id), "PATCH", { avatar_path: null }, null, function (error) {
+        remove.disabled = false;
+        if (error) { status.textContent = "Could not remove this picture: " + error.message; return; }
+        profile.avatar_path = null; setAvatar(form.elements.display_name.value, null); remove.hidden = true; status.textContent = "Profile picture removed.";
+        if (window.KficsBookTools) window.KficsBookTools.deleteImage(oldPath).catch(function () {});
+      });
+    };
+    var signout = $("[data-profile-signout]");
+    if (signout) signout.onclick = function () { if (!window.confirm("Are you sure you want to sign out?")) return; K.saveSession(null); window.location.href = "/"; };
   }
 
   if (!K.configured()) { K.notice("Profiles are unavailable right now.", "error"); return; }
@@ -72,7 +107,7 @@
   var viewingOwn = !wanted || (session && session.user && wanted === session.user.id);
   if (viewingOwn && !(session && session.user)) { show($("[data-profile-signin]"), true); return; }
   var id = viewingOwn ? session.user.id : wanted;
-  K.request("/rest/v1/profiles?select=id,display_name,bio,created_at,is_admin,is_owner&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
+  K.request("/rest/v1/profiles?select=id,display_name,bio,created_at,is_admin,is_owner,avatar_path&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
     if (error) { K.notice(error.message, "error"); return; }
     if (!rows || !rows[0]) { K.notice("That profile could not be found.", "error"); return; }
     render(rows[0], viewingOwn, session);
