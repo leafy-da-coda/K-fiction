@@ -1,8 +1,8 @@
 -- K-fics: account list with IP addresses for admins + a second layer of admin-only protection.
 -- Run once in Supabase SQL Editor, after schema.sql, admin.sql, presence.sql and inactive.sql. Safe to re-run.
 --
--- PRIVACY: IP addresses are personal data. Only admins can read them (row-level security + role checks
--- inside the function), every account-list view is written to the admin log, and only each member's most
+-- PRIVACY: IP addresses are personal data. Only the owner can read them; admins receive null IP fields.
+-- Every account-list view is written to the admin log, and only each member's most
 -- recent IP is kept. Mention IP logging in your privacy policy.
 
 -- 1. Record each signed-in member's most recent IP (taken from the request headers on the heartbeat) ----
@@ -48,15 +48,17 @@ begin
   if not public.is_admin() then raise exception 'Admins only.'; end if;
   term := nullif(trim(coalesce(p_search, '')), '');
   if coalesce(p_offset, 0) = 0 then
-    perform public.log_admin_action('view_accounts', case when term is null then 'Viewed the account list with IP addresses'
-      else 'Searched the account list with IP addresses: "' || left(term, 40) || '"' end);
+    perform public.log_admin_action('view_accounts', case when public.is_owner() then
+      case when term is null then 'Viewed the account list and IP addresses' else 'Searched the account list and IP addresses: "' || left(term, 40) || '"' end
+      else case when term is null then 'Viewed the account list (IP addresses hidden)' else 'Searched the account list (IP addresses hidden): "' || left(term, 40) || '"' end end);
   end if;
   return query
     select p.id, p.display_name, p.is_admin, p.is_owner, p.created_at,
            greatest(pr.last_seen, u.last_sign_in_at),
-           host(pr.ip), case when pr.ip is not null then pr.last_seen end,
+           case when public.is_owner() then host(pr.ip) else null::text end,
+           case when public.is_owner() and pr.ip is not null then pr.last_seen else null::timestamptz end,
            -- Supabase keeps the sign-in IP on auth.sessions; read it by name so a missing column just yields null.
-           (select host(nullif(to_jsonb(s)->>'ip', '')::inet) from auth.sessions s where s.user_id = p.id order by s.created_at desc limit 1),
+           case when public.is_owner() then (select host(nullif(to_jsonb(s)->>'ip', '')::inet) from auth.sessions s where s.user_id = p.id order by s.created_at desc limit 1) else null::text end,
            (select count(*)::integer from public.stories st where st.author_id = p.id)
     from public.profiles p
     join auth.users u on u.id = p.id

@@ -7,7 +7,7 @@
 </head>
 <body class="static-page"><div class="app-frame">
 <header class="topbar"><a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a><nav class="top-actions" aria-label="Account actions"><a class="button button-quiet" href="/account">Sign in</a><a class="button button-coral top-write" href="/write?v=bc23d1d">Write a story</a></nav></header>
-<nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/write?v=bc23d1d" data-nav="write">Write</a><a href="/profile" data-nav="profile">Profile</a><a href="/chat" data-nav="chat">Chat</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin class="current" aria-current="page" style="display:none">Admin</a></nav>
+<nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/write?v=bc23d1d" data-nav="write">Write</a><a href="/profile" data-nav="profile">Profile</a><a href="https://orbit-chat.therealandyfromtoystory.workers.dev/" data-nav="chat">Chat</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin class="current" aria-current="page" style="display:none">Admin</a></nav>
 <main class="page-wrap admin-page" data-admin-page>
 <span class="section-kicker">STAFF ONLY</span>
 <h1>Admin panel</h1>
@@ -87,7 +87,7 @@
     <p>Posting status: <strong data-chat-enabled-state>Loading…</strong></p>
     <p><button class="button button-outline" type="button" data-chat-enabled="true">Enable chat posting</button> <button class="button button-outline" type="button" data-chat-enabled="false">Pause chat posting</button></p>
     <p>Each network or device ban targets chat, writing, suggestions, or all three. The matching page is blocked and its database actions are denied. Other features remain available. Static pages and sign-in may still load. IPv4 bans must be /24 or narrower; IPv6 bans must be /48 or narrower.</p>
-    <p class="inactive-warning"><strong>IP addresses are personal data.</strong> Recent chat devices show each profile token’s last IP and username to admins only. Device tokens are random browser-profile IDs, not hardware identifiers; visitors can reset or spoof them.</p>
+    <p class="inactive-warning"><strong>IP addresses are personal data.</strong> Only the owner can view IP addresses, including recent chat-device IPs and network-ban targets. Admins can still manage feature bans. Device tokens are random browser-profile IDs, not hardware identifiers; visitors can reset or spoof them.</p>
     <h3>Block an IP or network</h3>
     <form class="admin-search" data-site-network-ban-form action="#" method="post"><input type="text" name="network" maxlength="64" placeholder="192.0.2.5 or 192.0.2.0/24" aria-label="IP address or CIDR network" required><select name="scope" aria-label="Feature to block"><option value="chat">Chat</option><option value="writing">Writing</option><option value="suggestions">Suggestions</option><option value="all">All three</option></select><input type="text" name="reason" maxlength="200" placeholder="Reason (optional)" aria-label="Ban reason"><button class="button button-outline" type="submit">Block IP/network</button></form>
     <h3>Recent chat devices</h3>
@@ -140,9 +140,9 @@
 </section>
 
 <section class="admin-section">
-  <h2><button class="admin-toggle" type="button" data-toggle="accounts" aria-expanded="false">All accounts &amp; IP addresses <span>(show)</span></button></h2>
+  <h2><button class="admin-toggle" type="button" data-toggle="accounts" aria-expanded="false">All accounts · IP addresses owner only <span>(show)</span></button></h2>
   <div class="admin-body" data-body="accounts" style="display:none">
-    <p class="inactive-warning"><strong>IP addresses are personal data.</strong> Only admins can see them, and each time you open or search this list it is recorded in the action log. Don’t share them.</p>
+    <p class="inactive-warning"><strong>IP addresses are personal data.</strong> Only the owner can see them. Opening or searching this list is recorded in the action log. Don’t share them.</p>
     <form class="admin-search" data-accounts-search action="#" method="get"><input type="search" name="q" placeholder="Search by username" aria-label="Search accounts by username"><button class="button button-outline" type="submit">Search</button></form>
     <div data-accounts-list>Loading…</div>
     <div class="admin-pager" data-accounts-pager></div>

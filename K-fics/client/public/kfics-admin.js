@@ -251,8 +251,7 @@
         u = rows[i]; n = Number(u.story_count) || 0;
         html += '<div class="admin-row"><strong>' + K.esc(u.display_name) + '</strong>' + (u.is_owner ? ' <span class="tag">owner</span>' : (u.is_admin ? ' <span class="tag">admin</span>' : "")) +
           '<small>Joined ' + day(u.created_at) + ' · last active ' + (u.last_active ? when(u.last_active) + ' UTC' : 'never') + ' · ' + n + (n === 1 ? ' story' : ' stories') + '</small>' +
-          '<div>Last seen IP: ' + ip(u.last_ip) + (u.last_ip && u.last_ip_seen ? ' <small>(' + when(u.last_ip_seen) + ' UTC)</small>' : '') + '</div>' +
-          '<div>Sign-in IP: ' + ip(u.signin_ip) + '</div>' +
+          (me.is_owner ? '<div>Last seen IP: ' + ip(u.last_ip) + (u.last_ip && u.last_ip_seen ? ' <small>(' + when(u.last_ip_seen) + ' UTC)</small>' : '') + '</div><div>Sign-in IP: ' + ip(u.signin_ip) + '</div>' : '<div>IP addresses are visible to the owner only.</div>') +
           '<a class="button button-quiet" href="/profile?id=' + encodeURIComponent(u.id) + '">Profile</a></div>';
       }
       list.innerHTML = html || "<p>No accounts found.</p>";
@@ -413,7 +412,8 @@
       var html = "", i, row;
       for (i = 0; rows && i < rows.length; i++) {
         row = rows[i];
-        html += '<div class="admin-row"><strong>' + K.esc(row.ban_type === "network" ? "IP/network" : "Device") + ' · ' + K.esc(row.scope) + '</strong><code>' + K.esc(row.target) + '</code><small>' + K.esc(row.details || "") + ' · ' + when(row.created_at) + ' UTC</small><button type="button" class="button button-outline" data-remove-site-ban="' + K.esc(row.ban_type) + '" data-ban-target="' + K.esc(row.target) + '" data-ban-scope="' + K.esc(row.scope) + '">Remove ban</button></div>';
+        var maskedNetwork = row.ban_type === "network" && !me.is_owner;
+        html += '<div class="admin-row"><strong>' + K.esc(row.ban_type === "network" ? "IP/network" : "Device") + ' · ' + K.esc(row.scope) + '</strong><code>' + K.esc(maskedNetwork ? "Hidden — owner only" : row.target) + '</code><small>' + K.esc(row.details || "") + ' · ' + when(row.created_at) + ' UTC</small>' + (maskedNetwork ? '<small>Only the owner can view or remove this network ban.</small>' : '<button type="button" class="button button-outline" data-remove-site-ban="' + K.esc(row.ban_type) + '" data-ban-target="' + K.esc(row.target) + '" data-ban-scope="' + K.esc(row.scope) + '">Remove ban</button>') + '</div>';
       }
       list.innerHTML = html || "<p>No active IP/network or device bans.</p>";
       var buttons = $$("[data-remove-site-ban]", list), j;
@@ -436,7 +436,7 @@
       for (i = 0; rows && i < rows.length; i++) {
         device = rows[i];
         var scopes = String(device.banned_scopes || ""), scopeList = String(device.banned_scopes || "").split(", "), chatBlocked = scopeList.indexOf("chat") >= 0 || scopeList.indexOf("all") >= 0;
-        html += '<div class="admin-row"><strong>' + K.esc(device.display_name) + (scopes ? ' <span class="tag">blocked: ' + K.esc(scopes) + '</span>' : "") + '</strong><small>Last seen ' + when(device.last_seen) + ' UTC · IP ' + K.esc(device.last_ip || "unavailable") + '</small><code>' + K.esc(device.device_id) + '</code>' + (!chatBlocked ? ' <button type="button" class="button button-outline" data-block-device="' + K.esc(device.device_id) + '">Block from chat</button>' : "") + '</div>';
+        html += '<div class="admin-row"><strong>' + K.esc(device.display_name) + (scopes ? ' <span class="tag">blocked: ' + K.esc(scopes) + '</span>' : "") + '</strong><small>Last seen ' + when(device.last_seen) + ' UTC · IP ' + K.esc(me.is_owner ? (device.last_ip || "unavailable") : "hidden — owner only") + '</small><code>' + K.esc(device.device_id) + '</code>' + (!chatBlocked ? ' <button type="button" class="button button-outline" data-block-device="' + K.esc(device.device_id) + '">Block from chat</button>' : "") + '</div>';
       }
       list.innerHTML = html || "<p>No chat devices have been observed yet. A device appears after its first chat message.</p>";
       var buttons = $$("[data-block-device]", list), j;

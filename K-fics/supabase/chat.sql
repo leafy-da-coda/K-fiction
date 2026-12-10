@@ -312,7 +312,11 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if not public.is_admin() then raise exception 'Admins only.' using errcode = '42501'; end if;
   return query
-    select q.ban_type, q.target, q.scope, q.details, q.created_at from (
+    select q.ban_type,
+           case when q.ban_type = 'network' and not public.is_owner() then null::text else q.target end,
+           q.scope,
+           case when q.ban_type = 'network' and not public.is_owner() then 'IP/network ban details hidden'::text else q.details end,
+           q.created_at from (
       select 'network'::text as ban_type, b.network::text as target, b.scope, coalesce(nullif(b.reason, ''), 'IP/network ban') as details, b.created_at
         from public.site_ip_bans b
       union all
@@ -332,7 +336,8 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if not public.is_admin() then raise exception 'Admins only.' using errcode = '42501'; end if;
   return query
-    select d.device_id, d.user_id, coalesce(p.display_name, 'Deleted account'), d.last_seen, host(d.last_ip),
+    select d.device_id, d.user_id, coalesce(p.display_name, 'Deleted account'), d.last_seen,
+           case when public.is_owner() then host(d.last_ip) else null::text end,
            coalesce((select string_agg(b.scope, ', ' order by b.scope) from public.site_device_bans b where b.device_id = d.device_id), '')
       from public.site_devices d left join public.profiles p on p.id = d.user_id order by d.last_seen desc limit 100;
 end;

@@ -312,6 +312,11 @@
       document.title = (story.title || "Story") + " — K-fics";
       var byline = $("[data-story-byline]", root);
       if (author) { root.querySelector("[data-story-author]").textContent = author; if (byline) { byline.hidden = false; byline.style.display = ""; } }
+      if (session && session.user && String(story.author_id) === String(session.user.id)) {
+        var actions = root.querySelector(".detail-actions"), saveLink = root.querySelector("[data-save-story]"), editBook = document.createElement("a");
+        editBook.className = "button button-outline"; editBook.href = "/write?story=" + encodeURIComponent(story.id) + "&v=bc23d1d"; editBook.textContent = "Edit Book";
+        if (actions) actions.insertBefore(editBook, saveLink || null);
+      }
       var links = root.querySelectorAll("[data-story-link]"), i;
       for (i = 0; i < links.length; i++) { links[i].href = "/read?storyId=" + encodeURIComponent(story.id); links[i].hidden = false; links[i].style.display = ""; }
       request("/rest/v1/chapters?select=id,title,chapter_order&story_id=eq." + encodeURIComponent(story.id) + "&order=chapter_order.asc", "GET", null, null, function (chapterError, chapters) {

@@ -62,7 +62,7 @@ alter table public.admin_log enable row level security;
 grant select on public.admin_log to authenticated;
 drop policy if exists "Admins read the log" on public.admin_log;
 create policy "Admins read the log" on public.admin_log
-for select to authenticated using (public.is_admin());
+for select to authenticated using (public.is_admin() and (public.is_owner() or action not in ('site_network_ban', 'site_network_unban')));
 create index if not exists admin_log_created_idx on public.admin_log(created_at desc);
 
 create or replace function public.log_admin_action(p_action text, p_detail text)
