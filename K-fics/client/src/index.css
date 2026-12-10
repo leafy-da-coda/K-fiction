@@ -435,3 +435,51 @@ body:not(.view-discover) #discover{display:none}
   .chat-compose-footer button{float:none;display:block;width:100%;margin-top:8px}
   .chat-panel-head .button{float:none;display:block;width:100%;margin-top:8px}
 }
+
+/* Softer, rounder K-fics surfaces across every page; keeps the warm palette and
+   avoids changing document flow or the Kobo-specific layout rules above. */
+:root {
+  --radius: 20px;
+  --radius-soft: 14px;
+  --radius-card: 22px;
+  --surface-shadow: 0 8px 24px rgba(61, 45, 31, .055);
+}
+.topbar, .site-nav, .mobile-tabs { border-radius: 0 0 18px 18px; }
+.top-search-wrap, .browse-search, .top-search-wrap kbd { border-radius: 999px; }
+.button, .icon-button, .rail-link, .genre-chip, .tag, .suggest-tag,
+.admin-page .tag, .count-bubble, .draft-status, .editor-card-head .chapter-count {
+  border-radius: 999px;
+}
+.hero-panel, .story-detail, .reader-page, .auth-wall, .account-card,
+.editor-card, .profile-card, .admin-section, .chat-panel, .chat-guidelines,
+.announcement, .empty-shelf, .rail-note, .publish-bar {
+  border-radius: var(--radius-card);
+}
+.story-card, .draft-row, .library-card, .profile-story, .suggest-item,
+.reader-controls, .chat-panel, .editor-card, .profile-card, .admin-section,
+.announcement, .auth-wall, .account-card {
+  box-shadow: var(--surface-shadow);
+}
+.story-card, .draft-row, .library-card, .profile-story, .suggest-item,
+.story-detail, .reader-page, .reader-controls, .chat-panel, .profile-card,
+.admin-section, .announcement, .editor-card, .auth-wall, .account-card {
+  border-color: #eee5da;
+}
+.story-cover, .detail-cover .story-cover, .cover-small { border-radius: 16px; }
+.story-cover:before { border-radius: 10px; }
+.avatar, .profile-avatar, .empty-shelf-mark, .auth-wall-icon,
+.writer-callout-icon, .rail-note-icon { border-radius: 50%; }
+.field-label input, .field-label textarea, .field-label select,
+.stack-form .field-label input, .stack-form .field-label textarea,
+.stack-form .field-label select, .chat-compose textarea,
+.profile-card textarea, .admin-page textarea, .admin-page select,
+.admin-page input[type=search] { border-radius: 13px; }
+.chapter-row { border-radius: 12px; padding-right: 12px; padding-left: 12px; }
+.mobile-tabs { overflow: hidden; }
+.button { box-shadow: 0 3px 10px rgba(61, 45, 31, .07); }
+.button-coral { box-shadow: 0 6px 16px rgba(201, 86, 63, .18); }
+@media (max-width: 900px) {
+  .static-page .button { border-radius: 999px; }
+  .static-page button:not(.button), .static-page .account-links button,
+  .static-page .reader-controls .button { border-radius: 14px; }
+}
