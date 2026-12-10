@@ -347,7 +347,7 @@
       if (author) { root.querySelector("[data-story-author]").textContent = author; if (byline) { byline.hidden = false; byline.style.display = ""; } }
       if (session && session.user && String(story.author_id) === String(session.user.id)) {
         var actions = root.querySelector(".detail-actions"), saveLink = root.querySelector("[data-save-story]"), editBook = document.createElement("a");
-        editBook.className = "button button-outline"; editBook.href = "/write?story=" + encodeURIComponent(story.id) + "&v=bc23d1d"; editBook.textContent = "Edit Book";
+        editBook.className = "button button-outline"; editBook.href = "/write?story=" + encodeURIComponent(story.id) + "&edit=1&v=bc23d1d"; editBook.title = "Unpublish this story and open its editor."; editBook.textContent = "Edit Book";
         if (actions) actions.insertBefore(editBook, saveLink || null);
       }
       var links = root.querySelectorAll("[data-story-link]"), i;
@@ -463,29 +463,74 @@
   }
   function handleWrite(form) {
     var publish = $("[data-publish-story]"), picker = $("[data-existing-story]", form), chapterCount = 0, storyId = "", selectedStatus = "draft";
+    var editMode = param("edit") === "1", editStoryId = param("story"), chaptersData = [], editingChapterId = "";
     var chapterCountLabel = $("[data-chapter-count]"), chapterHeading = $("[data-chapter-heading]"), chapterHelp = $("[data-chapter-help]"), savedList = $("[data-saved-chapters]"), saveButton = form.querySelector('button[type="submit"]');
+    var cancelChapterButton = $("[data-cancel-chapter-edit]", form), statusLabel = $(".editor-top .draft-status");
     function updateChapterUi() {
       if (chapterCountLabel) chapterCountLabel.textContent = chapterCount + (chapterCount === 1 ? " chapter" : " chapters");
-      if (chapterHeading) chapterHeading.textContent = chapterCount ? "Add another chapter" : "First chapter";
-      if (chapterHelp) chapterHelp.textContent = chapterCount ? "The next chapter will be numbered " + (chapterCount + 1) + "." : "Start wherever feels right.";
-      if (saveButton) saveButton.textContent = chapterCount ? "Save chapter →" : "Save draft →";
+      if (chapterHeading) chapterHeading.textContent = editingChapterId ? "Edit a saved chapter" : (chapterCount ? "Add another chapter" : "First chapter");
+      if (chapterHelp) chapterHelp.textContent = editingChapterId ? "Your changes will update this chapter." : (chapterCount ? "Edit a saved chapter below, or add chapter " + (chapterCount + 1) + "." : "Start wherever feels right.");
+      if (saveButton) saveButton.textContent = editingChapterId ? "Save chapter changes →" : (chapterCount ? "Save chapter →" : "Save draft →");
+      if (cancelChapterButton) { cancelChapterButton.hidden = !editingChapterId; cancelChapterButton.style.display = editingChapterId ? "" : "none"; }
+      if (statusLabel) { statusLabel.textContent = selectedStatus === "published" ? "Published" : "Draft · not published"; statusLabel.className = "draft-status" + (selectedStatus === "published" ? " published" : ""); }
       if (publish) { publish.disabled = !storyId || !chapterCount || selectedStatus === "published"; publish.textContent = selectedStatus === "published" ? "Published ✓" : "Publish story →"; }
     }
     function showChapters(chapters) {
-      var html = "", i;
+      var html = "", i, order, chapter;
+      chaptersData = chapters || [];
       chapterCount = 0;
-      for (i = 0; chapters && i < chapters.length; i++) { var order = Number(chapters[i].chapter_order) || (i + 1); if (order > chapterCount) chapterCount = order; html += '<div><span>' + order + '</span><strong>' + esc(chapters[i].title || ("Chapter " + order)) + '</strong></div>'; }
+      for (i = 0; i < chaptersData.length; i++) {
+        chapter = chaptersData[i]; order = Number(chapter.chapter_order) || (i + 1);
+        if (order > chapterCount) chapterCount = order;
+        html += '<div><span>' + order + '</span><strong>' + esc(chapter.title || ("Chapter " + order)) + '</strong>';
+        if (chapter.id !== undefined && chapter.id !== null && chapter.id !== "") html += '<button class="button button-outline button-small" type="button" data-edit-chapter-index="' + i + '">Edit</button>';
+        html += '</div>';
+      }
       if (savedList) savedList.innerHTML = html || "";
       updateChapterUi();
     }
+    function clearChapterEditor() {
+      editingChapterId = "";
+      form.elements.chapter_title.value = ""; form.elements.content.value = "";
+      updateChapterUi(); updateWordCount();
+    }
+    function beginEditChapter(index) {
+      var chapter = chaptersData[index];
+      if (!chapter || chapter.id === undefined || chapter.id === null) return;
+      function populate() {
+        editingChapterId = String(chapter.id);
+        form.elements.chapter_title.value = chapter.title || "";
+        form.elements.content.value = chapter.content || "";
+        updateChapterUi(); updateWordCount();
+        if (form.elements.chapter_title.focus) form.elements.chapter_title.focus();
+      }
+      if (selectedStatus === "published") {
+        request("/rest/v1/stories?id=eq." + encodeURIComponent(storyId) + "&author_id=eq." + encodeURIComponent(session.user.id), "PATCH", { status: "draft" }, { Prefer: "return=representation" }, function (error) {
+          if (error) { notice("This story could not be unpublished for editing: " + error.message, "error"); return; }
+          selectedStatus = "draft"; updateChapterUi(); populate();
+          notice("Story unpublished. Your edits will stay in draft until you publish it again.", "message");
+        });
+      } else populate();
+    }
+    if (savedList) savedList.onclick = function (event) {
+      var node = event.target || event.srcElement, value;
+      while (node && node !== savedList) {
+        value = node.getAttribute ? node.getAttribute("data-edit-chapter-index") : null;
+        if (value !== null && value !== "") { beginEditChapter(Number(value)); return; }
+        node = node.parentNode;
+      }
+    };
+    if (cancelChapterButton) cancelChapterButton.onclick = clearChapterEditor;
     function loadStory(id, story) {
-      storyId = id; selectedStatus = story.status || "draft"; showChapters([]);
+      storyId = id; selectedStatus = story.status || "draft"; editingChapterId = "";
+      form.elements.chapter_title.value = ""; form.elements.content.value = ""; showChapters([]); updateWordCount();
       form.elements.title.value = story.title || ""; form.elements.summary.value = story.summary || "";
       if (story.genre) { var genreFound = false, genreIndex; for (genreIndex = 0; genreIndex < form.elements.genre.options.length; genreIndex++) if (form.elements.genre.options[genreIndex].value === story.genre) genreFound = true; if (!genreFound) { var genreOption = document.createElement("option"); genreOption.value = story.genre; genreOption.text = story.genre; form.elements.genre.appendChild(genreOption); } }
       form.elements.genre.value = story.genre || "Contemporary";
-      request("/rest/v1/chapters?select=id,title,chapter_order&story_id=eq." + encodeURIComponent(id) + "&order=chapter_order.asc", "GET", null, null, function (error, chapters) {
+      request("/rest/v1/chapters?select=id,title,content,chapter_order&story_id=eq." + encodeURIComponent(id) + "&order=chapter_order.asc", "GET", null, null, function (error, chapters) {
         if (error) { notice(error.message, "error"); return; }
         showChapters(chapters || []);
+        if (editMode && String(id) === String(editStoryId) && chapters && chapters.length) beginEditChapter(0);
       });
       updateChapterUi();
     }
@@ -498,17 +543,29 @@
           option = document.createElement("option"); option.value = stories[i].id; option.text = stories[i].title + (stories[i].status === "published" ? " (published)" : " (draft)"); picker.appendChild(option);
         }
         if (wanted) {
-          for (i = 0; i < stories.length; i++) if (String(stories[i].id) === wanted) { picker.value = wanted; loadStory(stories[i].id, stories[i]); break; }
+          for (i = 0; i < stories.length; i++) if (String(stories[i].id) === wanted) {
+            var selectedStory = stories[i]; picker.value = wanted;
+            if (editMode && String(selectedStory.status).toLowerCase() === "published") {
+              request("/rest/v1/stories?id=eq." + encodeURIComponent(selectedStory.id) + "&author_id=eq." + encodeURIComponent(session.user.id), "PATCH", { status: "draft" }, { Prefer: "return=representation" }, function (editError) {
+                if (editError) { notice("This story could not be unpublished for editing: " + editError.message, "error"); return; }
+                selectedStory.status = "draft";
+                for (var optionIndex = 0; optionIndex < picker.options.length; optionIndex++) if (String(picker.options[optionIndex].value) === String(selectedStory.id)) picker.options[optionIndex].text = selectedStory.title + " (draft)";
+                loadStory(selectedStory.id, selectedStory);
+                notice("Story unpublished. Its details and first chapter are ready to edit; publish again when you’re ready.", "message");
+              });
+            } else loadStory(selectedStory.id, selectedStory);
+            break;
+          }
         }
       });
     }
     if (picker) picker.onchange = function () {
       var id = picker.value, i;
       if (!id) {
-        storyId = ""; selectedStatus = "draft"; showChapters([]);
+        storyId = ""; selectedStatus = "draft"; editingChapterId = ""; showChapters([]);
         form.elements.title.value = ""; form.elements.summary.value = ""; form.elements.genre.value = "Choose a genre";
         form.elements.chapter_title.value = ""; form.elements.content.value = "";
-        updateChapterUi(); return;
+        updateChapterUi(); updateWordCount(); return;
       }
       for (i = 0; i < picker.options.length; i++) if (picker.options[i].value === id) {
         request("/rest/v1/stories?select=id,title,summary,genre,status&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
@@ -533,22 +590,32 @@
         request("/rest/v1/chapters?select=chapter_order&story_id=eq." + encodeURIComponent(storyId) + "&order=chapter_order.desc&limit=1", "GET", null, null, function (orderError, rows) {
           if (orderError) { notice(orderError.message, "error"); return; }
           var order = rows && rows.length ? Number(rows[0].chapter_order) + 1 : 1;
-          request("/rest/v1/chapters", "POST", { story_id: Number(storyId), title: form.elements.chapter_title.value.trim() || ("Chapter " + order), content: form.elements.content.value.trim(), chapter_order: order }, null, function (chapterError, created) {
+          var chapterTitle = form.elements.chapter_title.value.trim() || ("Chapter " + order), chapterContent = form.elements.content.value.trim();
+          request("/rest/v1/chapters", "POST", { story_id: Number(storyId), title: chapterTitle, content: chapterContent, chapter_order: order }, { Prefer: "return=representation" }, function (chapterError, created) {
             if (chapterError) { notice(chapterError.message, "error"); return; }
-            chapterCount = order;
-            if (savedList) { var row = document.createElement("div"), number = document.createElement("span"), title = document.createElement("strong"); number.textContent = String(order); title.textContent = form.elements.chapter_title.value.trim() || ("Chapter " + order); row.appendChild(number); row.appendChild(title); savedList.appendChild(row); }
+            var newChapter = created && created[0] ? created[0] : { title: chapterTitle, content: chapterContent, chapter_order: order };
+            chaptersData.push(newChapter); showChapters(chaptersData);
             selectedStatus = selectedStatus || "draft"; updateChapterUi();
-            form.elements.chapter_title.value = ""; form.elements.content.value = "";
-            if ($("[data-word-count]")) $("[data-word-count]").textContent = "0 words";
+            form.elements.chapter_title.value = ""; form.elements.content.value = ""; updateWordCount();
             notice("Chapter " + order + " saved. Add another chapter or publish when you’re ready.", "message");
           });
+        });
+      }
+      function saveExistingChapter() {
+        var chapterId = editingChapterId, chapterTitle = form.elements.chapter_title.value.trim() || ("Chapter " + (chapterCount || 1)), chapterContent = form.elements.content.value.trim();
+        request("/rest/v1/chapters?id=eq." + encodeURIComponent(chapterId) + "&story_id=eq." + encodeURIComponent(storyId), "PATCH", { title: chapterTitle, content: chapterContent }, null, function (error) {
+          if (error) { notice(error.message, "error"); return; }
+          for (var i = 0; i < chaptersData.length; i++) if (String(chaptersData[i].id) === String(chapterId)) { chaptersData[i].title = chapterTitle; chaptersData[i].content = chapterContent; }
+          editingChapterId = ""; showChapters(chaptersData);
+          form.elements.chapter_title.value = ""; form.elements.content.value = ""; updateChapterUi(); updateWordCount();
+          notice("Chapter updated. The story is still a draft; publish it again when ready.", "message");
         });
       }
       function saveStoryDetails() {
         if (storyId) {
           request("/rest/v1/stories?id=eq." + encodeURIComponent(storyId), "PATCH", metadata, null, function (error) {
             if (error) { notice(error.message, "error"); return; }
-            addChapter();
+            if (editingChapterId) saveExistingChapter(); else addChapter();
           });
         } else {
           var story = { author_id: session.user.id, title: metadata.title, summary: metadata.summary, genre: metadata.genre, status: "draft", cover_style: "coral" };
