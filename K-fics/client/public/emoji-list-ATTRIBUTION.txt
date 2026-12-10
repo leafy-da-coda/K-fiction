@@ -1,0 +1,8 @@
+Emoji picker data
+
+Source: ikatyang/emoji-cheat-sheet, generated from the GitHub Emoji API and Unicode Full Emoji List.
+Repository: https://github.com/ikatyang/emoji-cheat-sheet
+Data list: https://github.com/ikatyang/emoji-cheat-sheet/blob/master/README.md
+License: MIT; see emoji-list-LICENSE.txt.
+
+GitHub-only animated/custom emoji are not included because they are remote image assets rather than portable Unicode text glyphs. The picker accepts user-entered and pasted emoji as well.

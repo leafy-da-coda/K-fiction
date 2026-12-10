@@ -543,21 +543,6 @@ body:not(.view-discover) #discover{display:none}
 }
 
 
-/* Cloudflare Workers AI chapter drafting panel */
-.static-page .ai-chapter-panel { border-color: #ead8ce; background: #fffaf6; }
-.static-page .ai-chapter-panel > p { color: #766c63; font-size: 12px; line-height: 1.65; margin: 0 0 14px; }
-.static-page .ai-consent { display: flex; align-items: flex-start; gap: 9px; margin: 10px 0 14px; color: #6f655c; font-size: 11px; line-height: 1.55; }
-.static-page .ai-consent input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: #e96448; }
-.static-page .ai-generate-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.static-page .ai-generate-status { min-height: 1.4em; color: #73695f; font-size: 11px; }
-@media (max-width: 900px) {
-  .static-page .ai-generate-row { display: block; }
-  .static-page .ai-generate-row .button { display: inline-block; margin: 4px 6px 4px 0; }
-}
-@media (max-width: 520px) {
-  .static-page .ai-generate-row .button { display: block; width: 100%; margin: 8px 0; }
-}
-
 
 /* Additive book tools, quiz, and community UI. */
 .feature-card,.kfics-book-tools{margin:18px 0;padding:18px 20px;background:#fffdf9;border:1px solid #eee6dd;border-radius:13px}.kfics-comments h2,.kfics-quiz-reader h2,.kfics-quiz-author h2{font:400 24px var(--serif);margin:0 0 12px}.kfics-comment{padding:12px 0;border-bottom:1px solid #f0ebe5}.kfics-comment header{display:flex;justify-content:space-between;gap:10px;color:#81766c;font-size:10px}.kfics-comment p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.kfics-comment button{min-height:36px}.kfics-comments form label,.kfics-quiz-author label{display:grid;gap:7px;margin:10px 0;font-size:11px;font-weight:600}.kfics-comments textarea,.kfics-quiz-author textarea,.kfics-quiz-author input[type=text],.kfics-quiz-author>label input{width:100%;min-height:42px;padding:10px;border:1px solid #e6ded5;border-radius:8px;background:#fffefa}.kfics-quiz-question{border:1px solid #eee6dd;border-radius:10px;padding:12px;margin:12px 0}.kfics-quiz-question legend{font-weight:600;line-height:1.55;padding:0 5px}.kfics-quiz-option{display:block;padding:7px;line-height:1.45}.kfics-quiz-answer{display:flex;align-items:center;gap:8px;margin:8px 0}.kfics-quiz-answer label{display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap}.reader-age-label{display:inline-block;background:#f1ece5;border:1px solid #e6ded5;border-radius:30px;padding:6px 10px;font-size:10px;color:#6e655c}.kfics-age-field{display:grid;gap:7px;max-width:250px;margin:0 0 14px;font-size:10px;font-weight:700;color:#756b61}.kfics-age-field select{width:100%;min-height:42px;border:1px solid #e6ded5;border-radius:8px;background:#fffefa;padding:10px}.feature-card[hidden]{display:none!important}
@@ -690,4 +675,33 @@ button, input, textarea, select { border-radius: 5px; }
 @media (max-width: 520px) {
   .cover-preview .story-cover { width: 125px; height: 162px; min-height: 162px; }
   .inline-author-avatar { width: 22px; height: 22px; }
+}
+
+/* Profile emoji picker and offline-friendly face builder. */
+.profile-avatar-emoji { display: inline-flex; align-items: center; justify-content: center; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; line-height: 1; }
+.profile-avatar-drawing { display: inline-flex; overflow: hidden; }
+.profile-avatar-drawing svg { display: block; width: 100%; height: 100%; }
+.inline-author-avatar { padding: 0; overflow: hidden; }
+.inline-author-avatar.profile-avatar-emoji { font-size: 17px; }
+.avatar-maker-controls { display: grid; gap: 14px; margin: 18px 0; }
+.avatar-choice-card { border: 1px solid #e4dbcf; border-radius: 10px; background: #fffdf9; padding: 15px; }
+.avatar-choice-card h3 { margin: 0 0 12px; color: #575047; font-size: 14px; }
+.avatar-choice-card .field-label { display: block; margin: 0 0 10px; }
+.avatar-choice-card .field-label input { display: block; width: 100%; margin-top: 7px; }
+.avatar-choice-card small { display: block; margin-top: 6px; color: #756b60; font-size: 11px; line-height: 1.45; }
+.avatar-choice-card > .button { margin-top: 10px; }
+.avatar-maker-preview { width: 104px; height: 104px; margin: 0 auto 14px; border: 1px solid #ded4c8; border-radius: 50%; overflow: hidden; background: #ead9c7; }
+.avatar-maker-preview svg { display: block; width: 100%; height: 100%; }
+.avatar-maker-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.avatar-maker-field { display: grid; gap: 5px; color: #665d54; font-size: 11px; }
+.avatar-maker-field select { box-sizing: border-box; width: 100%; min-height: 38px; border: 1px solid #d8cfc3; border-radius: 6px; padding: 6px 8px; background: #fff; color: #332f2b; font: inherit; }
+.emoji-picker-grid { display: flex; flex-wrap: wrap; gap: 4px; max-height: 230px; margin-top: 10px; overflow: auto; border: 1px solid #e4dbcf; border-radius: 7px; padding: 6px; }
+.emoji-picker-option { width: 38px; height: 38px; border: 1px solid transparent; border-radius: 6px; background: #fff; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; font-size: 23px; cursor: pointer; }
+.emoji-picker-option:hover, .emoji-picker-option:focus { border-color: #b55a45; background: #f7eee5; outline: 2px solid #d49c84; }
+.avatar-maker-status { min-height: 1.4em; margin: 0; color: #6c6258; font-size: 12px; }
+@media (max-width: 520px) {
+  .avatar-choice-card { padding: 12px; }
+  .avatar-maker-fields { grid-template-columns: 1fr; }
+  .avatar-maker-field select { min-height: 42px; font-size: 14px; }
+  .emoji-picker-option { width: 42px; height: 42px; }
 }
