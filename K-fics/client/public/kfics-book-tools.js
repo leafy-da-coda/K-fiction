@@ -1,0 +1,170 @@
+/* Standalone additive K-fics book tools. Load after __KFICS_CONFIG__ is set. */
+(function (window, document) {
+  "use strict";
+
+  var config = window.__KFICS_CONFIG__ || {};
+  var baseUrl = String(config.url || "").replace(/\/$/, "");
+  var apiKey = config.key || "";
+  var labels = ["G", "PG", "T", "Mature"];
+  var SESSION_KEY = "kfics.session";
+  var progressQueue = Promise.resolve();
+
+  function session() {
+    try { return JSON.parse(window.localStorage.getItem(SESSION_KEY) || "null"); }
+    catch (ignore) { return null; }
+  }
+  function signedInUser() {
+    var value = session();
+    return value && value.user && value.user.id ? value.user : null;
+  }
+  function request(path, method, body, prefer) {
+    var auth = session(), headers = { apikey: apiKey, Authorization: "Bearer " + (auth && auth.access_token ? auth.access_token : apiKey), "Content-Type": "application/json" };
+    if (prefer) headers.Prefer = prefer;
+    return window.fetch(baseUrl + path, { method: method || "GET", headers: headers, body: body == null ? undefined : JSON.stringify(body) })
+      .then(function (response) {
+        return response.text().then(function (text) {
+          var data = null;
+          try { data = text ? JSON.parse(text) : null; } catch (ignore) { data = text; }
+          if (response.status === 401 && auth && auth.refresh_token && (!body || !body._kficsRetried)) {
+            return window.fetch(baseUrl + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: apiKey, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: auth.refresh_token }) })
+              .then(function (refresh) { return refresh.json().then(function (value) { if (!refresh.ok) throw new Error(value.message || value.error_description || "Your sign-in expired."); window.localStorage.setItem(SESSION_KEY, JSON.stringify(value)); return value; }); })
+              .then(function () { var retryHeaders = { apikey: apiKey, Authorization: "Bearer " + (session().access_token || apiKey), "Content-Type": "application/json" }; if (prefer) retryHeaders.Prefer = prefer; return window.fetch(baseUrl + path, { method: method || "GET", headers: retryHeaders, body: body == null ? undefined : JSON.stringify(body) }).then(function (retry) { return retry.text().then(function (retryText) { var retryData = null; try { retryData = retryText ? JSON.parse(retryText) : null; } catch (ignoreAgain) { retryData = retryText; } if (!retry.ok) throw new Error(retryData && (retryData.message || retryData.details || retryData.hint) || "The K-fics service returned an error."); return retryData; }); }); });
+          }
+          if (!response.ok) throw new Error(data && (data.message || data.details || data.hint) || "The K-fics service returned an error.");
+          return data;
+        });
+      });
+  }
+  function query(value) { return encodeURIComponent(String(value)); }
+  function esc(value) { return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]; }); }
+  function requireReady() {
+    if (!baseUrl || !apiKey || baseUrl.indexOf("%VITE_") === 0 || apiKey.indexOf("%VITE_") === 0) throw new Error("K-fics is not configured.");
+    if (!signedInUser()) throw new Error("Sign in to use this feature.");
+  }
+
+  function ageLabelOptions(selected) {
+    return labels.map(function (label) { return '<option value="' + label + '"' + (label === selected ? " selected" : "") + '>' + label + "</option>"; }).join("");
+  }
+  /* Attach to an author editor form; returns the select element. Include its value as age_label in story INSERT/PATCH. */
+  function mountAgeLabel(container, initialValue) {
+    if (!container) throw new Error("Provide an age-label container.");
+    var field = document.createElement("label"), select = document.createElement("select"), title = document.createElement("span");
+    field.className = "kfics-age-field";
+    title.textContent = "Reader age label";
+    select.name = "age_label";
+    select.setAttribute("aria-label", "Book reader age label");
+    select.innerHTML = ageLabelOptions(labels.indexOf(initialValue) >= 0 ? initialValue : "G");
+    field.appendChild(title); field.appendChild(select); container.appendChild(field);
+    return select;
+  }
+  function agePayload(select) {
+    var value = select && select.value;
+    if (labels.indexOf(value) < 0) throw new Error("Choose a valid reader age label.");
+    return { age_label: value };
+  }
+
+  function saveBookmark(storyId) {
+    requireReady();
+    return request("/rest/v1/library_entries?on_conflict=user_id%2Cstory_id", "POST", {
+      user_id: signedInUser().id, story_id: Number(storyId), is_bookmarked: true
+    }, "resolution=merge-duplicates,return=representation");
+  }
+  function removeBookmark(storyId) {
+    requireReady();
+    return request("/rest/v1/library_entries?user_id=eq." + query(signedInUser().id) + "&story_id=eq." + query(storyId), "PATCH", { is_bookmarked: false }, "return=minimal");
+  }
+  function getLibraryEntry(storyId) {
+    requireReady();
+    return request("/rest/v1/library_entries?select=story_id,is_bookmarked,progress_chapter_id,progress_position,updated_at&user_id=eq." + query(signedInUser().id) + "&story_id=eq." + query(storyId) + "&limit=1", "GET");
+  }
+  /* Save chapter cursor and optional character offset; calling this also ensures the book is in the library. */
+  function saveProgress(storyId, chapterId, position) {
+    requireReady();
+    var offset = Math.max(0, Math.floor(Number(position) || 0));
+    progressQueue = progressQueue.catch(function () {}).then(function () { return getLibraryEntry(storyId); }).then(function (rows) {
+      var progress = { progress_chapter_id: chapterId == null ? null : Number(chapterId), progress_position: offset };
+      if (rows && rows.length) return request("/rest/v1/library_entries?user_id=eq." + query(signedInUser().id) + "&story_id=eq." + query(storyId), "PATCH", progress, "return=representation");
+      progress.user_id = signedInUser().id; progress.story_id = Number(storyId); progress.is_bookmarked = false;
+      return request("/rest/v1/library_entries", "POST", progress, "return=representation");
+    });
+    return progressQueue;
+  }
+
+  function listComments(storyId) {
+    return request("/rest/v1/story_comments?select=id,story_id,author_id,username,body,created_at&story_id=eq." + query(storyId) + "&order=created_at.asc,id.asc&limit=100", "GET");
+  }
+  function postComment(storyId, text) {
+    requireReady();
+    var body = String(text || "").trim();
+    if (body.length < 1 || body.length > 2000) return Promise.reject(new Error("Comments must be between 1 and 2,000 characters."));
+    return request("/rest/v1/story_comments", "POST", { story_id: Number(storyId), author_id: signedInUser().id, body: body }, "return=representation");
+  }
+  function deleteComment(commentId) {
+    requireReady();
+    return request("/rest/v1/story_comments?id=eq." + query(commentId), "DELETE", null, "return=minimal");
+  }
+
+  /* Inject book-scoped comments + bookmark controls into any container; no legacy-page dependencies. */
+  function mountBookTools(container, story, options) {
+    options = options || {};
+    if (!container || !story || story.id == null) throw new Error("Provide a container and a story with an id.");
+    var storyId = story.id, user = signedInUser(), wrap = document.createElement("section"), status = document.createElement("p");
+    wrap.className = "kfics-book-tools";
+    wrap.innerHTML = '<div class="kfics-tools-bookmark"><button type="button" data-kfics-bookmark></button><span data-kfics-bookmark-status role="status"></span></div>' +
+      '<section class="kfics-comments" aria-label="Book comments"><h2>Book comments</h2><div data-kfics-comment-list aria-live="polite"></div>' +
+      '<form data-kfics-comment-form><label>Leave a comment<textarea name="body" maxlength="2000" required rows="4"></textarea></label><div><span data-kfics-comment-count>0 / 2000</span><button type="submit">Post comment</button></div></form><p data-kfics-comment-status role="status"></p></section>';
+    container.appendChild(wrap);
+    var bookmark = wrap.querySelector("[data-kfics-bookmark]"), bookmarkStatus = wrap.querySelector("[data-kfics-bookmark-status]"), list = wrap.querySelector("[data-kfics-comment-list]"), form = wrap.querySelector("[data-kfics-comment-form]"), commentStatus = wrap.querySelector("[data-kfics-comment-status]"), textarea = form.elements.body;
+    status.hidden = true;
+    bookmark.textContent = user ? "♡ Save book" : "Sign in to save this book";
+    bookmark.disabled = !user;
+    if (story.status !== "published") { bookmark.hidden = true; form.hidden = true; commentStatus.textContent = "Comments and bookmarks are available on published books."; }
+    if (!user) { form.hidden = true; commentStatus.textContent = "Sign in to leave a comment."; }
+
+    function renderComments(rows) {
+      var html = "", viewer = signedInUser(), isOwner = viewer && String(story.author_id) === String(viewer.id), i, row, canDelete;
+      for (i = 0; i < rows.length; i++) {
+        row = rows[i]; canDelete = viewer && (String(row.author_id) === String(viewer.id) || isOwner);
+        html += '<article class="kfics-comment"><header><strong>' + esc(row.username) + '</strong><time datetime="' + esc(row.created_at) + '">' + esc(new Date(row.created_at).toLocaleString()) + '</time></header><p>' + esc(row.body) + '</p>' + (canDelete ? '<button type="button" data-kfics-delete="' + esc(row.id) + '">Remove</button>' : '') + '</article>';
+      }
+      list.innerHTML = html || '<p>No comments yet. Start the conversation.</p>';
+      Array.prototype.forEach.call(list.querySelectorAll("[data-kfics-delete]"), function (button) {
+        button.addEventListener("click", function () {
+          button.disabled = true;
+          deleteComment(button.getAttribute("data-kfics-delete")).then(refresh).catch(function (error) { button.disabled = false; commentStatus.textContent = error.message; });
+        });
+      });
+    }
+    function refresh() { return listComments(storyId).then(renderComments).catch(function (error) { list.textContent = error.message; }); }
+    refresh();
+    if (user) {
+      getLibraryEntry(storyId).then(function (rows) {
+        var saved = rows && rows.length > 0 && rows[0].is_bookmarked === true;
+        bookmark.textContent = saved ? "✓ Saved to library" : "♡ Save book";
+        bookmark.setAttribute("aria-pressed", saved ? "true" : "false");
+        bookmark.onclick = function () {
+          bookmark.disabled = true;
+          (saved ? removeBookmark(storyId) : saveBookmark(storyId)).then(function () {
+            saved = !saved; bookmark.textContent = saved ? "✓ Saved to library" : "♡ Save book";
+            bookmark.setAttribute("aria-pressed", saved ? "true" : "false"); bookmarkStatus.textContent = saved ? "Book saved." : "Book removed from your library.";
+          }).catch(function (error) { bookmarkStatus.textContent = error.message; }).then(function () { bookmark.disabled = false; });
+        };
+      }).catch(function (error) { bookmarkStatus.textContent = error.message; });
+      textarea.addEventListener("input", function () { wrap.querySelector("[data-kfics-comment-count]").textContent = textarea.value.length + " / 2000"; });
+      form.addEventListener("submit", function (event) {
+        event.preventDefault(); form.querySelector("button[type=submit]").disabled = true;
+        postComment(storyId, textarea.value).then(function () { textarea.value = ""; wrap.querySelector("[data-kfics-comment-count]").textContent = "0 / 2000"; commentStatus.textContent = "Comment posted."; return refresh(); })
+          .catch(function (error) { commentStatus.textContent = error.message; })
+          .then(function () { form.querySelector("button[type=submit]").disabled = false; });
+      });
+    }
+    return { element: wrap, refreshComments: refresh, saveBookmark: function () { return saveBookmark(storyId); }, removeBookmark: function () { return removeBookmark(storyId); } };
+  }
+
+  window.KficsBookTools = {
+    ageLabels: labels.slice(), mountAgeLabel: mountAgeLabel, agePayload: agePayload,
+    saveBookmark: saveBookmark, removeBookmark: removeBookmark, getLibraryEntry: getLibraryEntry,
+    saveProgress: saveProgress, listComments: listComments, postComment: postComment,
+    deleteComment: deleteComment, mountBookTools: mountBookTools
+  };
+})(window, document);
