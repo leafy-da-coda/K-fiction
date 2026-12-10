@@ -272,12 +272,29 @@
     }
   }
   function cover(story, small) { var style = /^(coral|sage|blue|plum|gold)$/.test(story.cover_style) ? story.cover_style : "coral"; return '<div class="story-cover cover-' + style + (small ? " cover-small" : "") + '"><span class="cover-letter">' + esc((story.title || "K").charAt(0).toUpperCase()) + '</span><span class="cover-ornament">✦</span><span class="cover-baseline">' + esc(story.title || "K-FICS") + "</span></div>"; }
+  function renderStoryOfDay(stories, error) {
+    var slot = $("[data-story-of-day-content]"), story, author;
+    if (!slot) return;
+    if (error) {
+      slot.innerHTML = '<p class="story-of-day-status" role="status">Today’s pick could not be loaded. Please try again later.</p>';
+      return;
+    }
+    stories = stories || [];
+    if (!stories.length) {
+      slot.innerHTML = '<p class="story-of-day-status" role="status">No published stories yet. Check back soon for the first pick.</p>';
+      return;
+    }
+    story = stories[Math.floor(Math.random() * stories.length)];
+    author = story.profiles && story.profiles.display_name ? story.profiles.display_name : "";
+    slot.innerHTML = '<a class="story-of-day-card" href="/story?id=' + encodeURIComponent(story.id) + '">' + cover(story, false) + '<div class="story-of-day-copy"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title || "Untitled story") + '</h3><p>' + esc(story.summary || "A story from the K-fics shelf.") + '</p>' + (author ? '<span class="story-of-day-author">By ' + esc(author) + '</span>' : '') + '<span class="story-of-day-read">Read this story <b aria-hidden="true">→</b></span></div></a>';
+  }
   function loadHome(done) {
     var section = $("#discover"), shelf, grid;
-    if (!section || !configured()) { if (done) done(new Error("The story shelf is not available.")); return; }
+    if (!section || !configured()) { if (section) renderStoryOfDay(null, new Error("The story shelf is not available.")); if (done) done(new Error("The story shelf is not available.")); return; }
     request("/rest/v1/stories?select=*,profiles(display_name)&status=eq.published&order=updated_at.desc", "GET", null, null, function (error, stories) {
-      if (error) { if (done) done(error); return; }
+      if (error) { renderStoryOfDay(null, error); if (done) done(error); return; }
       stories = stories || [];
+      renderStoryOfDay(stories);
       shelf = $(".empty-shelf", section); grid = $(".story-grid", section);
       if (!stories.length) {
         if (grid) {
