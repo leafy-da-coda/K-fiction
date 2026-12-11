@@ -239,6 +239,8 @@ export default defineConfig({
         create: path.resolve(import.meta.dirname, "client/create.html"),
         quizWrite: path.resolve(import.meta.dirname, "client/quiz-write.html"),
         pollWrite: path.resolve(import.meta.dirname, "client/poll-write.html"),
+        lyrics: path.resolve(import.meta.dirname, "client/lyrics.html"),
+        lyricsWrite: path.resolve(import.meta.dirname, "client/lyrics-write.html"),
         desk: path.resolve(import.meta.dirname, "client/desk.html"),
         library: path.resolve(import.meta.dirname, "client/library.html"),
         account: path.resolve(import.meta.dirname, "client/account.html"),

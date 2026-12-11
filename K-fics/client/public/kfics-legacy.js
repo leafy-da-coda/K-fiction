@@ -965,6 +965,20 @@
       for (var i = 0; i < links.length; i++) links[i].style.display = "";
     });
   }
+  function ensureLyricsNav() {
+    var navs = $$("[data-site-nav]"), i, nav, link, before;
+    for (i = 0; i < navs.length; i++) {
+      nav = navs[i];
+      if (nav.querySelector('[data-nav="lyrics"]')) continue;
+      link = document.createElement("a");
+      link.href = "/lyrics";
+      link.setAttribute("data-nav", "lyrics");
+      link.textContent = "Lyrics";
+      before = nav.querySelector("[data-nav-admin]");
+      if (before) nav.insertBefore(link, before); else nav.appendChild(link);
+    }
+    if (/^\/lyrics(?:-write)?\/?$/.test(window.location.pathname)) markNav("lyrics");
+  }
   /* Announcements from the admin panel */
   function dismissedIds() { try { return JSON.parse(window.localStorage.getItem("kfics.dismissed") || "[]"); } catch (e) { return []; } }
   function dismissId(id) { var list = dismissedIds(); list.push(id); try { window.localStorage.setItem("kfics.dismissed", JSON.stringify(list.slice(-50))); } catch (e) {} }
@@ -1001,6 +1015,7 @@
   }
   function init() {
     authUi(); accountUi(); wireRouting(); routeHome();
+    ensureLyricsNav();
     if (!configured()) { loadDesk(); return; }
     showAdminLink(); heartbeat(); window.setInterval(heartbeat, 120000); loadHome(); loadStory(); loadReader(); loadLibrary(); loadDesk(); wireSearch(); wireRefresh(); showAnnouncements();
     var account = $(".account-form:not([data-profile-form])"), profile = $("[data-profile-form]"), writer = $("form[data-write-form]");

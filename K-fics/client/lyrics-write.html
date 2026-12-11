@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8f2">
+  <title>Lyrics editor — K-fics</title>
+  <link rel="stylesheet" href="/src/index.css">
+  <style>
+    .lyrics-editor{max-width:850px;margin:2rem auto;padding:0 1rem}.lyrics-help{padding:1rem 1.1rem;border-left:4px solid #bc684e;background:#f8f1eb;border-radius:10px;line-height:1.6;margin-bottom:1rem}.lyrics-editor textarea[name=lyrics]{min-height:300px;white-space:pre-wrap}.lyrics-rights{display:flex;gap:.6rem;align-items:flex-start;line-height:1.5;margin:1rem 0}.lyrics-rights input{flex:0 0 auto;margin-top:.25rem}.lyrics-editor-status{min-height:1.5rem}.lyrics-editor .publish-bar{margin-top:1rem}.lyrics-editor [hidden]{display:none!important}
+    @media(max-width:600px){.lyrics-editor{margin:1rem auto;padding:0 .7rem}.lyrics-editor textarea[name=lyrics]{min-height:240px;font-size:16px}.lyrics-editor input,.lyrics-editor select{font-size:16px}}
+  </style>
+</head>
+<body class="static-page">
+  <div class="app-frame">
+    <header class="topbar"><a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a><nav class="top-actions"><a class="button button-quiet" href="/lyrics">← Back to lyrics</a></nav></header>
+    <nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/desk" data-nav="desk">Desk</a><a href="/profile" data-nav="profile">Profile</a><a href="/lyrics" data-nav="lyrics" class="current" aria-current="page">Lyrics</a><a href="/community" data-nav="community">Community</a><a href="https://orbit-chat.therealandyfromtoystory.workers.dev/" data-nav="chat">Chat</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a></nav>
+    <main class="lyrics-editor editor-wrap" data-lyrics-editor>
+      <div class="editor-top"><div><span class="section-kicker">THE LYRICS ROOM</span><h1 data-lyrics-heading>Share a song.</h1><p>Save a draft, or publish lyrics you have the right to share.</p></div><span class="draft-status" data-lyrics-state>Draft</span></div>
+      <p class="lyrics-help"><strong>Rights and credit:</strong> Crediting another artist does not replace permission. Publish other people’s copyrighted lyrics only when you have permission or a valid licence; Creative Commons works must follow their licence terms. Public-domain lyrics may be shared with appropriate credit. Don’t paste lyrics you are not authorized to publish.</p>
+      <form data-lyrics-form>
+        <section class="editor-card">
+          <div class="editor-card-head"><span>01</span><div><strong>Song details</strong><small>Tell readers what they’re listening to.</small></div></div>
+          <label class="field-label">SONG TITLE<input type="text" name="title" maxlength="120" required placeholder="Title of the song"></label>
+          <label class="field-label">LYRICS<textarea name="lyrics" maxlength="15000" rows="16" required placeholder="Paste or write the lyrics here. Line breaks will be kept."></textarea></label>
+          <p data-lyrics-count aria-live="polite">0 / 15000 characters</p>
+        </section>
+        <section class="editor-card">
+          <div class="editor-card-head"><span>02</span><div><strong>Rights and attribution</strong><small>Be clear about who wrote it and why you can share it.</small></div></div>
+          <label class="field-label">RIGHTS BASIS<select name="rights_basis" required><option value="original">My original song</option><option value="licensed">I have permission / a licence</option><option value="creative_commons">Creative Commons licence</option><option value="public_domain">Public domain</option></select></label>
+          <label class="field-label" data-credit-field hidden>SONGWRITER / ARTIST / SOURCE CREDIT<input type="text" name="source_credit" maxlength="240" placeholder="Who wrote or originally performed this song?"></label>
+          <label class="field-label" data-license-field hidden>PERMISSION, LICENCE OR PUBLIC-DOMAIN DETAILS<input type="text" name="license_details" maxlength="500" placeholder="Licence name, permission details, or public-domain basis"></label>
+          <label class="field-label" data-source-field hidden>SOURCE URL (OPTIONAL)<input type="url" name="source_url" maxlength="500" placeholder="https://…"></label>
+          <label class="lyrics-rights"><input type="checkbox" name="rights_attested"><span>I confirm I wrote these lyrics or have the rights/permission to share them, and that the attribution and licence details are accurate. I understand that credit alone is not permission.</span></label>
+          <p class="lyrics-meta">Only the song submitter’s public profile name and the supplied songwriter/source credit are shown to readers. Never enter private contact details.</p>
+        </section>
+        <p class="lyrics-editor-status" data-lyrics-editor-status role="status" aria-live="polite"></p>
+        <div class="publish-bar"><div><strong>Ready when you are.</strong><span>Unpublished drafts stay visible only to you.</span></div><a class="button button-outline" href="/lyrics">Cancel</a><button class="button button-quiet" type="button" data-save-lyrics="draft">Save draft</button><button class="button button-coral" type="button" data-save-lyrics="published">Publish lyrics →</button></div>
+      </form>
+    </main>
+    <footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
+  </div>
+  <script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
+  <script src="/kfics-legacy.js"></script><script src="/kfics-lyrics.js"></script>
+</body>
+</html>
