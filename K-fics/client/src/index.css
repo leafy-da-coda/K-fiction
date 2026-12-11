@@ -343,9 +343,10 @@ body:not(.view-discover) #discover{display:none}
 .profile-bio{margin:14px 0;line-height:1.6;clear:both}
 .profile-stat{display:inline-block;margin:0 28px 0 0}
 .profile-stat strong{display:block;font-size:26px}
+.profile-stat [data-xp-level]{display:block;color:#74685e;font-size:13px}
 .profile-story{display:block;padding:12px;border:1px solid #ccc;border-radius:12px;margin-bottom:10px;color:inherit;text-decoration:none;background:#fff}
 .profile-story small{color:#74685e}
-.profile-card textarea,.admin-page textarea,.admin-page select,.admin-page input[type=search]{width:100%;box-sizing:border-box;min-height:44px;padding:10px;border:1px solid #888;border-radius:10px;font:inherit;background:#fff}
+.profile-card textarea,.admin-page textarea,.admin-page select,.admin-page input[type=search],.admin-page input[type=number]{width:100%;box-sizing:border-box;min-height:44px;padding:10px;border:1px solid #888;border-radius:10px;font:inherit;background:#fff}
 .admin-page .tag{display:inline-block;border:1px solid #292624;border-radius:8px;padding:0 8px;font-size:12px;font-weight:700;text-transform:uppercase}
 .admin-status{min-height:1.4em}
 .admin-section{border:1px solid #ccc;border-radius:14px;padding:6px 16px;margin:14px 0;background:#fff}

@@ -4,6 +4,7 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default 'K-fics reader',
+  xp bigint not null default 0 constraint profiles_xp_nonnegative check (xp >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

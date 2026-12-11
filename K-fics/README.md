@@ -10,6 +10,8 @@ A story-reading and publishing site built with React and Vite. Supabase Auth han
 
 For the full beginner steps, see [`SUPABASE_CLOUDFLARE_SETUP.md`](./SUPABASE_CLOUDFLARE_SETUP.md).
 
+After the role and Overwrite migrations are installed, apply `supabase/xp.sql` to enable XP. A book earns 20 XP the first time it is published and each chapter earns 5 XP once; existing published books and chapters are included in the one-time backfill. Profile XP is public, while changes are restricted to Overwrite RPCs and owner-only admin RPCs.
+
 ## Development and deployment
 
 - `pnpm dev`: start the Manus Preview development server on port 3000.

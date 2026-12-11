@@ -16,6 +16,7 @@
     var d = new Date(value); if (isNaN(d.getTime())) return "";
     return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()] + " " + d.getFullYear();
   }
+  function xpLevel(value) { return Math.floor(Math.max(0, Number(value) || 0) / 100) + 1; }
   function storyRow(story, own) {
     var tag = own ? ' <span class="tag">' + K.esc(story.status) + "</span>" : "";
     var href = own && story.status !== "published" ? (story.content_type === "quiz" ? "/quiz-write?story=" + encodeURIComponent(story.id) : (story.content_type === "poll" ? "/poll-write?story=" + encodeURIComponent(story.id) : "/write?story=" + encodeURIComponent(story.id) + "&edit=1&v=bc23d1d")) : "/story?id=" + encodeURIComponent(story.id);
@@ -30,6 +31,9 @@
     text("[data-profile-kicker]", own ? "YOUR PROFILE" : "WRITER PROFILE");
     var role = profile.is_owner ? " · Owner" : (profile.is_admin ? " · Admin" : "");
     text("[data-profile-date]", "Joined " + month(profile.created_at) + role);
+    var xp = Math.max(0, Number(profile.xp) || 0);
+    text("[data-xp-count]", String(xp));
+    text("[data-xp-level]", "Level " + xpLevel(xp) + " · " + (xp % 100) + "/100 XP to next");
     text("[data-profile-bio]", profile.bio || (own ? "You haven’t added a bio yet." : "This writer hasn’t added a bio yet."));
     show($("[data-library-stat]"), own);
     var path = "/rest/v1/stories?select=id,title,summary,genre,status,content_type&author_id=eq." + encodeURIComponent(profile.id) + (own ? "" : "&age_label=neq.R18") + "&order=updated_at.desc";
@@ -132,7 +136,7 @@
   var viewingOwn = !wanted || (session && session.user && wanted === session.user.id);
   if (viewingOwn && !(session && session.user)) { show($("[data-profile-signin]"), true); return; }
   var id = viewingOwn ? session.user.id : wanted;
-  K.request("/rest/v1/profiles?select=id,display_name,bio,created_at,is_admin,is_owner,avatar_path,avatar_emoji,avatar_design,avatar_animation&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
+  K.request("/rest/v1/profiles?select=id,display_name,bio,created_at,is_admin,is_owner,xp,avatar_path,avatar_emoji,avatar_design,avatar_animation&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
     if (error) { K.notice(error.message, "error"); return; }
     if (!rows || !rows[0]) { K.notice("That profile could not be found.", "error"); return; }
     render(rows[0], viewingOwn, session);

@@ -69,6 +69,12 @@
           <div class="overwrite-results" data-overwrite-announcements></div>
         </section>
 
+        <section class="editor-card" aria-labelledby="overwrite-xp-title">
+          <div class="editor-card-head"><span>05</span><div><strong id="overwrite-xp-title">Adjust XP</strong><small>Grant or remove XP for any account except the protected Creator account.</small></div></div>
+          <form data-overwrite-xp-search-form class="overwrite-search-form"><label class="field-label">SEARCH USERNAMES<input name="q" type="search" maxlength="80" required placeholder="Enter a username"></label><button class="button button-outline" type="submit">Find profile</button></form>
+          <div class="overwrite-results" data-overwrite-xp-results></div>
+        </section>
+
         <section class="editor-card creator-only" data-creator-panel hidden aria-labelledby="creator-controls-title">
           <div class="editor-card-head"><span>◆</span><div><strong id="creator-controls-title">Creator controls</strong><small>Creator is a separate Supabase-granted role and cannot be assigned here.</small></div></div>
           <p>If the Overwrite holder misuses their access, revoke that role here. This does not transfer it to anyone else.</p>
