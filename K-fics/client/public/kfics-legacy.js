@@ -12,13 +12,6 @@
 
   function $(selector, root) { return (root || document).querySelector(selector); }
   function $$(selector, root) { return (root || document).querySelectorAll(selector); }
-  function enableKoboNativeSelects() {
-    if (!/kobo|nickel/i.test((window.navigator && window.navigator.userAgent) || "")) return;
-    var root = document.documentElement;
-    if (!root) return;
-    var classes = " " + (root.className || "") + " ";
-    if (classes.indexOf(" kobo-native-selects ") < 0) root.className = (root.className ? root.className + " " : "") + "kobo-native-selects";
-  }
   function readSession() {
     var value = null;
     try { value = JSON.parse(window.localStorage.getItem(sessionKey) || "null"); } catch (e) { return null; }
@@ -208,42 +201,82 @@
       done(new Error("Your sign-in expired. Please sign in again."));
       return;
     }
-    var xhr = new XMLHttpRequest();
-    xhr.open("POST", url + "/auth/v1/token?grant_type=refresh_token", true);
-    xhr.setRequestHeader("apikey", key);
-    xhr.setRequestHeader("Content-Type", "application/json");
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState !== 4) return;
-      var body = null;
-      try { body = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (e) { body = null; }
-      if (xhr.status >= 200 && xhr.status < 300 && body && body.access_token) {
-        saveSession(body);
-        done(null);
-      } else {
-        var message = body && (body.message || body.error_description || body.msg || body.hint);
-        if (xhr.status === 400 || xhr.status === 401) saveSession(null);
-        done(new Error(message || (xhr.status === 400 || xhr.status === 401 ? "Your sign-in expired. Please sign in again." : "Could not refresh your sign-in. Check the connection and try again.")));
-      }
-    };
-    xhr.send(JSON.stringify({ refresh_token: session.refresh_token }));
+    var xhr, completed = false, timer = null;
+    function finish(error) {
+      if (completed) return;
+      completed = true;
+      if (timer) window.clearTimeout(timer);
+      done(error);
+    }
+    try {
+      xhr = new XMLHttpRequest();
+      xhr.open("POST", url + "/auth/v1/token?grant_type=refresh_token", true);
+      xhr.setRequestHeader("apikey", key);
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4 || completed) return;
+        var body = null;
+        try { body = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (e) { body = null; }
+        if (xhr.status >= 200 && xhr.status < 300 && body && body.access_token) {
+          saveSession(body);
+          finish(null);
+        } else {
+          var message = body && (body.message || body.error_description || body.msg || body.hint);
+          if (xhr.status === 400 || xhr.status === 401) saveSession(null);
+          finish(new Error(message || (xhr.status === 400 || xhr.status === 401 ? "Your sign-in expired. Please sign in again." : "Could not refresh your sign-in. Check the connection and try again.")));
+        }
+      };
+      xhr.onerror = function () { finish(new Error("Could not refresh your sign-in. Check the connection and try again.")); };
+      xhr.onabort = function () { finish(new Error("The sign-in refresh was interrupted. Please sign in again.")); };
+      xhr.ontimeout = function () { finish(new Error("Sign-in took too long to refresh. Please reload and try again.")); };
+      timer = window.setTimeout(function () {
+        if (completed) return;
+        finish(new Error("Could not refresh your sign-in. Check the connection and try again."));
+        try { xhr.abort(); } catch (ignore) {}
+      }, 25000);
+      try { xhr.timeout = 25000; } catch (ignoreTimeout) {}
+      xhr.send(JSON.stringify({ refresh_token: session.refresh_token }));
+    } catch (error) {
+      finish(error && error.message ? error : new Error("Could not refresh your sign-in. Check the connection and try again."));
+    }
   }
   function request(path, method, data, extra, done) {
     function send(retried) {
-      var xhr = new XMLHttpRequest();
-      xhr.open(method || "GET", url + path, true);
-      authHeaders(xhr, extra);
-      xhr.onreadystatechange = function () {
-        if (xhr.readyState !== 4) return;
-        var body = null;
-        try { body = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (e) { body = xhr.responseText; }
-        if (xhr.status >= 200 && xhr.status < 300) { done(null, body); return; }
-        if (xhr.status === 401 && !retried && session && session.refresh_token) {
-          refreshSession(function (refreshError) { if (refreshError) done(refreshError); else send(true); });
-          return;
-        }
-        done(new Error((body && (body.message || body.error_description || body.msg || body.hint)) || "The K-fics service returned an error."));
-      };
-      xhr.send(data ? JSON.stringify(data) : null);
+      var xhr = new XMLHttpRequest(), completed = false, timer = null;
+      function finish(error, body) {
+        if (completed) return;
+        completed = true;
+        if (timer) window.clearTimeout(timer);
+        done(error, body);
+      }
+      try {
+        xhr.open(method || "GET", url + path, true);
+        authHeaders(xhr, extra);
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4 || completed) return;
+          var body = null;
+          try { body = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (e) { body = xhr.responseText; }
+          if (xhr.status >= 200 && xhr.status < 300) { finish(null, body); return; }
+          if (xhr.status === 401 && !retried && session && session.refresh_token) {
+            completed = true; if (timer) window.clearTimeout(timer);
+            refreshSession(function (refreshError) { if (refreshError) done(refreshError); else send(true); });
+            return;
+          }
+          finish(new Error(xhr.status === 0 ? "Could not connect to K-fics. Check your internet connection and reload." : ((body && (body.message || body.error_description || body.msg || body.hint)) || "The K-fics service returned an error.")));
+        };
+        xhr.onerror = function () { finish(new Error("Could not connect to K-fics. Check your internet connection and reload.")); };
+        xhr.onabort = function () { finish(new Error("The connection to K-fics was interrupted. Please reload.")); };
+        xhr.ontimeout = function () { finish(new Error("The K-fics request took too long. Check your connection and reload.")); };
+        timer = window.setTimeout(function () {
+          if (completed) return;
+          finish(new Error("The K-fics request took too long. Check your connection and reload."));
+          try { xhr.abort(); } catch (ignore) {}
+        }, 25000);
+        try { xhr.timeout = 25000; } catch (ignoreTimeout) {}
+        xhr.send(data ? JSON.stringify(data) : null);
+      } catch (error) {
+        finish(error && error.message ? error : new Error("The K-fics request could not start. Please reload."));
+      }
     }
     send(false);
   }
@@ -377,12 +410,18 @@
   function loadStory() {
     var root = $("[data-story-page]");
     if (!root) return;
+    function showStoryFailure(title, message, kind) {
+      var heading = $("[data-story-title]", root), summary = $("[data-story-summary]", root);
+      if (heading) heading.textContent = title;
+      if (summary) summary.textContent = message;
+      notice(message, kind || "error");
+    }
     var id = param("id");
-    if (!id) { notice("Choose a published story from the discovery shelf.", "message"); return; }
-    if (!configured()) { notice("Stories are unavailable right now.", "error"); return; }
+    if (!id) { showStoryFailure("No story selected", "Choose a published story from the discovery shelf.", "message"); return; }
+    if (!configured()) { showStoryFailure("Stories unavailable", "Stories are unavailable right now."); return; }
     function loadStoryDetails() {
     request("/rest/v1/stories?select=*,profiles!stories_author_id_fkey(id,display_name,avatar_path,avatar_emoji,avatar_design,avatar_animation)&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
-      if (error || !rows || !rows[0]) { notice(error ? error.message : "This story could not be found.", "error"); return; }
+      if (error || !rows || !rows[0]) { showStoryFailure(error ? "Could not load story" : "Story not found", error ? error.message : "This story could not be found."); return; }
       var story = rows[0], author = story.profiles && story.profiles.display_name ? story.profiles.display_name : "";
       wireBookmarkLink(story.id);
       var toolsSlot = $("[data-book-tools]", root), quizSlot = $("[data-kfics-quiz][data-mode=reader]", root), saveStoryLink = $("[data-save-story]", root);
@@ -437,9 +476,16 @@
   function loadReader() {
     var root = $("[data-reader-page]");
     if (!root) return;
+    function showReaderFailure(message) {
+      var storyLink = $("[data-reader-story]", root), title = $("[data-reader-title]", root), copy = $("[data-reader-copy]", root);
+      if (storyLink) { storyLink.textContent = "Story could not be loaded"; storyLink.href = "/"; storyLink.hidden = false; storyLink.style.display = ""; }
+      if (title) title.textContent = "Reader unavailable";
+      if (copy) copy.textContent = message || "Check your connection and reload this page.";
+      notice(message || "The story could not be loaded. Please check your connection and reload.", "error");
+    }
     var storyId = param("storyId"), chapterId = param("chapterId");
-    if (!storyId) { notice("Choose a chapter from a published story.", "message"); return; }
-    if (!configured()) { notice("Stories are unavailable right now.", "error"); return; }
+    if (!storyId) { showReaderFailure("Choose a chapter from a published story."); return; }
+    if (!configured()) { showReaderFailure("Stories are unavailable right now."); return; }
     var chapterFields = "select=*,stories!chapters_story_id_fkey(id,title,author_id,age_label,profiles!stories_author_id_fkey(id,display_name,avatar_path,avatar_emoji,avatar_design,avatar_animation))";
     var query = "/rest/v1/chapters?" + chapterFields + "&story_id=eq." + encodeURIComponent(storyId) + (chapterId ? "&id=eq." + encodeURIComponent(chapterId) : "") + "&order=chapter_order.asc&limit=1";
     function resolveChapter(error, rows) {
@@ -447,8 +493,7 @@
       var fallback = "/rest/v1/chapters?" + chapterFields + "&story_id=eq." + encodeURIComponent(storyId) + "&order=chapter_order.asc&limit=1";
       request(fallback, "GET", null, null, function (fallbackError, fallbackRows) {
         if (fallbackError || !fallbackRows || !fallbackRows[0]) {
-          if (fallbackError) notice(fallbackError.message, "error");
-          else notice("This story does not currently have any readable chapters.", "error");
+          showReaderFailure(fallbackError ? fallbackError.message : "This story does not currently have any readable chapters.");
           return;
         }
         try { window.history.replaceState(null, "", "/read?storyId=" + encodeURIComponent(storyId) + "&chapterId=" + encodeURIComponent(fallbackRows[0].id)); } catch (ignore) {}
@@ -457,7 +502,7 @@
       });
     }
     function finishReader(error, rows) {
-      if (error || !rows || !rows[0]) { notice(error ? error.message : "This story does not currently have any readable chapters.", "error"); return; }
+      if (error || !rows || !rows[0]) { showReaderFailure(error ? error.message : "This story does not currently have any readable chapters."); return; }
       var chapter = rows[0], story = chapter.stories || {}, author = story.profiles && story.profiles.display_name ? story.profiles.display_name : "";
       wireBookmarkLink(story.id || storyId);
       var order = Number(chapter.chapter_order) || 1;
