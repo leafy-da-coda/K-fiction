@@ -187,11 +187,15 @@
     var storageKey = "kfics.device", value = "", bytes, i;
     try { value = window.localStorage.getItem(storageKey) || ""; } catch (e) {}
     if (/^[0-9a-f]{32}$/i.test(value)) return value.toLowerCase();
-    bytes = new Uint8Array(16);
-    try { if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes); else throw new Error("crypto unavailable"); }
-    catch (e) { for (i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256); }
     value = "";
-    for (i = 0; i < bytes.length; i++) value += (bytes[i] < 16 ? "0" : "") + bytes[i].toString(16);
+    try { if (typeof Uint8Array !== "undefined") bytes = new Uint8Array(16); } catch (e) { bytes = null; }
+    if (bytes) {
+      try { if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes); else throw new Error("crypto unavailable"); }
+      catch (e) { for (i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256); }
+      for (i = 0; i < bytes.length; i++) value += (bytes[i] < 16 ? "0" : "") + bytes[i].toString(16);
+    } else {
+      for (i = 0; i < 32; i++) value += Math.floor(Math.random() * 16).toString(16);
+    }
     try { window.localStorage.setItem(storageKey, value); } catch (e) {}
     return value;
   }
@@ -407,12 +411,27 @@
     var saved = false;
     link.href = "#";
     function label() { link.textContent = saved ? "✓ Saved" : "♡ Save"; link.setAttribute("aria-pressed", saved ? "true" : "false"); }
-    function refresh() { return window.KficsBookTools.getLibraryEntry(storyId).then(function (rows) { saved = !!(rows && rows.length && rows[0].is_bookmarked === true); label(); }); }
+    function refresh() {
+      try {
+        var result = window.KficsBookTools.getLibraryEntry(storyId);
+        if (!result || typeof result.then !== "function") return null;
+        return result.then(function (rows) { saved = !!(rows && rows.length && rows[0].is_bookmarked === true); label(); });
+      } catch (ignore) { return null; }
+    }
     link.onclick = function (event) {
       event.preventDefault(); link.setAttribute("aria-busy", "true");
-      (saved ? window.KficsBookTools.removeBookmark(storyId) : window.KficsBookTools.saveBookmark(storyId)).then(function () { saved = !saved; label(); }).catch(function (error) { link.title = error.message; }).then(function () { link.removeAttribute("aria-busy"); });
+      var operation;
+      try { operation = saved ? window.KficsBookTools.removeBookmark(storyId) : window.KficsBookTools.saveBookmark(storyId); }
+      catch (error) { link.title = error.message || "Library controls are unavailable in this browser."; link.removeAttribute("aria-busy"); return; }
+      if (!operation || typeof operation.then !== "function") { link.title = "Library controls are unavailable in this browser."; link.removeAttribute("aria-busy"); return; }
+      try {
+        operation.then(function () { saved = !saved; label(); link.removeAttribute("aria-busy"); }, function (error) { link.title = error && error.message ? error.message : "Could not update your library."; link.removeAttribute("aria-busy"); });
+      } catch (error) { link.title = error && error.message ? error.message : "Could not update your library."; link.removeAttribute("aria-busy"); }
     };
-    refresh().catch(function () {});
+    var initialRefresh = refresh();
+    if (initialRefresh && typeof initialRefresh.then === "function") {
+      try { initialRefresh.then(null, function () {}); } catch (ignore) {}
+    }
   }
   function loadStory() {
     var root = $("[data-story-page]");
@@ -543,8 +562,12 @@
               var controls = $$("[data-reader-next-page]", root); if (controls.length) { for (var step = 0; step < page; step++) controls[0].click(); }
             }
           }
-          if (session && session.user && window.KficsBookTools) window.KficsBookTools.getLibraryEntry(story.id || storyId).then(function (entries) { startReader(entries && entries[0]); }).catch(function () { startReader(null); });
-          else startReader(null);
+          if (session && session.user && window.KficsBookTools) {
+            var libraryRequest = null;
+            try { libraryRequest = window.KficsBookTools.getLibraryEntry(story.id || storyId); } catch (ignoreLibrary) {}
+            if (libraryRequest && typeof libraryRequest.then === "function") libraryRequest.then(function (entries) { startReader(entries && entries[0]); }, function () { startReader(null); });
+            else startReader(null);
+          } else startReader(null);
         });
       });
     }
