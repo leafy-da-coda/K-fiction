@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8f2">
+  <meta name="description" content="K-fics site-wide moderation tools.">
+  <title>[OVERWRITE] — K-fics</title>
+  <link rel="stylesheet" href="/src/index.css">
+</head>
+<body class="static-page">
+  <div class="app-frame">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a>
+      <nav class="top-actions" aria-label="Account actions">
+        <a class="button button-quiet" href="/account">Sign in</a>
+        <a class="button button-coral top-write" href="/desk">My desk</a>
+      </nav>
+    </header>
+    <nav class="site-nav" aria-label="Main navigation" data-site-nav>
+      <a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/desk" data-nav="desk">Desk</a><a href="/profile" data-nav="profile">Profile</a><a href="/community" data-nav="community">Community</a><a href="https://orbit-chat.therealandyfromtoystory.workers.dev/" data-nav="chat">Chat</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a>
+    </nav>
+    <main class="editor-wrap overwrite-editor">
+      <p class="overwrite-status" data-overwrite-loading role="status" aria-live="polite">Checking your access…</p>
+      <section data-overwrite-denied hidden class="auth-wall">
+        <div class="auth-wall-icon">⌁</div><span class="section-kicker">RESTRICTED</span><h1>Not your page.</h1>
+        <p>Sign in with the account used to reach the soul. Ordinary admins are excluded, but owner status alone does not exclude someone; Creator access is granted separately through Supabase.</p>
+        <a class="button button-coral" href="/account?returnTo=%2Foverwrite">Sign in</a>
+        <a class="button button-outline" href="/">Return to K-fics</a>
+      </section>
+      <section data-overwrite-app hidden>
+        <a class="back-link" href="/">← Back to K-fics</a>
+        <header class="overwrite-heading">
+          <span class="section-kicker">SITE-WIDE CONTROL</span>
+          <h1><span class="overwrite-word">OVERWRITE</span></h1>
+          <p>Changes here affect everyone. Private drafts, account credentials, security roles and IP data stay protected.</p>
+        </header>
+        <p data-overwrite-notice class="overwrite-notice" role="status" aria-live="polite"></p>
+
+        <section class="editor-card" aria-labelledby="overwrite-stories-title">
+          <div class="editor-card-head"><span>01</span><div><strong id="overwrite-stories-title">Published stories</strong><small>Edit public book details or hide a story from Discover.</small></div></div>
+          <form data-story-search-form class="overwrite-search-form"><label class="field-label">SEARCH PUBLIC STORIES<input name="q" type="search" maxlength="100" placeholder="Title, summary or author"></label><button class="button button-outline" type="submit">Search stories</button></form>
+          <div class="overwrite-results" data-overwrite-stories></div>
+          <button class="button button-outline button-small" data-more-stories type="button" hidden>Load more stories</button>
+        </section>
+
+        <section class="editor-card" aria-labelledby="overwrite-comments-title">
+          <div class="editor-card-head"><span>02</span><div><strong id="overwrite-comments-title">Book comments</strong><small>Edit or remove comments on public, non-R18 books.</small></div></div>
+          <form data-comment-search-form class="overwrite-search-form"><label class="field-label">SEARCH COMMENTS<input name="q" type="search" maxlength="100" placeholder="Comment, username or book title"></label><button class="button button-outline" type="submit">Search comments</button></form>
+          <div class="overwrite-results" data-overwrite-comments></div>
+          <button class="button button-outline button-small" data-more-comments type="button" hidden>Load more comments</button>
+        </section>
+
+        <section class="editor-card" aria-labelledby="overwrite-profiles-title">
+          <div class="editor-card-head"><span>03</span><div><strong id="overwrite-profiles-title">Profile pictures</strong><small>Find a public profile and reset its picture to the default. Creator accounts remain protected.</small></div></div>
+          <form data-profile-search-form class="overwrite-search-form"><label class="field-label">SEARCH USERNAMES<input name="q" type="search" maxlength="60" required placeholder="Enter a username"></label><button class="button button-outline" type="submit">Find profile</button></form>
+          <div class="overwrite-results" data-overwrite-profiles></div>
+        </section>
+
+        <section class="editor-card" aria-labelledby="overwrite-announcements-title">
+          <div class="editor-card-head"><span>04</span><div><strong id="overwrite-announcements-title">Message everyone</strong><small>Post or remove a site-wide announcement.</small></div></div>
+          <form data-announcement-form>
+            <label class="field-label">TITLE<input name="title" type="text" maxlength="120" required placeholder="A short announcement"></label>
+            <label class="field-label">MESSAGE<textarea name="body" rows="4" maxlength="2000" required placeholder="This appears on the home page for everyone."></textarea></label>
+            <label class="field-label">OPTIONAL INTERNAL LINK<input name="link_path" type="text" maxlength="160" placeholder="/discover"></label>
+            <label class="field-label">LINK LABEL<input name="link_label" type="text" maxlength="40" placeholder="Open"></label>
+            <button class="button button-coral" type="submit">Publish announcement</button>
+          </form>
+          <div class="overwrite-results" data-overwrite-announcements></div>
+        </section>
+
+        <section class="editor-card creator-only" data-creator-panel hidden aria-labelledby="creator-controls-title">
+          <div class="editor-card-head"><span>◆</span><div><strong id="creator-controls-title">Creator controls</strong><small>Creator is a separate Supabase-granted role and cannot be assigned here.</small></div></div>
+          <p>If the Overwrite holder misuses their access, revoke that role here. This does not transfer it to anyone else.</p>
+          <button class="button button-outline" data-revoke-overwrite type="button">Revoke Overwrite powers</button>
+        </section>
+      </section>
+    </main>
+    <footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
+  </div>
+  <script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
+  <script src="/kfics-legacy.js"></script>
+  <script src="/overwrite.js"></script>
+</body>
+</html>

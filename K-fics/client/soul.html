@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#030204">
+  <meta name="description" content="A hidden K-fics page.">
+  <title>A quiet light — K-fics</title>
+  <link rel="stylesheet" href="/src/index.css">
+</head>
+<body class="soul-page">
+  <main class="soul-shell">
+    <div class="soul-stage" aria-label="Two shadowed hands holding a small purple soul">
+      <img class="soul-background" src="/soul-floating-hands-shadowed-no-heart.png" alt="Two angular, hollow hands in shadow">
+      <button id="soul-heart-button" class="soul-heart-button" type="button" aria-label="Touch the purple soul" title="Touch the soul">
+        <img class="soul-heart-art" src="/soul-heart-overlay.png" alt="" draggable="false">
+      </button>
+    </div>
+    <div class="soul-controls">
+      <p id="soul-status" role="status" aria-live="polite">A quiet light waits between the hands.</p>
+      <a id="soul-signin" href="/account?returnTo=%2Fsoul" hidden>Sign in to reach the soul</a>
+      <a class="soul-home-link" href="/">← K-fics</a>
+    </div>
+  </main>
+  <div id="soul-blackout" class="soul-blackout" aria-hidden="true" hidden></div>
+  <script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
+  <script src="/kfics-legacy.js"></script>
+  <script src="/soul.js"></script>
+</body>
+</html>

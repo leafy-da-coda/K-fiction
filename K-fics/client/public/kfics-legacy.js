@@ -670,7 +670,7 @@
       request(endpoint, "POST", payload, null, function (error, body) {
         if (error) { notice(error.message, "error"); return; }
         if (mode === "signup" && !body.access_token) { notice("Account created. Check your email to confirm it, then sign in.", "message"); mode = "signin"; accountMode(form, mode); return; }
-        saveSession(body); authUi(); notice("Signed in. Your K-fics corner is ready.", "message"); window.setTimeout(function () { window.location.href = "/"; }, 500);
+        saveSession(body); authUi(); notice("Signed in. Your K-fics corner is ready.", "message"); window.setTimeout(function () { var returnTo = param("returnTo"); window.location.href = safePath(returnTo) ? returnTo : "/"; }, 500);
       });
     };
   }
@@ -999,7 +999,7 @@
   function reapplyFilter() { var input = $(".browse-search input"); if (input) filterCards(input.value); }
   function wireSearch() {
     var forms = $$(".top-search-wrap, .browse-search"), i, input = $(".browse-search input"), q = param("q").replace(/\+/g, " ");
-    for (i = 0; i < forms.length; i++) forms[i].onsubmit = function (event) { event.preventDefault(); var field = this.querySelector("input"); filterCards(field ? field.value : ""); };
+    for (i = 0; i < forms.length; i++) forms[i].onsubmit = function (event) { event.preventDefault(); var field = this.querySelector("input"), value = field ? field.value : ""; if (field && value === "XGASTER" && isDiscoverView()) { try { window.sessionStorage.setItem("kfics.soul.entry", "xgaster"); } catch (ignoreStorage) {} window.location.href = "/soul"; return; } filterCards(value); };
     if (input && q) input.value = q;
   }
   /* The landing page has two views on one URL: "/" (welcome) and "/#discover" (browse + search). */
@@ -1045,6 +1045,15 @@
     myProfile(function (error, profile) {
       if (error || !profile || !(profile.is_admin || profile.is_owner)) return;
       for (var i = 0; i < links.length; i++) links[i].style.display = "";
+    });
+  }
+  function showOverwriteMenu() {
+    var button = $("[data-overwrite-menu]");
+    if (!button || !session) return;
+    request("/rest/v1/rpc/kfics_overwrite_status", "POST", {}, null, function (error, result) {
+      if (error) return;
+      var status = result && Object.prototype.toString.call(result) === "[object Array]" ? result[0] : result;
+      if (status && status.can_open_editor === true) { button.hidden = false; button.style.display = ""; }
     });
   }
   function ensureLyricsNav() {
@@ -1100,7 +1109,7 @@
     authUi(); accountUi(); wireRouting(); routeHome();
     ensureLyricsNav();
     if (!configured()) { loadDesk(); return; }
-    showAdminLink(); heartbeat(); window.setInterval(heartbeat, 120000); loadHome(); loadStory(); loadReader(); loadLibrary(); loadDesk(); wireSearch(); wireRefresh(); showAnnouncements();
+    showAdminLink(); showOverwriteMenu(); heartbeat(); window.setInterval(heartbeat, 120000); loadHome(); loadStory(); loadReader(); loadLibrary(); loadDesk(); wireSearch(); wireRefresh(); showAnnouncements();
     var account = $(".account-form:not([data-profile-form])"), profile = $("[data-profile-form]"), writer = $("form[data-write-form]");
     if (account) handleAccount(account);
     if (profile) handleProfile(profile);

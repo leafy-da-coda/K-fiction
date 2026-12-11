@@ -233,6 +233,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: path.resolve(import.meta.dirname, "client/index.html"),
+        soul: path.resolve(import.meta.dirname, "client/soul.html"),
+        overwrite: path.resolve(import.meta.dirname, "client/overwrite.html"),
         story: path.resolve(import.meta.dirname, "client/story.html"),
         read: path.resolve(import.meta.dirname, "client/read.html"),
         write: path.resolve(import.meta.dirname, "client/write.html"),

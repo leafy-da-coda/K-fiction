@@ -796,3 +796,74 @@ button, input, textarea, select { border-radius: 5px; }
 .kfics-comment-author .inline-author-avatar{flex:none;margin:0}
 .admin-avatar{flex:none}
 .inline-author-link{display:inline-flex;align-items:center;gap:4px}
+
+
+/* The secret control follows the supplied neon-purple outline reference, without a black fill. */
+.overwrite-menu-button{background:transparent!important;border:3px double #b85af0;border-radius:3px;color:#dc9cff;font:700 12px/1.2 ui-monospace,"Courier New",monospace;letter-spacing:.13em;text-shadow:0 0 7px #c45aff;box-shadow:0 0 0 1px #8134b966,0 0 12px #9d35d12e;padding:0 13px;white-space:nowrap}
+.overwrite-menu-button:hover:not(:disabled){background:transparent!important;border-color:#e2a2ff;color:#f1d7ff;box-shadow:0 0 0 1px #ba69eb99,0 0 15px #a344dc66}
+.overwrite-menu-button[hidden]{display:none!important}
+.static-page .top-actions>a.overwrite-menu-button[hidden]{display:none!important;visibility:hidden!important}
+.overwrite-menu-button:focus-visible{outline:2px solid #e0a6ff;outline-offset:3px}
+
+/* /soul uses the approved scene as a static layer and moves only its small heart crop. */
+.soul-page{min-height:100vh;background:#020103;color:#ddd;overflow-x:hidden;visibility:hidden}
+.soul-page.soul-entry-ok{visibility:visible}
+.soul-shell{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:12px 14px 18px}
+.soul-stage{position:relative;width:100%;max-width:1408px;margin:0 auto}
+.soul-background{display:block;width:100%;height:auto}
+#soul-heart-button{position:absolute;left:45.45%;top:36.62%;width:9.09%;height:14.65%;margin:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer;mix-blend-mode:screen;animation:soul-heart-bob 3s ease-in-out infinite;z-index:2}
+.soul-heart-art{display:block;width:100%;height:100%;object-fit:fill;mix-blend-mode:screen;-webkit-user-drag:none}
+@keyframes soul-heart-bob{0%,100%{margin-top:0}50%{margin-top:-6px}}
+.soul-controls{min-height:42px;padding:7px 10px;text-align:center;color:#aaa0b4;font-size:12px;line-height:1.5}
+.soul-controls p{margin:0 0 4px}
+.soul-controls a{color:#d9b0ff;text-decoration:underline}
+.soul-home-link{display:inline-block;margin-top:3px;font-size:11px}
+.soul-blackout,.soul-blackout[hidden]{position:fixed;top:0;right:0;bottom:0;left:0;background:#000;z-index:999999}
+.soul-blackout[hidden]{display:none}
+@media(max-width:800px){
+  .soul-shell{min-height:100vh;padding:8px 6px 14px}
+  .soul-stage{width:100%;max-width:none}
+  #soul-heart-button{animation:soul-heart-bob 3.2s ease-in-out infinite!important;animation-direction:alternate!important}
+  .soul-controls{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){#soul-heart-button{animation:none!important;margin-top:0!important}}
+
+/* Overwrite controls use ordinary flow and large hit targets for Kobo and small screens. */
+.overwrite-editor{max-width:900px}
+.overwrite-heading{margin:4px 0 20px;padding:22px;background:#24172b;border:1px solid #8e43b5;border-radius:12px;color:#f0defb;box-shadow:0 0 18px #7932a42a}
+.overwrite-heading h1{margin:8px 0;font:700 30px/1.1 ui-monospace,"Courier New",monospace;letter-spacing:.12em;color:#d795ff;text-shadow:0 0 10px #ab49e5}
+.overwrite-heading p{margin:0;max-width:720px;color:#d3c4da;font-size:12px;line-height:1.6}
+.overwrite-word{border:3px double #be72ef;padding:4px 10px;display:inline-block}
+.overwrite-notice{min-height:1.4em;padding:9px 12px;border-radius:8px;color:#74685e;font-size:12px}
+.overwrite-notice:empty{display:none}
+.overwrite-notice.error{background:#fff0ed;color:#a53e2c}
+.overwrite-notice.success{background:#edf2e9;color:#52694b}
+.overwrite-search-form{display:block;margin:6px 0 14px}
+.overwrite-search-form .field-label{margin-bottom:8px}
+.overwrite-search-form .button{margin:2px 0 0}
+.overwrite-results{display:grid;gap:10px;margin-top:12px}
+.overwrite-result-card{padding:13px;border:1px solid #eee6dd;border-radius:10px;background:#fffefa;overflow-wrap:anywhere}
+.overwrite-result-heading{display:grid;gap:4px;margin-bottom:9px}
+.overwrite-result-heading strong{font:400 18px var(--serif);color:#342f2a}
+.overwrite-result-heading small{font-size:10px;color:#8d8379}
+.overwrite-result-card>p{font-size:12px;line-height:1.6;color:#746b62;white-space:pre-wrap}
+.overwrite-result-card textarea,.overwrite-result-card input{display:block;width:100%;min-height:44px;border:1px solid #e6ded5;border-radius:7px;background:#fff;padding:10px;font:12px/1.5 inherit;color:#322e2a;margin:6px 0 11px}
+.overwrite-result-card textarea{resize:vertical}
+.overwrite-result-actions{display:block;margin-top:8px}
+.overwrite-result-actions .button,.overwrite-result-card>.button{margin:4px 7px 4px 0}
+.overwrite-empty{padding:12px;color:#887e74;font-size:12px}
+.danger-button{border-color:#dca69c;color:#9a4334}
+.creator-only{border-color:#b86fe0;box-shadow:0 0 14px #8d39bd1a}
+.creator-only p{font-size:12px;line-height:1.65;color:#746b62}
+@media(max-width:900px){html body .overwrite-result-card textarea,html body .overwrite-result-card input{font-size:16px}}
+@media(max-width:900px){
+  .overwrite-heading{padding:17px 14px}
+  .overwrite-heading h1{font-size:24px}
+  .overwrite-editor .editor-card{padding:14px 12px}
+  .overwrite-result-actions .button,.overwrite-result-card>.button{display:inline-block;min-height:44px;margin:6px 6px 4px 0;padding:10px 12px}
+  .overwrite-result-card textarea,.overwrite-result-card input{font-size:16px}
+}
+
+/* The crop itself uses screen blending; the button remains a plain transparent hit target. */
+#soul-heart-button{mix-blend-mode:normal}
+.overwrite-result-card textarea,.overwrite-result-card input{font-family:inherit;font-size:12px;line-height:1.5}
