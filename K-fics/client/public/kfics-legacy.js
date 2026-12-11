@@ -935,24 +935,31 @@
           p_cover_font: metadata.cover_font, p_cover_image_path: metadata.cover_image_path,
           p_chapter_title: chapterTitle, p_chapter_content: chapterContent
         }, null, function (error, result) {
-          savingDraft = false; if (saveButton) saveButton.disabled = false;
           if (error || !result || !result.story_id || !result.chapter_id) {
+            savingDraft = false; if (saveButton) saveButton.disabled = false;
             notice(error ? error.message : "The draft was not confirmed as saved. Your text is still in the editor; try again.", "error"); return;
           }
-          var wasNew = !storyId, chapter = { id: result.chapter_id, story_id: result.story_id, title: chapterTitle || ("Chapter " + result.chapter_order), content: chapterContent, chapter_order: result.chapter_order };
-          storyId = result.story_id; storyOwnerId = storyOwnerId || String(session.user.id); isStoryOwner = storyOwnerId === String(session.user.id);
-          selectedStatus = "draft"; previousCoverPath = coverPath = metadata.cover_image_path || "";
+          var wasNew = !storyId, savedStoryId = result.story_id, savedChapterId = result.chapter_id;
           if (wasNew) {
-            if (picker) { var option = document.createElement("option"); option.value = storyId; option.text = metadata.title + " (draft)"; picker.appendChild(option); picker.value = String(storyId); }
-            mountCollaborators(storyId);
+            if (picker) { var option = document.createElement("option"); option.value = savedStoryId; option.text = metadata.title + " (draft)"; picker.appendChild(option); picker.value = String(savedStoryId); }
+            mountCollaborators(savedStoryId);
           }
-          if (editingChapterId) {
-            for (var i = 0; i < chaptersData.length; i++) if (String(chaptersData[i].id) === String(editingChapterId)) { chaptersData[i] = chapter; break; }
+          storyId = savedStoryId; storyOwnerId = storyOwnerId || String(session.user.id); isStoryOwner = storyOwnerId === String(session.user.id);
+          selectedStatus = "draft"; previousCoverPath = coverPath = metadata.cover_image_path || "";
+          request("/rest/v1/chapters?select=id,title,content,chapter_order&id=eq." + encodeURIComponent(savedChapterId) + "&story_id=eq." + encodeURIComponent(savedStoryId) + "&limit=1", "GET", null, null, function (verifyError, savedRows) {
+            savingDraft = false; if (saveButton) saveButton.disabled = false;
+            if (verifyError || !savedRows || !savedRows[0] || String(savedRows[0].content || "") !== chapterContent) {
+              editingChapterId = savedChapterId;
+              notice("K-fics could not verify that the full chapter text was saved. Your text is still in the editor; try Save draft again before leaving.", "error"); return;
+            }
+            var chapter = savedRows[0], foundChapter = false;
+            for (var i = 0; i < chaptersData.length; i++) if (String(chaptersData[i].id) === String(savedChapterId)) { chaptersData[i] = chapter; foundChapter = true; break; }
+            if (!foundChapter) chaptersData.push(chapter);
             editingChapterId = "";
-          } else chaptersData.push(chapter);
-          if (previousCoverPath && previousCoverPath !== metadata.cover_image_path && window.KficsBookTools) window.KficsBookTools.deleteImage(previousCoverPath).catch(function () {});
-          showChapters(chaptersData); form.elements.chapter_title.value = ""; form.elements.content.value = ""; updateWordCount(); updateChapterUi();
-          notice("Draft saved. Your book details and chapter were saved together.", "message");
+            if (previousCoverPath && previousCoverPath !== metadata.cover_image_path && window.KficsBookTools) window.KficsBookTools.deleteImage(previousCoverPath).catch(function () {});
+            showChapters(chaptersData); form.elements.chapter_title.value = ""; form.elements.content.value = ""; updateWordCount(); updateChapterUi();
+            notice("Draft saved and the full chapter text was verified in your account.", "message");
+          });
         });
       }
       function saveStoryDetails() {

@@ -217,7 +217,9 @@ async function readSmallJson(request, maxBytes) {
 
 export async function onRequestPost({ request, env }) {
   const origin = request.headers.get("Origin");
-  if (!origin || origin !== new URL(request.url).origin) return reply(403, { error: "Same-origin requests only." });
+  // Older Kobo WebKit builds may omit Origin on same-origin XHR. A present
+  // Origin must still match; Bearer auth below remains mandatory.
+  if (origin && origin !== new URL(request.url).origin) return reply(403, { error: "Same-origin requests only." });
   if ((!env.AI && !env.GEMINI_API_KEY) || !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_PUBLISHABLE_KEY) {
     return reply(503, { error: "The helper service is not configured yet." });
   }
