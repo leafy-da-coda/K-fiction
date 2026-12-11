@@ -1049,11 +1049,52 @@
   }
   function showOverwriteMenu() {
     var button = $("[data-overwrite-menu]");
-    if (!button || !session) return;
+    var path = window.location.pathname || "/";
+    if (!session || /^\/(overwrite(?:\.html)?|soul(?:\.html)?)\/?$/.test(path)) return;
+    if (!button) {
+      var actions = $(".top-actions");
+      if (!actions) return;
+      button = document.createElement("a");
+      button.href = "#overwrite-edit";
+      button.className = "button overwrite-menu-button";
+      button.setAttribute("data-overwrite-menu", "true");
+      button.setAttribute("aria-label", "Toggle the in-place Overwrite editor");
+      button.textContent = "[OVERWRITE]";
+      button.hidden = true;
+      actions.appendChild(button);
+    }
     request("/rest/v1/rpc/kfics_overwrite_status", "POST", {}, null, function (error, result) {
       if (error) return;
       var status = result && Object.prototype.toString.call(result) === "[object Array]" ? result[0] : result;
-      if (status && status.can_open_editor === true) { button.hidden = false; button.style.display = ""; }
+      if (!status || status.can_open_editor !== true) return;
+      button.hidden = false; button.style.display = "";
+      function isActive() { try { return window.sessionStorage.getItem("kfics.overwrite.inline") === "1"; } catch (ignore) { return false; } }
+      function loadVisualEditor() {
+        if (window.KficsOverwriteVisual) { window.KficsOverwriteVisual.start(); return; }
+        if ($('script[src="/kfics-overwrite-visual.js"]')) return;
+        var script = document.createElement("script");
+        script.src = "/kfics-overwrite-visual.js";
+        script.onerror = function () { try { window.sessionStorage.removeItem("kfics.overwrite.inline"); } catch (ignore) {} notice("The in-place editor did not load. Please reload and try again.", "error"); };
+        document.body.appendChild(script);
+      }
+      function updateButton() {
+        var active = isActive();
+        button.textContent = active ? "[EXIT OVERWRITE]" : "[OVERWRITE]";
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+        if (active) loadVisualEditor();
+      }
+      button.onclick = function (event) {
+        if (event && event.preventDefault) event.preventDefault();
+        if (isActive()) {
+          try { window.sessionStorage.removeItem("kfics.overwrite.inline"); } catch (ignore) {}
+          window.location.reload();
+          return false;
+        }
+        try { window.sessionStorage.setItem("kfics.overwrite.inline", "1"); } catch (ignore) {}
+        updateButton();
+        return false;
+      };
+      updateButton();
     });
   }
   function ensureLyricsNav() {
