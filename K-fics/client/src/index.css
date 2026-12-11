@@ -672,6 +672,7 @@ body { background: #f6f2e9; color: #302e29; }
 .detail-author .inline-author-avatar { width: 25px; height: 25px; margin: 0 5px 0 0; }
 .story-of-day-author { display: flex; align-items: center; gap: 5px; }
 button, input, textarea, select { border-radius: 5px; }
+select[data-kobo-safe-listbox="true"] { box-sizing: border-box; max-height: 12em; overflow-y: auto; }
 @media (max-width: 520px) {
   .cover-preview .story-cover { width: 125px; height: 162px; min-height: 162px; }
   .inline-author-avatar { width: 22px; height: 22px; }
