@@ -707,7 +707,7 @@
   }
   function handleWrite(form) {
     var publish = $("[data-publish-story]"), picker = $("[data-existing-story]", form), chapterCount = 0, storyId = "", selectedStatus = "draft", storyOwnerId = "", isStoryOwner = false;
-    var editMode = param("edit") === "1", editStoryId = param("story"), chaptersData = [], editingChapterId = "", savingDraft = false;
+    var editMode = param("edit") === "1", editStoryId = param("story"), chaptersData = [], editingChapterId = "", savingDraft = false, publishAfterSave = false;
     var chapterCountLabel = $("[data-chapter-count]"), chapterHeading = $("[data-chapter-heading]"), chapterHelp = $("[data-chapter-help]"), savedList = $("[data-saved-chapters]"), saveButton = form.querySelector('button[type="submit"]');
     var cancelChapterButton = $("[data-cancel-chapter-edit]", form), statusLabel = $(".editor-top .draft-status");
     var ageSelect = null, ageSlot = $("[data-age-label]"), authorQuiz = $("[data-kfics-quiz][data-mode=author]");
@@ -798,9 +798,11 @@
       if (cancelChapterButton) { cancelChapterButton.hidden = !editingChapterId; cancelChapterButton.style.display = editingChapterId ? "" : "none"; }
       if (statusLabel) { statusLabel.textContent = selectedStatus === "published" ? "Published" : "Draft · not published"; statusLabel.className = "draft-status" + (selectedStatus === "published" ? " published" : ""); }
       if (publish) {
-        publish.disabled = !storyId || !chapterCount || selectedStatus === "published" || !isStoryOwner;
-        publish.textContent = selectedStatus === "published" ? "Published ✓" : (!storyId ? "Save a draft first" : (!chapterCount ? "Save a chapter first" : (!isStoryOwner ? "Only the owner can publish" : "Publish story →")));
-        publish.title = selectedStatus === "published" ? "This book is already published." : (!storyId ? "Save the story and its first chapter before publishing." : (!chapterCount ? "Save at least one chapter before publishing." : (!isStoryOwner ? "Only the book owner can publish." : "Publish this saved book.")));
+        var canCreateAndPublish = !storyId && !!session;
+        publish.disabled = selectedStatus === "published" || !session || (!!storyId && !isStoryOwner);
+        publish.textContent = selectedStatus === "published" ? "Published ✓" : (!session ? "Sign in to publish" : (!isStoryOwner && storyId ? "Only the owner can publish" : (!storyId || !chapterCount ? "Save & publish →" : "Publish story →")));
+        publish.title = selectedStatus === "published" ? "This book is already published." : (!session ? "Sign in before publishing." : (!isStoryOwner && storyId ? "Only the book owner can publish." : (!storyId || !chapterCount ? "Save and verify this story and its first chapter, then publish." : "Publish this saved book.")));
+        if (canCreateAndPublish) publish.disabled = false;
       }
     }
     function mountCollaborators(id) {
@@ -965,21 +967,35 @@
         }); break;
       }
     };
-    if (publish) publish.onclick = function () {
-      if (!isStoryOwner) { notice("Only the book owner can publish this story.", "error"); return; }
-      if (!storyId || !chapterCount) { notice("Save at least one chapter before publishing.", "error"); return; }
-      request("/rest/v1/stories?id=eq." + encodeURIComponent(storyId), "PATCH", { status: "published" }, { Prefer: "return=representation" }, function (error) {
-        if (error) { notice(error.message, "error"); return; }
+    function publishBook() {
+      if (!session || !session.user) { publishAfterSave = false; notice("Sign in before publishing a story.", "error"); return; }
+      if (!isStoryOwner || !storyId || !chapterCount) { publishAfterSave = false; notice("Save the story and at least one chapter first. Only its owner can publish it.", "error"); return; }
+      request("/rest/v1/stories?id=eq." + encodeURIComponent(storyId) + "&author_id=eq." + encodeURIComponent(session.user.id), "PATCH", { status: "published" }, { Prefer: "return=representation" }, function (error) {
+        publishAfterSave = false;
+        if (error) { notice("Publishing failed: " + error.message, "error"); return; }
         selectedStatus = "published"; updateChapterUi(); notice("Published. Everyone can now read this story.", "message");
       });
+    }
+    if (publish) publish.onclick = function () {
+      if (!session || !session.user) { notice("Sign in before publishing a story.", "error"); return; }
+      if (storyId && !isStoryOwner) { notice("Only the book owner can publish this story.", "error"); return; }
+      if (savingDraft) { notice("Your chapter is still saving. Wait for the save confirmation before publishing.", "message"); return; }
+      if (!storyId || !chapterCount || String(form.elements.content.value || "").trim() || editingChapterId) {
+        if (!String(form.elements.title.value || "").trim() || !String(form.elements.summary.value || "").trim() || !String(form.elements.content.value || "").trim()) { notice("Add a title, summary, and chapter text before publishing.", "error"); return; }
+        publishAfterSave = true;
+        if (form.onsubmit) form.onsubmit({ preventDefault: function () {} });
+        else { publishAfterSave = false; notice("Save the draft first, then publish it.", "error"); }
+        return;
+      }
+      publishBook();
     };
     form.onsubmit = function (event) {
       event.preventDefault();
-      if (!session) { notice("Sign in before saving a story.", "error"); return; }
-      if (form.elements.genre.value === "Choose a genre") { notice("Choose a genre before saving.", "error"); return; }
+      if (!session) { publishAfterSave = false; notice("Sign in before saving a story.", "error"); return; }
+      if (form.elements.genre.value === "Choose a genre") { publishAfterSave = false; notice("Choose a genre before saving.", "error"); return; }
       var metadata = { title: form.elements.title.value.trim(), summary: form.elements.summary.value.trim(), genre: form.elements.genre.value,
         cover_style: coverStyle ? coverStyle.value : "coral", cover_font: coverFont ? coverFont.value : "serif", cover_image_path: coverPath || null };
-      if (ageSelect && window.KficsBookTools) { try { metadata.age_label = window.KficsBookTools.agePayload(ageSelect).age_label; } catch (ageError) { notice(ageError.message, "error"); return; } }
+      if (ageSelect && window.KficsBookTools) { try { metadata.age_label = window.KficsBookTools.agePayload(ageSelect).age_label; } catch (ageError) { publishAfterSave = false; notice(ageError.message, "error"); return; } }
       function persistStoryDetails() {
         var chapterTitle = form.elements.chapter_title.value.trim(), chapterContent = form.elements.content.value.trim();
         request("/rest/v1/rpc/kfics_save_book_draft", "POST", {
@@ -991,6 +1007,7 @@
           p_chapter_title: chapterTitle, p_chapter_content: chapterContent
         }, null, function (error, result) {
           if (error || !result || !result.story_id || !result.chapter_id) {
+            publishAfterSave = false;
             savingDraft = false; if (saveButton) saveButton.disabled = false;
             notice(error ? error.message : "The draft was not confirmed as saved. Your text is still in the editor; try again.", "error"); return;
           }
@@ -1005,7 +1022,7 @@
             savingDraft = false; if (saveButton) saveButton.disabled = false;
             if (verifyError || !savedRows || !savedRows[0] || String(savedRows[0].content || "") !== chapterContent) {
               editingChapterId = savedChapterId;
-              notice("K-fics could not verify that the full chapter text was saved. Your text is still in the editor; try Save draft again before leaving.", "error"); return;
+              publishAfterSave = false; notice("K-fics could not verify that the full chapter text was saved. Your text is still in the editor; try Save draft again before leaving.", "error"); return;
             }
             var chapter = savedRows[0], foundChapter = false;
             for (var i = 0; i < chaptersData.length; i++) if (String(chaptersData[i].id) === String(savedChapterId)) { chaptersData[i] = chapter; foundChapter = true; break; }
@@ -1014,6 +1031,7 @@
             if (previousCoverPath && previousCoverPath !== metadata.cover_image_path && !/^https:\/\//i.test(previousCoverPath) && window.KficsBookTools) window.KficsBookTools.deleteImage(previousCoverPath).catch(function () {});
             showChapters(chaptersData); form.elements.chapter_title.value = ""; form.elements.content.value = ""; updateWordCount(); updateChapterUi();
             notice("Draft saved and the full chapter text was verified in your account.", "message");
+            if (publishAfterSave) publishBook();
           });
         });
       }
@@ -1021,17 +1039,17 @@
         if (savingDraft) return;
         savingDraft = true; if (saveButton) saveButton.disabled = true;
         if (!pendingCoverFile) { persistStoryDetails(); return; }
-        if (!window.KficsBookTools) { savingDraft = false; if (saveButton) saveButton.disabled = false; notice("Image uploads are unavailable right now.", "error"); return; }
+        if (!window.KficsBookTools) { publishAfterSave = false; savingDraft = false; if (saveButton) saveButton.disabled = false; notice("Image uploads are unavailable right now.", "error"); return; }
         window.KficsBookTools.uploadImage(pendingCoverFile, "covers").then(function (path) {
           coverPath = path; metadata.cover_image_path = path; pendingCoverFile = null; previousCoverPath = previousCoverPath || "";
           if (coverObjectUrl) { window.URL.revokeObjectURL(coverObjectUrl); coverObjectUrl = ""; }
           if (coverStatus) coverStatus.textContent = "Photo uploaded. Saving your book…";
           renderCoverPreview(); persistStoryDetails();
-        }).catch(function (error) { savingDraft = false; if (saveButton) saveButton.disabled = false; notice(error.message, "error"); });
+        }).catch(function (error) { publishAfterSave = false; savingDraft = false; if (saveButton) saveButton.disabled = false; notice(error.message, "error"); });
       }
-      if (!metadata.title || !metadata.summary || !form.elements.content.value.trim()) { notice("Add a title, summary and chapter text before saving.", "error"); return; }
+      if (!metadata.title || !metadata.summary || !form.elements.content.value.trim()) { publishAfterSave = false; notice("Add a title, summary and chapter text before saving.", "error"); return; }
       var chapterWords = countChapterWords(form.elements.content.value), chapterWordLimit = READER_LIMITS.wordsPerPage * READER_LIMITS.maxPagesPerChapter;
-      if (chapterWords > chapterWordLimit) { notice("This chapter is " + chapterWords + " words, above the current " + chapterWordLimit + "-word cap. Shorten it or ask an admin to raise the limit; your text has not been changed.", "error"); return; }
+      if (chapterWords > chapterWordLimit) { publishAfterSave = false; notice("This chapter is " + chapterWords + " words, above the current " + chapterWordLimit + "-word cap. Shorten it or ask an admin to raise the limit; your text has not been changed.", "error"); return; }
       saveStoryDetails();
     };
     var content = form.elements.content, wordCount = $("[data-word-count]"), limitNote = $("[data-reader-limit-note]");
