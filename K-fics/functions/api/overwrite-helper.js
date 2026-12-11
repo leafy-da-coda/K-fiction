@@ -214,7 +214,7 @@ export async function onRequestPost({ request, env }) {
 
   if (!parsed || typeof parsed !== "object") return reply(502, { error: "The helper returned an invalid response. Please try again." });
 
-  if (currentPageChange && !isExplicitCodeRequest(userRequest) && (parsed.kind === "xp_adjust" || parsed.kind === "avatar_reset" || parsed.kind === "code_request")) {
+  if (currentPageChange && !isExplicitCodeRequest(userRequest) && (parsed.kind === "xp_adjust" || parsed.kind === "avatar_reset" || parsed.kind === "code_request" || parsed.kind === "explain" || parsed.kind === "blocked")) {
     const pageOnlySystem = system + " IMPORTANT RETRY: The user requested a website/page change, not an account operation or source-code example. Return page_actions with concrete saved actions for the current existing page if feasible. If the request requires a new URL or source file, use explain and clearly say that this helper edits the current page only. Never ask for an account username unless the user explicitly requested XP or avatar changes.";
     try { parsed = await runHelperModel(env, pageOnlySystem, userRequest, pageContext, schema); }
     catch (retryError) { parsed = { kind: "explain", title: "Page change not prepared", summary: "I couldn't prepare a saved page change just now. Please try again." }; }
