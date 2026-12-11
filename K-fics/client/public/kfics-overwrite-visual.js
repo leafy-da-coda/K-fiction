@@ -6,7 +6,7 @@
   var pagePath = String(window.location.pathname || "/");
   var toolbar = null, panel = null, status = null, restoreButton = null;
   var pressTimer = null, pressTarget = null, hiddenItems = [], suppressNextClick = false, touchMoved = false;
-  var started = false, editsRequested = false;
+  var started = false, editsRequested = false, clearObserver = null;
 
   function pageQueryValue(name) {
     var match = new RegExp("[?&]" + name + "=([^&]*)").exec(String(window.location.search || ""));
@@ -267,11 +267,39 @@
         tell("Could not save: " + (error && error.message ? error.message : "The save service did not confirm the change."));
         return;
       }
-      if (operation === "add") addBlock(selector, content, findMain());
+      if (operation === "clear_page") applyClearPage();
+      else if (operation === "add") addBlock(selector, content, findMain());
       else if (operation === "hide" && target) { target.hidden = true; target.style.display = "none"; hiddenItems.push({ selector: selector, label: String(target.textContent || "Page item").substring(0, 90) }); updateRestoreButton(); }
       else if (operation === "text" && target) { target.innerHTML = sanitizeMarkup(content, target.tagName.toLowerCase() !== "button" && target.tagName.toLowerCase() !== "a"); target.setAttribute("data-overwrite-edited", "true"); }
       else if (operation === "link" && target) { var linkData = JSON.parse(content); target.innerHTML = sanitizeMarkup(linkData.text, false); target.setAttribute("href", linkData.href); target.setAttribute("data-overwrite-edited", "true"); }
-      closePanel(); tell(operation === "hide" ? "Hidden for everyone." : "Saved for everyone.");
+      closePanel(); tell(operation === "hide" ? "Hidden for everyone." : (operation === "clear_page" ? "This page's ordinary content was cleared for everyone. Use RESET to restore it." : "Saved for everyone."));
+    });
+  }
+  function applyClearPage() {
+    var root = document.body, protectedButtons = [], overlays = [], selectors = '[data-overwrite-menu="true"],[data-overwrite-reset-menu="true"]', found, dialogs, i;
+    if (!root) return false;
+    found = document.querySelectorAll(selectors);
+    for (i = 0; i < found.length; i++) if (root === found[i] || (root.contains && root.contains(found[i]))) protectedButtons.push(found[i]);
+    dialogs = root.querySelectorAll(".kfics-overwrite-backdrop[data-overwrite-ui='true']");
+    for (i = 0; i < dialogs.length; i++) overlays.push(dialogs[i]);
+    while (root.firstChild) root.removeChild(root.firstChild);
+    for (i = 0; i < protectedButtons.length; i++) root.appendChild(protectedButtons[i]);
+    for (i = 0; i < overlays.length; i++) root.appendChild(overlays[i]);
+    if (!clearObserver && window.MutationObserver) {
+      clearObserver = new window.MutationObserver(function () {
+        var children = root.children, allowed, j;
+        for (j = 0; j < children.length; j++) {
+          allowed = children[j].getAttribute("data-overwrite-menu") === "true" || children[j].getAttribute("data-overwrite-reset-menu") === "true" || (children[j].classList && children[j].classList.contains("kfics-overwrite-backdrop") && children[j].getAttribute("data-overwrite-ui") === "true");
+          if (!allowed) { applyClearPage(); return; }
+        }
+      });
+      clearObserver.observe(root, { childList: true, subtree: true });
+    }
+    return true;
+  }
+  function applyHelperClearPage() {
+    showConfirm("Delete all ordinary content on this page for every visitor? The [OVERWRITE] and [RESET] buttons will be preserved. Use RESET to undo this page-clear effect.", function () {
+      saveEdit("__clear_page__", "clear_page", "", null, null);
     });
   }
   function removeEdit(selector, message) {
@@ -303,10 +331,11 @@
     else if (K && K.notice) K.notice(message, kind || "success");
   }
   function performEditReset(rpc, args, label) {
-    resetMessage("Resetting " + label + " and reversing Overwrite XP adjustments…", "");
+    closePanel();
+    resetMessage("Resetting " + label + ", clearing helper-created page effects, and reversing Overwrite XP adjustments…", "");
     call(rpc, args, function (error, count) {
       if (error) { resetMessage("Could not reset: " + (error.message || "request failed"), "error"); return; }
-      resetMessage("Reset complete (" + String(count || 0) + " saved page edit(s)). All Overwrite XP adjustments were reversed exactly once. Reloading…", "success");
+      resetMessage("Reset complete (" + String(count || 0) + " saved page edit(s), including helper-created clears). Transient helper input was cleared. All Overwrite XP adjustments were reversed exactly once. Reloading…", "success");
       window.setTimeout(function () { window.location.reload(); }, 900);
     });
   }
@@ -359,7 +388,7 @@
     panel = node("div", "kfics-overwrite-backdrop"); panel.setAttribute("data-overwrite-ui", "true");
     var card = node("section", "kfics-overwrite-panel"); card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", "Choose reset scope");
     card.appendChild(node("h2", "", "[RESET] — Choose a reset scope"));
-    card.appendChild(node("p", "", "Both Overwrite reset options also reverse every XP adjustment made through Overwrite, matching each original change exactly once. XP earned from publishing and owner adjustments are not affected."));
+    card.appendChild(node("p", "", "RESET removes saved Overwrite edits and helper-created page clears. It also closes and clears the helper's temporary input/result state, and reverses every XP adjustment made through Overwrite exactly once. XP earned from publishing and owner adjustments are not affected."));
     var actions = node("div", "kfics-overwrite-actions");
     actions.appendChild(button("This page only", "button button-outline", function () {
       closePanel(); showConfirm("Reset Overwrite edits on this page only? This also reverses all Overwrite XP adjustments across the site exactly once. This cannot be undone.", function () {
@@ -381,20 +410,20 @@
     if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
     panel = node("div", "kfics-overwrite-backdrop"); panel.setAttribute("data-overwrite-ui", "true");
     var card = node("section", "kfics-overwrite-panel kfics-helper-panel");
-    card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", "Safe AI action and code helper");
+    card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", "AI action and code helper");
     card.appendChild(node("h2", "", "[AI HELPER] — Describe what you want"));
-    card.appendChild(node("p", "", "Your prompt is sent to Cloudflare Workers AI to prepare a plan or code preview. Nothing runs automatically. XP and avatar changes are only prepared as calls to existing protected K-fics RPCs; you decide whether to copy and run them."));
+    card.appendChild(node("p", "", "Your prompt is sent to Cloudflare Workers AI; Gemini is used as a fallback if Workers AI is unavailable and its server secret is configured. XP and avatar actions are previews. Clearing this whole page is a saved change and requires a separate confirmation; [OVERWRITE] and [RESET] stay available, and RESET clears helper-created page effects."));
     var label = node("label", "kfics-overwrite-label", "Your request");
     var field = node("textarea", "kfics-overwrite-textarea"); field.maxLength = 1200; field.placeholder = "Example: Add 50 XP to username Mapleleaf"; field.setAttribute("aria-label", "Describe the account action or code you need");
     label.appendChild(field); card.appendChild(label);
     var result = node("section", "kfics-helper-result"); result.setAttribute("aria-live", "polite"); result.hidden = true; card.appendChild(result);
     var actions = node("div", "kfics-overwrite-actions");
     var cancel = button("Close", "button button-outline", closePanel);
-    var run = button("Make a safe preview", "button button-coral", function () {
+    var run = button("Ask the helper", "button button-coral", function () {
       var requestText = String(field.value || "").trim(), session = K && K.getSession ? K.getSession() : null;
       if (!requestText) { result.hidden = false; result.textContent = "Describe what you want first."; return; }
       if (!session || !session.access_token) { result.hidden = false; result.textContent = "Your sign-in has expired. Sign in again, then reopen the helper."; return; }
-      run.disabled = true; run.textContent = "Preparing preview…"; result.hidden = false; result.textContent = "Checking access and preparing a safe preview…";
+      run.disabled = true; run.textContent = "Asking helper…"; result.hidden = false; result.textContent = "Checking access and preparing a response…";
       var xhr = new XMLHttpRequest(), completed = false;
       function finishError(message) {
         if (completed) return;
@@ -411,20 +440,21 @@
         if (xhr.status < 200 || xhr.status >= 300 || !body) { finishError(body && body.error ? body.error : "The helper could not prepare a preview. Check your connection and try again."); return; }
         completed = true;
         while (result.firstChild) result.removeChild(result.firstChild);
-        result.appendChild(node("h3", "", String(body.title || "Preview")));
+        result.appendChild(node("h3", "", String(body.title || "Helper response")));
         result.appendChild(node("p", "", String(body.summary || "")));
         if (body.steps && body.steps.length) {
           var list = node("ol", "");
           for (var i = 0; i < body.steps.length; i++) list.appendChild(node("li", "", String(body.steps[i])));
           result.appendChild(list);
         }
+        if (body.kind === "clear_page") result.appendChild(button("Clear this page for everyone…", "button button-coral kfics-overwrite-danger", applyHelperClearPage));
         if (body.warning) result.appendChild(node("p", "kfics-helper-warning", String(body.warning)));
         if (body.code) {
           result.appendChild(node("h3", "", "Code preview — not executed"));
           var code = node("pre", "kfics-helper-code"); code.appendChild(node("code", "", String(body.code))); result.appendChild(code);
           result.appendChild(node("p", "", "Review the code and target carefully before using it. This helper never executes generated code."));
         }
-        run.disabled = false; run.textContent = "Make a safe preview";
+        run.disabled = false; run.textContent = "Ask the helper";
       };
       xhr.onerror = function () { finishError("The helper could not connect. Check your connection and try again."); };
       xhr.ontimeout = function () { finishError("The helper took too long to respond. Please try again."); };
@@ -441,6 +471,13 @@
       var pending = rows || [], attempts = 0;
       hiddenItems = [];
       function applyPending() {
+        var clearPage = false;
+        for (var ci = 0; ci < pending.length; ci++) if (pending[ci].operation === "clear_page" && pending[ci].selector === "__clear_page__") { clearPage = true; break; }
+        if (clearPage) {
+          if (!applyClearPage() && attempts++ < 40) { window.setTimeout(applyPending, 250); return; }
+          updateRestoreButton();
+          return;
+        }
         var next = [];
         for (var i = 0; i < pending.length; i++) {
           var row = pending[i];
