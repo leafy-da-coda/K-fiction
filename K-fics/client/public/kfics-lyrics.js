@@ -45,8 +45,15 @@
         meta.textContent = "Shared by " + submitter + (row.source_credit ? " · Songwriter / artist: " + row.source_credit : " · Original song");
         card.appendChild(meta);
         if (row.license_details) card.appendChild(make("p", "lyrics-meta", row.license_details));
-        var details = document.createElement("details"), summary = make("summary", "", "Read lyrics"), body = make("pre", "lyrics-content", row.lyrics || "");
-        details.appendChild(summary); details.appendChild(body); card.appendChild(details);
+        var toggle = make("button", "button button-outline button-small", "Read lyrics"), body = make("pre", "lyrics-content", row.lyrics || "");
+        toggle.type = "button"; toggle.setAttribute("aria-expanded", "false"); body.hidden = true;
+        toggle.addEventListener("click", function () {
+          var open = body.hidden;
+          body.hidden = !open;
+          toggle.setAttribute("aria-expanded", open ? "true" : "false");
+          toggle.textContent = open ? "Hide lyrics" : "Read lyrics";
+        });
+        card.appendChild(toggle); card.appendChild(body);
         var source = safeHttpUrl(row.source_url);
         if (source) {
           var sourceLine = make("p", "lyrics-source"), link = make("a", "", "Open source / licence details");
