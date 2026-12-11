@@ -377,6 +377,62 @@
     actions.appendChild(button("Cancel", "button button-outline", closePanel));
     card.appendChild(actions); panel.appendChild(card); mountDialog(panel);
   }
+  function openHelper() {
+    if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+    panel = node("div", "kfics-overwrite-backdrop"); panel.setAttribute("data-overwrite-ui", "true");
+    var card = node("section", "kfics-overwrite-panel kfics-helper-panel");
+    card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", "Safe AI action and code helper");
+    card.appendChild(node("h2", "", "[AI HELPER] — Describe what you want"));
+    card.appendChild(node("p", "", "Your prompt is sent to Cloudflare Workers AI to prepare a plan or code preview. Nothing runs automatically. XP and avatar changes are only prepared as calls to existing protected K-fics RPCs; you decide whether to copy and run them."));
+    var label = node("label", "kfics-overwrite-label", "Your request");
+    var field = node("textarea", "kfics-overwrite-textarea"); field.maxLength = 1200; field.placeholder = "Example: Add 50 XP to username Mapleleaf"; field.setAttribute("aria-label", "Describe the account action or code you need");
+    label.appendChild(field); card.appendChild(label);
+    var result = node("section", "kfics-helper-result"); result.setAttribute("aria-live", "polite"); result.hidden = true; card.appendChild(result);
+    var actions = node("div", "kfics-overwrite-actions");
+    var cancel = button("Close", "button button-outline", closePanel);
+    var run = button("Make a safe preview", "button button-coral", function () {
+      var requestText = String(field.value || "").trim(), session = K && K.getSession ? K.getSession() : null;
+      if (!requestText) { result.hidden = false; result.textContent = "Describe what you want first."; return; }
+      if (!session || !session.access_token) { result.hidden = false; result.textContent = "Your sign-in has expired. Sign in again, then reopen the helper."; return; }
+      run.disabled = true; run.textContent = "Preparing preview…"; result.hidden = false; result.textContent = "Checking access and preparing a safe preview…";
+      var xhr = new XMLHttpRequest(), completed = false;
+      function finishError(message) {
+        if (completed) return;
+        completed = true; result.textContent = message || "The helper could not prepare a preview. Please try again.";
+        run.disabled = false; run.textContent = "Make a safe preview";
+      }
+      xhr.open("POST", "/api/overwrite-helper", true);
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.setRequestHeader("Authorization", "Bearer " + session.access_token);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4 || completed) return;
+        var body = null;
+        try { body = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (ignore) {}
+        if (xhr.status < 200 || xhr.status >= 300 || !body) { finishError(body && body.error ? body.error : "The helper could not prepare a preview. Check your connection and try again."); return; }
+        completed = true;
+        while (result.firstChild) result.removeChild(result.firstChild);
+        result.appendChild(node("h3", "", String(body.title || "Preview")));
+        result.appendChild(node("p", "", String(body.summary || "")));
+        if (body.steps && body.steps.length) {
+          var list = node("ol", "");
+          for (var i = 0; i < body.steps.length; i++) list.appendChild(node("li", "", String(body.steps[i])));
+          result.appendChild(list);
+        }
+        if (body.warning) result.appendChild(node("p", "kfics-helper-warning", String(body.warning)));
+        if (body.code) {
+          result.appendChild(node("h3", "", "Code preview — not executed"));
+          var code = node("pre", "kfics-helper-code"); code.appendChild(node("code", "", String(body.code))); result.appendChild(code);
+          result.appendChild(node("p", "", "Review the code and target carefully before using it. This helper never executes generated code."));
+        }
+        run.disabled = false; run.textContent = "Make a safe preview";
+      };
+      xhr.onerror = function () { finishError("The helper could not connect. Check your connection and try again."); };
+      xhr.ontimeout = function () { finishError("The helper took too long to respond. Please try again."); };
+      try { xhr.timeout = 60000; xhr.send(JSON.stringify({ request: requestText })); }
+      catch (error) { finishError("The helper request could not start. Please reload and try again."); }
+    });
+    actions.appendChild(cancel); actions.appendChild(run); card.appendChild(actions); panel.appendChild(card); mountDialog(panel); field.focus();
+  }
   function applyEdits() {
     if (editsRequested) return;
     editsRequested = true;
@@ -535,6 +591,6 @@
     document.addEventListener("mouseup", endPress, true); document.addEventListener("mouseleave", endPress, true);
     document.addEventListener("contextmenu", onContextMenu, true); document.addEventListener("click", onEditorClick, true);
   }
-  window.KficsOverwriteVisual = { start: start, resetAll: resetAllEdits };
+  window.KficsOverwriteVisual = { start: start, resetAll: resetAllEdits, openHelper: openHelper };
   applyEdits();
 }(window, document));

@@ -810,6 +810,10 @@ button, input, textarea, select { border-radius: 5px; }
 .overwrite-reset-menu-button:hover:not(:disabled){background:transparent!important;border-color:#fff4a6;color:#fff9cf;box-shadow:0 0 0 1px #d9b64399,0 0 15px #ffda4a66}
 .overwrite-reset-menu-button:focus-visible{outline:2px solid #ffea7d;outline-offset:3px}
 .overwrite-reset-menu-button[hidden]{display:none!important}
+.overwrite-helper-menu-button{background:transparent!important;border:3px double #64cfc1;border-radius:3px;color:#9af3e7;font:700 12px/1.2 ui-monospace,"Courier New",monospace;letter-spacing:.1em;text-shadow:0 0 7px #40c7b7;box-shadow:0 0 0 1px #328a7c66,0 0 12px #40c7b72e;padding:0 11px;white-space:nowrap}
+.overwrite-helper-menu-button:hover:not(:disabled){background:transparent!important;border-color:#c4fff6;color:#fff;box-shadow:0 0 0 1px #69d9cd99,0 0 15px #40c7b766}
+.overwrite-helper-menu-button:focus-visible{outline:2px solid #9af3e7;outline-offset:3px}
+.overwrite-helper-menu-button[hidden]{display:none!important}
 .kfics-overwrite-toolbar{box-sizing:border-box;max-width:900px;margin:10px auto 16px;padding:12px;border:2px solid #b85af0;border-radius:10px;background:#f8efff;color:#34223e;box-shadow:0 0 12px #9d35d12e}
 .kfics-overwrite-toolbar-title,.kfics-overwrite-toolbar-help,.kfics-overwrite-toolbar-status{display:block;margin:0 0 7px}
 .kfics-overwrite-toolbar-title{font:700 15px/1.3 ui-monospace,"Courier New",monospace;color:#79379a}
@@ -819,6 +823,14 @@ button, input, textarea, select { border-radius: 5px; }
 .kfics-overwrite-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1000001;overflow:auto;padding:12px;background:rgba(22,12,28,.72);text-align:center}
 .kfics-overwrite-panel{box-sizing:border-box;display:block;width:100%;max-width:480px;margin:20px auto 0;padding:18px;border:2px solid #8e43b5;border-radius:12px;background:#fffefa;color:#342f2a;text-align:left;box-shadow:0 0 18px #0005}
 .kfics-overwrite-panel h2{margin:0 0 12px;font-size:20px;line-height:1.3}
+.kfics-helper-panel{max-width:620px;max-height:calc(100vh - 24px);overflow:auto;-webkit-overflow-scrolling:touch}
+.kfics-helper-panel>p{font-size:15px;line-height:1.55}
+.kfics-helper-result{margin:14px 0;padding:12px;border:1px solid #b5ddd7;border-radius:8px;background:#f2fbf9;color:#243b38;overflow-wrap:anywhere}
+.kfics-helper-result h3{margin:4px 0 8px;font-size:16px}
+.kfics-helper-result p,.kfics-helper-result li{font-size:14px;line-height:1.5}
+.kfics-helper-result ol{padding-left:24px}
+.kfics-helper-warning{font-weight:700;color:#7b4c0a}
+.kfics-helper-code{box-sizing:border-box;max-width:100%;overflow:auto;padding:12px;border-radius:6px;background:#24202a;color:#f9f3ff;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,"Courier New",monospace}
 .kfics-overwrite-label{display:block;font-size:14px;font-weight:700}
 .kfics-overwrite-textarea{box-sizing:border-box;display:block;width:100%;min-height:130px;margin:8px 0 12px;padding:11px;border:1px solid #bbaac3;border-radius:6px;background:#fff;color:#29222d;font-family:inherit;font-size:16px;line-height:1.5}
 .kfics-overwrite-link-input{box-sizing:border-box;display:block;width:100%;min-height:46px;margin:8px 0 12px;padding:11px;border:1px solid #bbaac3;border-radius:6px;background:#fff;color:#29222d;font-family:inherit;font-size:16px}

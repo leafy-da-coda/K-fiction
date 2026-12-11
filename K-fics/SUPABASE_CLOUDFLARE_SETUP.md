@@ -11,11 +11,17 @@
 7. Check **Authentication → Sign In / Providers** and ensure Email is enabled. For real visitors to confirm sign-ups or reset passwords, configure a custom SMTP sender under **Authentication → SMTP Settings**. Supabase's built-in sender is for testing and only delivers to emails belonging to the project's organization. Do not disable confirmation for a public launch unless you knowingly accept unverified email accounts.
 8. Under **Authentication → URL Configuration**, add the Cloudflare Pages site URL to **Site URL** and **Redirect URLs**. Add your preview URL too if you use Cloudflare preview deployments.
 
+## Overwrite RESET authorization
+
+After applying the Overwrite reset-tier migrations, apply `supabase/overwrite_reset_creator_or_soul.sql` to let either the Creator or the unique active non-Creator soul-holder use all RESET tiers. The migration keeps every other role denied and does not run a reset.
+
 ## Cloudflare Workers AI chapter drafts
 
 Apply `supabase/cloudflare_ai_chapters.sql` after `chat.sql` to the existing Supabase project. It adds a private quota ledger and server-side RPCs that limit each signed-in writer to two generation attempts per UTC day. The browser reserves and saves through Supabase so IP and device writing bans use the visitor's actual request context. The Cloudflare Pages Function verifies the signed-in user's recent reservation and returns generated text; it does not write to the database. A reservation that never reaches generation can be released, and abandoned unused reservations expire. Once a provider request starts, it counts toward the daily limit even if generation or saving fails. Successful chapters are inserted only into the author's draft.
 
 `wrangler.jsonc` defines the `AI` Workers AI binding for production and preview. It preserves the existing public Supabase URL and publishable key. Cloudflare treats this Wrangler file as the source of truth for Pages Functions configuration after deployment. Keep the `AI` binding and `pages_build_output_dir` in the file.
+
+The `[AI HELPER]` control is part of the existing signed-in main-menu Overwrite controls; it does not create or require a separate Overwrite page. Its Pages Function verifies the Supabase access token and checks `kfics_overwrite_status` before using Workers AI. It returns a preview only: XP/avatar actions are rendered as calls to the existing protected RPCs, and other code suggestions are displayed as text and never executed by the site. The helper refuses bulk/destructive account or schema operations. The current model is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, which Cloudflare lists as available and JSON-mode compatible; the previously considered Llama 3.1 FP8 ID is deprecated.
 
 Before generation, the editor asks the writer to consent to sending the story title, summary, genre, requested direction, and an excerpt from the previous chapter to Cloudflare Workers AI. No external provider API key is used in this phase.
 

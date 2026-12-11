@@ -1050,6 +1050,7 @@
   function showOverwriteMenu() {
     var button = $("[data-overwrite-menu]");
     var resetButton = $("[data-overwrite-reset-menu]");
+    var helperButton = $("[data-overwrite-helper-menu]");
     var path = window.location.pathname || "/";
     var overwriteTouchHandled = false, resetTouchHandled = false;
     if (/^\/soul(?:\.html)?\/?$/.test(path)) return;
@@ -1063,7 +1064,7 @@
       var script = $('script[src^="/kfics-overwrite-visual.js"]');
       if (!script) {
         script = document.createElement("script");
-        script.src = "/kfics-overwrite-visual.js?v=20261211-kobo-persist-v3";
+        script.src = "/kfics-overwrite-visual.js?v=20261212-helper-v4";
         script.onerror = function () {
           if (!startEditor) return;
           try { window.sessionStorage.removeItem("kfics.overwrite.inline"); } catch (ignore) {}
@@ -1102,10 +1103,11 @@
       if (!access || access.can_open_editor !== true) {
         button.hidden = true; button.style.display = "none";
         if (resetButton) { resetButton.hidden = true; resetButton.style.display = "none"; resetButton.onclick = null; }
+        if (helperButton) { helperButton.hidden = true; helperButton.style.display = "none"; helperButton.onclick = null; }
         return;
       }
       button.hidden = false; button.style.display = "";
-      if (access.is_overwriter === true) {
+      if (access.is_overwriter === true || access.is_creator === true) {
         if (!resetButton) {
           resetButton = document.createElement("button");
           resetButton.type = "button";
@@ -1139,8 +1141,27 @@
             if (resetButton.onclick) resetButton.onclick(event);
           }, false);
         }
+        if (!helperButton) {
+          helperButton = document.createElement("button");
+          helperButton.type = "button";
+          helperButton.className = "button overwrite-helper-menu-button";
+          helperButton.setAttribute("data-overwrite-helper-menu", "true");
+          helperButton.setAttribute("aria-label", "Open the safe AI action and code helper");
+          helperButton.textContent = "[AI HELPER]";
+          resetButton.parentNode.insertBefore(helperButton, resetButton.nextSibling);
+        }
+        helperButton.hidden = false; helperButton.style.display = "";
+        helperButton.onclick = function (event) {
+          if (event && event.preventDefault) event.preventDefault();
+          if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.openHelper) window.KficsOverwriteVisual.openHelper();
+          else { loadVisualEditor(false, function () { if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.openHelper) window.KficsOverwriteVisual.openHelper(); }); }
+          return false;
+        };
       } else if (resetButton) {
         resetButton.hidden = true; resetButton.style.display = "none"; resetButton.onclick = null;
+        if (helperButton) { helperButton.hidden = true; helperButton.style.display = "none"; helperButton.onclick = null; }
+      } else if (helperButton) {
+        helperButton.hidden = true; helperButton.style.display = "none"; helperButton.onclick = null;
       }
       function updateButton() {
         var active = isActive();
