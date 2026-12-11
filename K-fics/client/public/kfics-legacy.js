@@ -48,6 +48,17 @@
       if (blocked[tag]) return;
       if (!allowed[tag]) { copyChildren(node, parent); return; }
       var clean = document.createElement(tag);
+      if (tag === "span") {
+        var rawStyle = node.getAttribute("style") || "", colorMatch = rawStyle.match(/(?:^|;)\s*color\s*:\s*(#[0-9a-f]{6})\s*(?:;|$)/i), fontMatch = rawStyle.match(/(?:^|;)\s*font-family\s*:\s*(Georgia,serif|Arial,sans-serif|monospace)\s*(?:;|$)/i);
+        if (colorMatch) clean.setAttribute("style", "color:" + colorMatch[1].toLowerCase());
+        if (fontMatch) clean.setAttribute("style", (clean.getAttribute("style") ? clean.getAttribute("style") + ";" : "") + "font-family:" + fontMatch[1]);
+      }
+      if (tag === "img") {
+        var imagePath = node.getAttribute("src") || "", imageAlt = node.getAttribute("alt") || "";
+        if (!/^kfics-media:[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/chapters\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/i.test(imagePath)) return;
+        clean.setAttribute("src", url.replace(/\/$/, "") + "/storage/v1/object/public/kfics-media/" + encodeURIComponent(imagePath.slice("kfics-media:".length).split("/")[0]) + "/chapters/" + encodeURIComponent(imagePath.split("/").pop()));
+        clean.setAttribute("alt", imageAlt.slice(0, 200)); clean.setAttribute("loading", "lazy");
+      }
       if (tag === "a") {
         var href = node.getAttribute("href") || "", compact = href.replace(/[\u0000-\u0020\u007f]/g, "").toLowerCase();
         if (/^(https?:\/\/|mailto:|#|\/(?!\/))/.test(compact)) clean.setAttribute("href", href);
@@ -714,6 +725,41 @@
     var coverStyle = form.elements.cover_style, coverFont = form.elements.cover_font, coverFile = form.elements.cover_image;
     var coverPreview = $("[data-cover-preview]"), coverRemove = $("[data-cover-remove]"), coverStatus = $("[data-cover-status]");
     var coverPath = "", previousCoverPath = "", pendingCoverFile = null, coverObjectUrl = "";
+    var chapterImageFile = $("[data-chapter-image-file]"), chapterImageAlt = $("[data-chapter-image-alt]"), chapterImageButton = $("[data-chapter-image-insert]"), chapterImageStatus = $("[data-chapter-image-status]"), chapterImageUnlocked = false;
+    var formatStatus = $("[data-format-status]"), formatApply = $("[data-format-apply]"), formatColor = $("[data-format-color]"), formatFont = $("[data-format-font]"), formatEffect = $("[data-format-effect]"), formatKind = $("[data-format-kind]");
+    if (window.KficsBookTools && $$('[data-format-unlock]').length) window.KficsBookTools.rpc("kfics_get_upgrades", {}).then(function (data) {
+      (data.upgrades || []).forEach(function (upgrade) { if (upgrade.owned) { var slots = $$('[data-format-unlock="' + upgrade.key + '"]'), option; for (var i = 0; i < slots.length; i++) { slots[i].hidden = false; slots[i].style.display = ""; } if (formatKind) { option = document.createElement("option"); option.value = upgrade.key; option.textContent = upgrade.name; formatKind.appendChild(option); } if (formatApply) formatApply.disabled = false; } });
+    }).catch(function () {});
+    if (formatApply) formatApply.onclick = function () {
+      var text = form.elements.content, start = typeof text.selectionStart === "number" ? text.selectionStart : 0, end = typeof text.selectionEnd === "number" ? text.selectionEnd : 0;
+      if (start === end) { if (formatStatus) formatStatus.textContent = "Select some words in the chapter text first."; return; }
+      var selected = text.value.slice(start, end), replacement = selected;
+      if (formatKind && formatKind.value === "font_colors" && formatColor) replacement = '<span style="color:' + formatColor.value + '">' + selected + '</span>';
+      else if (formatKind && formatKind.value === "extra_fonts" && formatFont) replacement = '<span style="font-family:' + formatFont.value + '">' + selected + '</span>';
+      else if (formatKind && formatKind.value === "text_effects" && formatEffect) replacement = '<marquee direction="left" scrollamount="2">' + selected + '</marquee>';
+      else { if (formatStatus) formatStatus.textContent = "Buy a text-formatting upgrade first."; return; }
+      text.value = text.value.slice(0, start) + replacement + text.value.slice(end); if (text.setSelectionRange) { text.focus(); text.setSelectionRange(start + replacement.length, start + replacement.length); }
+      if (formatStatus) formatStatus.textContent = "Formatting inserted. Save the chapter to keep it."; updateWordCount();
+    };
+    if (chapterImageButton && window.KficsBookTools) {
+      chapterImageButton.disabled = true;
+      window.KficsBookTools.rpc("kfics_has_upgrade", { p_upgrade_key: "chapter_images" }).then(function (owned) {
+        chapterImageUnlocked = owned === true; chapterImageButton.disabled = !chapterImageUnlocked;
+        if (chapterImageStatus) chapterImageStatus.textContent = chapterImageUnlocked ? "Chapter pictures unlocked. JPG, PNG, or WebP · up to 5 MB." : "Unlock chapter pictures with XP on the Upgrades page.";
+      }).catch(function () { if (chapterImageStatus) chapterImageStatus.textContent = "Sign in and unlock chapter pictures on the Upgrades page to use this."; });
+      chapterImageButton.onclick = function () {
+        if (!chapterImageUnlocked) { if (chapterImageStatus) chapterImageStatus.textContent = "Buy Chapter pictures on the Upgrades page first."; return; }
+        var imageFile = chapterImageFile && chapterImageFile.files && chapterImageFile.files[0];
+        if (!imageFile) { if (chapterImageStatus) chapterImageStatus.textContent = "Choose an image file first."; return; }
+        chapterImageButton.disabled = true; if (chapterImageStatus) chapterImageStatus.textContent = "Uploading image…";
+        window.KficsBookTools.uploadImage(imageFile, "chapters").then(function (path) {
+          var alt = String(chapterImageAlt && chapterImageAlt.value || "Chapter illustration").replace(/[<>"']/g, "").slice(0, 200) || "Chapter illustration";
+          var text = form.elements.content, snippet = '<img src="kfics-media:' + path + '" alt="' + esc(alt) + '">', start = typeof text.selectionStart === "number" ? text.selectionStart : text.value.length, end = typeof text.selectionEnd === "number" ? text.selectionEnd : start;
+          text.value = text.value.slice(0, start) + snippet + text.value.slice(end); if (text.setSelectionRange) { text.focus(); text.setSelectionRange(start + snippet.length, start + snippet.length); }
+          if (chapterImageFile) chapterImageFile.value = ""; if (chapterImageStatus) chapterImageStatus.textContent = "Image uploaded and inserted. Save the draft to keep it in your chapter."; updateWordCount();
+        }).catch(function (error) { if (chapterImageStatus) chapterImageStatus.textContent = error.message || "The image upload failed."; }).then(function () { chapterImageButton.disabled = !chapterImageUnlocked; });
+      };
+    }
     if (ageSlot && window.KficsBookTools) ageSelect = window.KficsBookTools.mountAgeLabel(ageSlot, "G");
     function renderCoverPreview() {
       if (!coverPreview) return;

@@ -35,6 +35,7 @@
     text("[data-xp-count]", String(xp));
     text("[data-xp-level]", "Level " + xpLevel(xp) + " · " + (xp % 100) + "/100 XP to next");
     text("[data-profile-bio]", profile.bio || (own ? "You haven’t added a bio yet." : "This writer hasn’t added a bio yet."));
+    if (session && session.user) wireAdminXp(profile);
     show($("[data-library-stat]"), own);
     var path = "/rest/v1/stories?select=id,title,summary,genre,status,content_type&author_id=eq." + encodeURIComponent(profile.id) + (own ? "" : "&age_label=neq.R18") + "&order=updated_at.desc";
     K.request(path, "GET", null, null, function (error, stories) {
@@ -56,6 +57,28 @@
       wireEdit(profile, session);
     }
   }
+  function wireAdminXp(profile) {
+    var panel = $("[data-admin-xp-panel]"), amount = $("[data-admin-xp-amount]"), status = $("[data-admin-xp-status]"), buttons = panel ? panel.querySelectorAll("[data-admin-xp-action]") : [];
+    if (!panel) return;
+    K.myProfile(function (error, actor) {
+      if (error || !actor || !(actor.is_admin || actor.is_owner)) return;
+      show(panel, true);
+      for (var i = 0; i < buttons.length; i++) buttons[i].onclick = function () {
+        var action = this.getAttribute("data-admin-xp-action"), value = String(amount.value || "").replace(/^\s+|\s+$/g, "");
+        if (!/^[0-9]{1,7}$/.test(value) || Number(value) < 1) { status.textContent = "Enter a whole XP amount from 1 to 1,000,000."; return; }
+        var delta = (action === "remove" ? -1 : 1) * Number(value), control = this;
+        for (var j = 0; j < buttons.length; j++) buttons[j].disabled = true;
+        status.textContent = "Saving XP adjustment…";
+        K.request("/rest/v1/rpc/kfics_admin_adjust_profile_xp", "POST", { p_user_id: profile.id, p_delta: delta }, null, function (adjustError, newXp) {
+          for (var k = 0; k < buttons.length; k++) buttons[k].disabled = false;
+          if (adjustError) { status.textContent = adjustError.message || "XP adjustment failed."; return; }
+          profile.xp = Number(newXp); text("[data-xp-count]", String(profile.xp)); text("[data-xp-level]", "Level " + xpLevel(profile.xp) + " · " + (profile.xp % 100) + "/100 XP to next");
+          status.textContent = (delta > 0 ? "Granted " : "Removed ") + Math.abs(delta) + " XP. New balance: " + profile.xp + " XP. This adjustment was logged.";
+        });
+      };
+    });
+  }
+
   function wireEdit(profile, session) {
     var card = $("[data-profile-edit]"), form = $("[data-profile-edit-form]"), counter = $("[data-bio-count]"), file = $("[data-avatar-file]"), remove = $("[data-avatar-remove]"), status = $("[data-avatar-status]");
     show(card, true);

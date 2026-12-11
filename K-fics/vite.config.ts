@@ -248,6 +248,7 @@ export default defineConfig({
         library: path.resolve(import.meta.dirname, "client/library.html"),
         account: path.resolve(import.meta.dirname, "client/account.html"),
         profile: path.resolve(import.meta.dirname, "client/profile.html"),
+        upgrades: path.resolve(import.meta.dirname, "client/upgrades.html"),
         admin: path.resolve(import.meta.dirname, "client/admin.html"),
         suggestions: path.resolve(import.meta.dirname, "client/suggestions.html"),
         community: path.resolve(import.meta.dirname, "client/community.html"),

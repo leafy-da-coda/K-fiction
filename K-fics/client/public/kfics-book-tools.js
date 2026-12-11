@@ -107,7 +107,7 @@
     requireReady();
     if (!file || ["image/jpeg", "image/png", "image/webp"].indexOf(file.type) < 0) return Promise.reject(new Error("Choose a JPG, PNG or WebP image."));
     if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error("Images must be 5 MB or smaller."));
-    if (["avatars", "covers"].indexOf(folder) < 0) return Promise.reject(new Error("That image location is not allowed."));
+    if (["avatars", "covers", "chapters"].indexOf(folder) < 0) return Promise.reject(new Error("That image location is not allowed."));
     var user = signedInUser(), ext = file.type === "image/jpeg" ? "jpg" : (file.type === "image/png" ? "png" : "webp");
     var random = Math.random().toString(36).slice(2) + Date.now().toString(36);
     var path = user.id + "/" + folder + "/" + random + "." + ext, auth = session();
@@ -253,7 +253,7 @@
 
   window.KficsBookTools = {
     ageLabels: labels.slice(), mountAgeLabel: mountAgeLabel, agePayload: agePayload,
-    publicImageUrl: publicImageUrl, uploadImage: uploadImage, deleteImage: deleteImage,
+    publicImageUrl: publicImageUrl, uploadImage: uploadImage, deleteImage: deleteImage, rpc: function (name, args) { if (!/^[a-z0-9_]+$/.test(name)) return Promise.reject(new Error("Invalid K-fics request.")); return request("/rest/v1/rpc/" + name, "POST", args || {}, null); },
     saveBookmark: saveBookmark, removeBookmark: removeBookmark, getLibraryEntry: getLibraryEntry,
     saveProgress: saveProgress, listComments: listComments, postComment: postComment,
     deleteComment: deleteComment, mountBookTools: mountBookTools
