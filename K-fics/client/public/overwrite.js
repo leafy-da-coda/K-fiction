@@ -206,6 +206,9 @@
     };
   }
 
+  if (loading) loading.hidden = false;
+  if (denied) denied.hidden = true;
+  if (app) app.hidden = true;
   if (!K || !K.getSession || !K.getSession()) {
     if (loading) loading.hidden = true;
     if (denied) denied.hidden = false;
@@ -215,9 +218,11 @@
     if (loading) loading.hidden = true;
     var role = rowData(result);
     if (error || !role.can_open_editor) {
+      if (app) app.hidden = true;
       if (denied) denied.hidden = false;
       return;
     }
+    if (denied) denied.hidden = true;
     if (app) app.hidden = false;
     var creatorPanel = document.querySelector("[data-creator-panel]");
     if (creatorPanel) creatorPanel.hidden = role.is_creator !== true;

@@ -867,3 +867,4 @@ button, input, textarea, select { border-radius: 5px; }
 /* The crop itself uses screen blending; the button remains a plain transparent hit target. */
 #soul-heart-button{mix-blend-mode:normal}
 .overwrite-result-card textarea,.overwrite-result-card input{font-family:inherit;font-size:12px;line-height:1.5}
+.overwrite-editor [data-overwrite-denied][hidden],.overwrite-editor [data-overwrite-app][hidden],.overwrite-editor [data-creator-panel][hidden]{display:none!important}
