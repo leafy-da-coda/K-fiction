@@ -174,25 +174,30 @@
   }
 
   function xpLevel(value) { return Math.floor(Math.max(0, Number(value) || 0) / 100) + 1; }
+  function validXpDelta(value, negative) {
+    var digits = String(value || "").replace(/^0+/, "") || "0";
+    var max = negative ? "9223372036854775808" : "9223372036854775807";
+    return /^[0-9]+$/.test(String(value || "")) && digits !== "0" && (digits.length < max.length || (digits.length === max.length && digits <= max));
+  }
   function xpCard(row) {
     var card = element("article", "overwrite-result-card overwrite-profile-result");
     var heading = element("div", "overwrite-result-heading");
     heading.appendChild(element("strong", "", row.display_name || row.username || "K-fics reader"));
     heading.appendChild(element("small", "", (row.username ? "@" + row.username + " · " : "") + "Level " + xpLevel(row.xp) + " · " + row.xp + " XP"));
     card.appendChild(heading);
-    var amount = element("input", "overwrite-xp-amount"); amount.type = "number"; amount.min = "1"; amount.max = "10000"; amount.step = "1"; amount.value = "10"; amount.setAttribute("aria-label", "XP adjustment amount");
+    var amount = element("input", "overwrite-xp-amount"); amount.type = "text"; amount.inputMode = "numeric"; amount.pattern = "[0-9]+"; amount.value = "10"; amount.setAttribute("aria-label", "XP adjustment amount");
     card.appendChild(element("label", "field-label", "XP AMOUNT")); card.lastChild.appendChild(amount);
     var actions = element("div", "overwrite-result-actions");
     function adjust(button, delta) {
-      var value = Number(amount.value);
-      if (Math.floor(value) !== value || value < 1 || value > 10000) { announce("Choose an amount from 1 to 10,000 XP.", "error"); return; }
-      var signed = delta * value, verb = signed > 0 ? "grant" : "remove";
+      var value = String(amount.value || "").replace(/^\s+|\s+$/g, "");
+      if (!validXpDelta(value, delta < 0)) { announce("Enter a nonzero whole-number adjustment supported by the database.", "error"); return; }
+      var signed = delta < 0 ? "-" + value : value, verb = delta > 0 ? "grant" : "remove";
       confirmAction((verb === "grant" ? "Grant " : "Remove ") + value + " XP " + (verb === "grant" ? "to " : "from ") + (row.display_name || "this account") + "?", verb === "grant" ? "Grant XP" : "Remove XP", function () {
         setBusy(button, true, verb === "grant" ? "Grant XP" : "Remove XP");
         rpc("kfics_overwrite_adjust_xp", { p_user_id: row.id, p_delta: signed }, function (error, newXp) {
           setBusy(button, false);
           if (error) { announce(error.message, "error"); return; }
-          row.xp = Number(newXp) || 0;
+          row.xp = String(newXp || "0");
           heading.lastChild.textContent = (row.username ? "@" + row.username + " · " : "") + "Level " + xpLevel(row.xp) + " · " + row.xp + " XP";
           announce((signed > 0 ? "Granted " : "Removed ") + value + " XP for " + (row.display_name || "the account") + ".", "success");
         });

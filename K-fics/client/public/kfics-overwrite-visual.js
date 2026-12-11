@@ -6,7 +6,7 @@
   var pagePath = String(window.location.pathname || "/");
   var toolbar = null, panel = null, status = null, restoreButton = null;
   var pressTimer = null, pressTarget = null, hiddenItems = [], suppressNextClick = false, touchMoved = false;
-  var started = false, editsRequested = false, clearObserver = null;
+  var started = false, editsRequested = false, clearObserver = null, helperActionProgress = {};
 
   function pageQueryValue(name) {
     var match = new RegExp("[?&]" + name + "=([^&]*)").exec(String(window.location.search || ""));
@@ -58,6 +58,7 @@
     return value;
   }
   function tell(message) { if (status) status.textContent = message || ""; }
+  function cleanText(value, max) { return typeof value === "string" ? value.replace(/^\s+|\s+$/g, "").substring(0, max) : ""; }
   function call(name, args, done) {
     if (!K || !K.request) { if (done) done(new Error("K-fics is not ready. Reload this page.")); return; }
     K.request("/rest/v1/rpc/" + name, "POST", args || {}, null, function (error, value) { if (done) done(error, value); });
@@ -136,7 +137,7 @@
     return /^(https?:\/\/|mailto:|tel:)/i.test(href) || /^\/(?!\/)/.test(href) || /^#[A-Za-z0-9_.:-]*$/.test(href);
   }
   function sanitizeMarkup(value, allowLinks) {
-    var allowed = { a:1, p:1, div:1, span:1, strong:1, b:1, em:1, i:1, u:1, s:1, del:1, ins:1, mark:1, small:1, sub:1, sup:1, br:1, hr:1, pre:1, code:1, kbd:1, samp:1, var:1, blockquote:1, q:1, cite:1, abbr:1, address:1, ul:1, ol:1, li:1, dl:1, dt:1, dd:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, figure:1, figcaption:1, table:1, caption:1, colgroup:1, col:1, thead:1, tbody:1, tfoot:1, tr:1, th:1, td:1, details:1, summary:1, time:1, dfn:1, marquee:1 };
+    var allowed = { a:1, img:1, p:1, div:1, span:1, strong:1, b:1, em:1, i:1, u:1, s:1, del:1, ins:1, mark:1, small:1, sub:1, sup:1, br:1, hr:1, pre:1, code:1, kbd:1, samp:1, var:1, blockquote:1, q:1, cite:1, abbr:1, address:1, ul:1, ol:1, li:1, dl:1, dt:1, dd:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, figure:1, figcaption:1, table:1, caption:1, colgroup:1, col:1, thead:1, tbody:1, tfoot:1, tr:1, th:1, td:1, details:1, summary:1, time:1, dfn:1, marquee:1 };
     var source = String(value || ""), result = "", cursor = 0;
     var tagPattern = /<\/?([A-Za-z][A-Za-z0-9]*)(?:\s+([^<>]*?))?\s*\/?>/g, match;
     function safeText(text) {
@@ -146,7 +147,13 @@
       result += safeText(source.substring(cursor, match.index));
       var tag = match[1].toLowerCase(), closing = source.charAt(match.index + 1) === "/";
       if (allowed[tag] && (tag !== "a" || allowLinks)) {
-        if (closing) result += "</" + tag + ">";
+        if (closing) { if (tag !== "img") result += "</" + tag + ">"; }
+        else if (tag === "img") {
+          var imageAttrs = match[2] || "", srcMatch = /(?:^|\s)src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(imageAttrs), altMatch = /(?:^|\s)alt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(imageAttrs);
+          var imageSrc = srcMatch ? (srcMatch[1] || srcMatch[2] || srcMatch[3] || "").replace(/&amp;/gi, "&") : "";
+          var imageAlt = altMatch ? (altMatch[1] || altMatch[2] || altMatch[3] || "") : "";
+          if (/^https?:\/\//i.test(imageSrc) && imageSrc.length <= 900) result += '<img src="' + imageSrc.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '" alt="' + safeText(imageAlt).replace(/"/g, "&quot;") + '">';
+        }
         else if (tag === "a") {
           var attrs = match[2] || "", hrefMatch = /(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs);
           var href = hrefMatch ? (hrefMatch[1] || hrefMatch[2] || hrefMatch[3] || "").replace(/&amp;/gi, "&") : "";
@@ -268,6 +275,7 @@
         return;
       }
       if (operation === "clear_page") applyClearPage();
+      else if (operation === "helper_actions") { try { retryPageActions(JSON.parse(content), selector, 0); } catch (ignoreActions) {} }
       else if (operation === "add") addBlock(selector, content, findMain());
       else if (operation === "hide" && target) { target.hidden = true; target.style.display = "none"; hiddenItems.push({ selector: selector, label: String(target.textContent || "Page item").substring(0, 90) }); updateRestoreButton(); }
       else if (operation === "text" && target) { target.innerHTML = sanitizeMarkup(content, target.tagName.toLowerCase() !== "button" && target.tagName.toLowerCase() !== "a"); target.setAttribute("data-overwrite-edited", "true"); }
@@ -301,6 +309,85 @@
     showConfirm("Delete all ordinary content on this page for every visitor? The [OVERWRITE] and [RESET] buttons will be preserved. Use RESET to undo this page-clear effect.", function () {
       saveEdit("__clear_page__", "clear_page", "", null, null);
     });
+  }
+  function safePageTarget(selector) {
+    var target = select(selector), main = findMain(), protectedElements, i;
+    if (!target || !main || target === main || mainOf(target) !== main || inToolbar(target)) return null;
+    protectedElements = document.querySelectorAll('[data-overwrite-menu="true"],[data-overwrite-reset-menu="true"]');
+    for (i = 0; i < protectedElements.length; i++) if (target === protectedElements[i] || (target.contains && target.contains(protectedElements[i]))) return null;
+    return target;
+  }
+  function applyPageActions(actions, key) {
+    var allowedStyle = { color:1, backgroundColor:1, fontSize:1, fontWeight:1, fontFamily:1, textAlign:1, borderRadius:1, padding:1, margin:1, display:1, width:1, maxWidth:1, minHeight:1, opacity:1 };
+    if (!findMain() || !Array.isArray(actions)) return false;
+    key = String(key || "current");
+    var allDone = true;
+    for (var i = 0; i < actions.length && i < 20; i++) {
+      var action = actions[i], target;
+      if (helperActionProgress[key + ":" + i]) continue;
+      if (!action || typeof action.selector !== "string") continue;
+      target = safePageTarget(action.selector);
+      if (!target && action.op === "style" && action.selector === "main") target = findMain();
+      if (action.op === "add_text") {
+        if (!target && action.selector === "main") target = findMain();
+        if (!target || (mainOf(target) !== findMain() && target !== findMain())) { allDone = false; continue; }
+        var added = node("p", "kfics-helper-added-text", cleanText(action.text, 900));
+        added.id = "kfics-helper-added-" + key.replace(/[^A-Za-z0-9_-]/g, "-") + "-" + i;
+        added.setAttribute("data-helper-page-edit", "true");
+        added.innerHTML = sanitizeMarkup(cleanText(action.text, 900), true);
+        if (!document.getElementById(added.id)) target.appendChild(added);
+        helperActionProgress[key + ":" + i] = true;
+      } else if (!target) { allDone = false; continue; }
+      else if (action.op === "text") { target.innerHTML = sanitizeMarkup(cleanText(action.text, 900), true); helperActionProgress[key + ":" + i] = true; }
+      else if (action.op === "hide") { target.hidden = true; target.style.display = "none"; helperActionProgress[key + ":" + i] = true; }
+      else if (action.op === "remove") { if (target.parentNode) target.parentNode.removeChild(target); helperActionProgress[key + ":" + i] = true; }
+      else if (action.op === "style" && allowedStyle[action.property] && !/url\s*\(|expression\s*\(|javascript:/i.test(String(action.value || ""))) { target.style[action.property] = String(action.value || "").substring(0, 160); helperActionProgress[key + ":" + i] = true; }
+    }
+    return allDone;
+  }
+  function retryPageActions(actions, key, attempt) {
+    if (applyPageActions(actions, key) || attempt >= 40) return;
+    window.setTimeout(function () { retryPageActions(actions, key, attempt + 1); }, 250);
+  }
+  function runHelperActions(actions) {
+    showConfirm("Run these generated page-code changes for everyone? They only affect ordinary content on this page. RESET removes them.", function () {
+      var marker = "__helper_actions__" + String(new Date().getTime()) + String(Math.floor(Math.random() * 100000));
+      saveEdit(marker, "helper_actions", JSON.stringify(actions || []), null, null);
+    });
+  }
+  function helperElementSelector(element, main) {
+    var current = element, parts = [], tag, index, sibling, depth = 0;
+    while (current && current !== main && depth < 4) {
+      tag = current.tagName ? current.tagName.toLowerCase() : "";
+      if (!/^[a-z][a-z0-9]*$/.test(tag)) return "";
+      if (current.id && /^[A-Za-z0-9_-]{1,80}$/.test(current.id)) return "#" + current.id;
+      index = 1; sibling = current.previousElementSibling;
+      while (sibling) { if (sibling.tagName && sibling.tagName.toLowerCase() === tag) index++; sibling = sibling.previousElementSibling; }
+      parts.unshift(tag + ":nth-of-type(" + index + ")");
+      current = current.parentNode; depth++;
+    }
+    if (current !== main || !parts.length) return "";
+    var selector = "main > " + parts.join(" > ");
+    return selector.length <= 180 ? selector : "";
+  }
+  function helperPageContext() {
+    var main = findMain(), items = [], candidates, i, element, parent, text, selector;
+    if (!main || !main.querySelectorAll) return { path: String(window.location.pathname || "/"), elements: [] };
+    candidates = main.querySelectorAll("h1,h2,h3,h4,p,a,button,li,section,article,details,summary");
+    for (i = 0; i < candidates.length && items.length < 10; i++) {
+      element = candidates[i]; parent = element; var excludedFromContext = false;
+      while (parent && parent !== main) {
+        var tagName = parent.tagName ? parent.tagName.toLowerCase() : "";
+        if (tagName === "form" || tagName === "input" || tagName === "textarea" || tagName === "select" || (parent.getAttribute && (parent.getAttribute("contenteditable") === "true" || parent.getAttribute("data-overwrite-ui") === "true"))) { excludedFromContext = true; break; }
+        parent = parent.parentNode;
+      }
+      if (excludedFromContext || element.hidden || (element.getAttribute && element.getAttribute("data-overwrite-ui") === "true")) continue;
+      text = cleanText(String(element.textContent || "").replace(/\s+/g, " "), 80);
+      selector = helperElementSelector(element, main);
+      if (!text || !selector) continue;
+      items.push({ selector: selector, tag: String(element.tagName || "").toLowerCase(), text: text });
+    }
+    return { path: String(window.location.pathname || "/").substring(0, 120), elements: items };
   }
   function removeEdit(selector, message) {
     call("kfics_overwrite_delete_page_edit", { p_path: pagePath, p_selector: selector }, function (error) {
@@ -412,14 +499,14 @@
     var card = node("section", "kfics-overwrite-panel kfics-helper-panel");
     card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", "AI action and code helper");
     card.appendChild(node("h2", "", "[AI HELPER] — Describe what you want"));
-    card.appendChild(node("p", "", "Your prompt is sent to Cloudflare Workers AI; Gemini is used as a fallback if Workers AI is unavailable and its server secret is configured. XP and avatar actions are previews. Clearing this whole page is a saved change and requires a separate confirmation; [OVERWRITE] and [RESET] stay available, and RESET clears helper-created page effects."));
+    card.appendChild(node("p", "", "Describe a page change naturally. The helper sends your request and a short outline of visible page text to the AI to find the right elements; form values are excluded. Cloudflare Workers AI is primary; Gemini is the fallback when configured. It can add formatted content, links, and images or edit, hide, remove, and style ordinary page content after you confirm. RESET undoes saved changes; [OVERWRITE] and [RESET] are protected."));
     var label = node("label", "kfics-overwrite-label", "Your request");
-    var field = node("textarea", "kfics-overwrite-textarea"); field.maxLength = 1200; field.placeholder = "Example: Add 50 XP to username Mapleleaf"; field.setAttribute("aria-label", "Describe the account action or code you need");
+    var field = node("textarea", "kfics-overwrite-textarea"); field.maxLength = 1200; field.placeholder = "Example: Make the page title larger, hide the footer, or add 50 XP to @username"; field.setAttribute("aria-label", "Describe what you want the AI helper to do");
     label.appendChild(field); card.appendChild(label);
     var result = node("section", "kfics-helper-result"); result.setAttribute("aria-live", "polite"); result.hidden = true; card.appendChild(result);
     var actions = node("div", "kfics-overwrite-actions");
     var cancel = button("Close", "button button-outline", closePanel);
-    var run = button("Ask the helper", "button button-coral", function () {
+    var run = button("Ask the AI helper", "button button-coral", function () {
       var requestText = String(field.value || "").trim(), session = K && K.getSession ? K.getSession() : null;
       if (!requestText) { result.hidden = false; result.textContent = "Describe what you want first."; return; }
       if (!session || !session.access_token) { result.hidden = false; result.textContent = "Your sign-in has expired. Sign in again, then reopen the helper."; return; }
@@ -428,7 +515,7 @@
       function finishError(message) {
         if (completed) return;
         completed = true; result.textContent = message || "The helper could not prepare a preview. Please try again.";
-        run.disabled = false; run.textContent = "Make a safe preview";
+        run.disabled = false; run.textContent = "Ask the AI helper";
       }
       xhr.open("POST", "/api/overwrite-helper", true);
       xhr.setRequestHeader("Content-Type", "application/json");
@@ -448,17 +535,18 @@
           result.appendChild(list);
         }
         if (body.kind === "clear_page") result.appendChild(button("Clear this page for everyone…", "button button-coral kfics-overwrite-danger", applyHelperClearPage));
+        if (body.kind === "page_actions" && body.actions && body.actions.length) result.appendChild(button("Run these changes for everyone…", "button button-coral kfics-overwrite-danger", function () { runHelperActions(body.actions); }));
         if (body.warning) result.appendChild(node("p", "kfics-helper-warning", String(body.warning)));
         if (body.code) {
-          result.appendChild(node("h3", "", "Code preview — not executed"));
+          result.appendChild(node("h3", "", body.kind === "page_actions" ? "Generated page code" : "Code suggestion — not executed"));
           var code = node("pre", "kfics-helper-code"); code.appendChild(node("code", "", String(body.code))); result.appendChild(code);
-          result.appendChild(node("p", "", "Review the code and target carefully before using it. This helper never executes generated code."));
+          result.appendChild(node("p", "", body.kind === "page_actions" ? "This uses Kobo-compatible page-edit commands, not unrestricted JavaScript or account access." : "Review the code and target carefully before using it."));
         }
-        run.disabled = false; run.textContent = "Ask the helper";
+        run.disabled = false; run.textContent = "Ask the AI helper";
       };
       xhr.onerror = function () { finishError("The helper could not connect. Check your connection and try again."); };
       xhr.ontimeout = function () { finishError("The helper took too long to respond. Please try again."); };
-      try { xhr.timeout = 60000; xhr.send(JSON.stringify({ request: requestText })); }
+      try { xhr.timeout = 60000; xhr.send(JSON.stringify({ request: requestText, page_context: helperPageContext() })); }
       catch (error) { finishError("The helper request could not start. Please reload and try again."); }
     });
     actions.appendChild(cancel); actions.appendChild(run); card.appendChild(actions); panel.appendChild(card); mountDialog(panel); field.focus();
@@ -481,7 +569,10 @@
         var next = [];
         for (var i = 0; i < pending.length; i++) {
           var row = pending[i];
-          if (row.operation === "add" && /^#kfics-overwrite-block-[A-Za-z0-9-]+$/.test(row.selector)) {
+          if (row.operation === "helper_actions" && /^__helper_actions__[A-Za-z0-9-]+$/.test(row.selector)) {
+            try { if (applyPageActions(JSON.parse(row.content), row.selector)) continue; } catch (ignoreStoredActions) {}
+            next.push(row);
+          } else if (row.operation === "add" && /^#kfics-overwrite-block-[A-Za-z0-9-]+$/.test(row.selector)) {
             var mainForAdd = findMain();
             if (mainForAdd) addBlock(row.selector, row.content, mainForAdd); else next.push(row);
           } else {

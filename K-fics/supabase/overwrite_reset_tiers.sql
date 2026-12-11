@@ -82,7 +82,8 @@ revoke all on function public.kfics_overwrite_reverse_xp_adjustments() from publ
 -- Keep future owner reductions above the amount of XP that will be removed by
 -- reversing outstanding Overwrite adjustments. This preserves both XP >= 0
 -- and the ability to reverse the exact original deltas later.
-create or replace function public.admin_adjust_xp(p_user uuid, p_delta integer)
+drop function if exists public.admin_adjust_xp(uuid, integer);
+create or replace function public.admin_adjust_xp(p_user uuid, p_delta bigint)
 returns bigint language plpgsql security definer set search_path = public
 as $$
 declare new_xp bigint; target_name text;
@@ -90,8 +91,8 @@ begin
   if not public.is_owner() then
     raise exception 'Only the owner can adjust XP for everyone.' using errcode = '42501';
   end if;
-  if p_user is null or p_delta is null or p_delta = 0 or abs(p_delta::bigint) > 10000 then
-    raise exception 'Choose an XP adjustment from 1 to 10,000.' using errcode = '22023';
+  if auth.uid() is null or p_user is null or p_delta is null or p_delta = 0 then
+    raise exception 'A signed-in owner and nonzero XP adjustment are required.' using errcode = '22023';
   end if;
   update public.profiles p set xp = p.xp + p_delta
     where p.id = p_user and p.xp + p_delta >= coalesce((

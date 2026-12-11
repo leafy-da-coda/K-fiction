@@ -177,7 +177,7 @@
           p = rows[i]; level = Math.floor((Number(p.xp) || 0) / 100) + 1;
           html += '<div class="admin-row"><strong>' + avatarMarkup(p.id, p.display_name) + K.esc(p.display_name) + '</strong>' + (p.is_creator ? ' <span class="tag">creator</span>' : "") +
             '<small>' + (p.username ? "@" + K.esc(p.username) + " · " : "") + 'Level ' + level + ' · ' + (Number(p.xp) || 0) + ' XP</small>' +
-            '<label class="field-label">XP AMOUNT<input type="number" min="1" max="10000" step="1" value="10" data-owner-xp-amount="' + K.esc(p.id) + '" aria-label="XP adjustment amount for ' + K.esc(p.display_name) + '"></label>' +
+            '<label class="field-label">XP AMOUNT<input type="text" inputmode="numeric" pattern="[0-9]+" value="10" data-owner-xp-amount="' + K.esc(p.id) + '" aria-label="XP adjustment amount for ' + K.esc(p.display_name) + '"></label>' +
             '<button type="button" class="button button-coral" data-owner-xp-action="grant" data-owner-xp-user="' + K.esc(p.id) + '">Grant XP</button> ' +
             '<button type="button" class="button button-outline danger-button" data-owner-xp-action="remove" data-owner-xp-user="' + K.esc(p.id) + '">Remove XP</button></div>';
         }
@@ -186,15 +186,15 @@
         var buttons = $$('[data-owner-xp-action]', out), j;
         for (j = 0; j < buttons.length; j++) (function (button) {
           button.onclick = function () {
-            var id = button.getAttribute("data-owner-xp-user"), action = button.getAttribute("data-owner-xp-action"), input = $('[data-owner-xp-amount="' + id + '"]', out), amount = Number(input.value);
-            if (Math.floor(amount) !== amount || amount < 1 || amount > 10000) { say("Choose an amount from 1 to 10,000 XP.", "error"); return; }
+            var id = button.getAttribute("data-owner-xp-user"), action = button.getAttribute("data-owner-xp-action"), input = $('[data-owner-xp-amount="' + id + '"]', out), amount = String(input.value || "").replace(/^\s+|\s+$/g, ""), digits = amount.replace(/^0+/, "") || "0", max = action === "remove" ? "9223372036854775808" : "9223372036854775807";
+            if (!/^[0-9]+$/.test(amount) || digits === "0" || digits.length > max.length || (digits.length === max.length && digits > max)) { say("Enter a nonzero whole-number adjustment supported by the database.", "error"); return; }
             if (button.getAttribute("data-armed") !== "1") {
               button.setAttribute("data-armed", "1"); button.textContent = "Tap again: " + (action === "grant" ? "grant " : "remove ") + amount + " XP";
               window.setTimeout(function () { if (button.parentNode) { button.removeAttribute("data-armed"); button.textContent = action === "grant" ? "Grant XP" : "Remove XP"; } }, 6000);
               return;
             }
             button.disabled = true; button.textContent = "Saving…";
-            rpc("admin_adjust_xp", { p_user: id, p_delta: action === "grant" ? amount : -amount }, function (adjustError) {
+            rpc("admin_adjust_xp", { p_user: id, p_delta: action === "grant" ? amount : "-" + amount }, function (adjustError) {
               if (adjustError) { say(adjustError.message, "error"); button.disabled = false; button.removeAttribute("data-armed"); button.textContent = action === "grant" ? "Grant XP" : "Remove XP"; return; }
               say((action === "grant" ? "Granted " : "Removed ") + amount + " XP. The adjustment is recorded in the owner action log.");
               search(term); loaded.log && loadLog(0);
