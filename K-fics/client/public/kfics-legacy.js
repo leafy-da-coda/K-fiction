@@ -1051,6 +1051,7 @@
     var button = $("[data-overwrite-menu]");
     var resetButton = $("[data-overwrite-reset-menu]");
     var path = window.location.pathname || "/";
+    var overwriteTouchHandled = false, resetTouchHandled = false;
     if (/^\/soul(?:\.html)?\/?$/.test(path)) return;
     function isActive() { try { return window.sessionStorage.getItem("kfics.overwrite.inline") === "1"; } catch (ignore) { return false; } }
     function loadVisualEditor(startEditor, onLoaded) {
@@ -1110,14 +1111,34 @@
         button.parentNode.insertBefore(resetButton, button.nextSibling);
       }
       resetButton.hidden = false; resetButton.style.display = "";
-      resetButton.onclick = function () {
+      resetButton.onclick = function (event) {
+        if (resetTouchHandled && event && event.type === "click") {
+          resetTouchHandled = false;
+          if (event.preventDefault) event.preventDefault();
+          return false;
+        }
+        var nativeTouch = resetTouchHandled && event && event.type === "touchend";
         function openReset() {
+          if (nativeTouch) window.__KFICS_NATIVE_OVERWRITE_DIALOG__ = true;
           if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll();
           else notice("The reset control did not load. Please reload and try again.", "error");
+          if (nativeTouch) window.__KFICS_NATIVE_OVERWRITE_DIALOG__ = false;
         }
         if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) openReset();
         else loadVisualEditor(false, openReset);
       };
+      if (resetButton.getAttribute("data-overwrite-touch-bound") !== "true" && resetButton.addEventListener) {
+        resetButton.setAttribute("data-overwrite-touch-bound", "true");
+        resetButton.addEventListener("touchend", function (event) {
+          if (event.preventDefault) event.preventDefault();
+          if (event.stopPropagation) event.stopPropagation();
+          resetTouchHandled = true;
+          window.setTimeout(function () { resetTouchHandled = false; }, 1200);
+          window.__KFICS_NATIVE_OVERWRITE_DIALOG__ = true;
+          if (resetButton.onclick) resetButton.onclick(event);
+          window.__KFICS_NATIVE_OVERWRITE_DIALOG__ = false;
+        }, false);
+      }
       function updateButton() {
         var active = isActive();
         button.textContent = active ? "[EXIT OVERWRITE]" : "[OVERWRITE]";
@@ -1125,6 +1146,11 @@
         if (active) loadVisualEditor(true);
       }
       button.onclick = function (event) {
+        if (overwriteTouchHandled && event && event.type === "click") {
+          overwriteTouchHandled = false;
+          if (event.preventDefault) event.preventDefault();
+          return false;
+        }
         if (event && event.preventDefault) event.preventDefault();
         if (isActive()) {
           try { window.sessionStorage.removeItem("kfics.overwrite.inline"); } catch (ignore) {}
@@ -1135,6 +1161,16 @@
         updateButton();
         return false;
       };
+      if (button.getAttribute("data-overwrite-touch-bound") !== "true" && button.addEventListener) {
+        button.setAttribute("data-overwrite-touch-bound", "true");
+        button.addEventListener("touchend", function (event) {
+          if (event.preventDefault) event.preventDefault();
+          if (event.stopPropagation) event.stopPropagation();
+          overwriteTouchHandled = true;
+          window.setTimeout(function () { overwriteTouchHandled = false; }, 1200);
+          if (button.onclick) button.onclick(event);
+        }, false);
+      }
       updateButton();
     });
   }

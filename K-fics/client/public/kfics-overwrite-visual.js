@@ -5,7 +5,7 @@
   var MODE_KEY = "kfics.overwrite.inline";
   var pagePath = String(window.location.pathname || "/");
   var toolbar = null, panel = null, status = null, restoreButton = null;
-  var pressTimer = null, pressTarget = null, hiddenItems = [], suppressNextClick = false;
+  var pressTimer = null, pressTarget = null, hiddenItems = [], suppressNextClick = false, touchMoved = false;
   var started = false, editsRequested = false;
 
   function sessionMode() { try { return window.sessionStorage.getItem(MODE_KEY) === "1"; } catch (ignore) { return false; } }
@@ -18,7 +18,21 @@
   }
   function button(label, className, handler) {
     var value = node("button", className || "button button-outline", label);
-    value.type = "button"; value.onclick = handler;
+    var touchHandled = false;
+    value.type = "button";
+    value.onclick = function (event) {
+      if (touchHandled) { touchHandled = false; if (event && event.preventDefault) event.preventDefault(); return false; }
+      return handler.call(value, event);
+    };
+    if (value.addEventListener) value.addEventListener("touchend", function (event) {
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+      touchHandled = true;
+      window.__KFICS_NATIVE_OVERWRITE_DIALOG__ = true;
+      handler.call(value, event);
+      window.__KFICS_NATIVE_OVERWRITE_DIALOG__ = false;
+      window.setTimeout(function () { touchHandled = false; }, 1200);
+    }, false);
     return value;
   }
   function tell(message) { if (status) status.textContent = message || ""; }
@@ -99,6 +113,29 @@
     var href = String(value || "").replace(/^\s+|\s+$/g, "");
     return /^(https?:\/\/|mailto:|tel:)/i.test(href) || /^\/(?!\/)/.test(href) || /^#[A-Za-z0-9_.:-]*$/.test(href);
   }
+  function sanitizeMarkup(value, allowLinks) {
+    var allowed = { a:1, p:1, div:1, span:1, strong:1, b:1, em:1, i:1, u:1, s:1, del:1, ins:1, mark:1, small:1, sub:1, sup:1, br:1, hr:1, pre:1, code:1, kbd:1, samp:1, var:1, blockquote:1, q:1, cite:1, abbr:1, address:1, ul:1, ol:1, li:1, dl:1, dt:1, dd:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, figure:1, figcaption:1, table:1, caption:1, colgroup:1, col:1, thead:1, tbody:1, tfoot:1, tr:1, th:1, td:1, details:1, summary:1, time:1, dfn:1, marquee:1 };
+    var source = String(value || ""), result = "", cursor = 0;
+    var tagPattern = /<\/?([A-Za-z][A-Za-z0-9]*)(?:\s+([^<>]*?))?\s*\/?>/g, match;
+    function safeText(text) {
+      return String(text).replace(/&(?!(?:#[0-9]+|#x[0-9a-f]+|[A-Za-z][A-Za-z0-9]+);)/gi, "&amp;").replace(/</g, "&lt;");
+    }
+    while ((match = tagPattern.exec(source))) {
+      result += safeText(source.substring(cursor, match.index));
+      var tag = match[1].toLowerCase(), closing = source.charAt(match.index + 1) === "/";
+      if (allowed[tag] && (tag !== "a" || allowLinks)) {
+        if (closing) result += "</" + tag + ">";
+        else if (tag === "a") {
+          var attrs = match[2] || "", hrefMatch = /(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs);
+          var href = hrefMatch ? (hrefMatch[1] || hrefMatch[2] || hrefMatch[3] || "").replace(/&amp;/gi, "&") : "";
+          result += safeHref(href) ? '<a href="' + href.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '" rel="noopener noreferrer">' : "<a>";
+        } else result += "<" + tag + ">";
+      }
+      cursor = tagPattern.lastIndex;
+    }
+    result += safeText(source.substring(cursor));
+    return result;
+  }
   function elementSelector(target) {
     var parts = [], current = target;
     while (current && current !== document.documentElement) {
@@ -119,7 +156,7 @@
     var card = node("section", "kfics-overwrite-panel");
     card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", title);
     card.appendChild(node("h2", "", title));
-    var label = node("label", "kfics-overwrite-label", "Text (plain text only)");
+    var label = node("label", "kfics-overwrite-label", "Text or safe HTML (scripts and active code are blocked)");
     var field = node("textarea", "kfics-overwrite-textarea");
     field.rows = 5; field.maxLength = isLink ? 4000 : 5000; field.value = value || "";
     label.appendChild(field); card.appendChild(label);
@@ -132,7 +169,9 @@
     var actions = node("div", "kfics-overwrite-actions");
     var cancel = button("Cancel", "button button-outline", closePanel);
     var save = button(isAdd ? "Add text" : "Save for everyone", "button button-coral", function () {
-      var text = String(field.value || "").replace(/^\s+|\s+$/g, "");
+      var rawText = String(field.value || "").replace(/^\s+|\s+$/g, "");
+      var targetTag = target && target.tagName ? target.tagName.toLowerCase() : "";
+      var text = sanitizeMarkup(rawText, !isLink && targetTag !== "button" && targetTag !== "a");
       if (!text) { tell("Enter some text first."); field.focus(); return; }
       if (isLink) {
         var href = String(hrefField.value || "").replace(/^\s+|\s+$/g, "");
@@ -158,6 +197,10 @@
   }
   function closePanel() { if (panel && panel.parentNode) panel.parentNode.removeChild(panel); panel = null; }
   function showConfirm(message, yes) {
+    if (window.__KFICS_NATIVE_OVERWRITE_DIALOG__ && typeof window.confirm === "function") {
+      if (window.confirm(message)) yes();
+      return;
+    }
     if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
     panel = node("div", "kfics-overwrite-backdrop"); panel.setAttribute("data-overwrite-ui", "true");
     var card = node("section", "kfics-overwrite-panel"); card.setAttribute("role", "alertdialog"); card.setAttribute("aria-modal", "true");
@@ -170,13 +213,21 @@
   function makeBlockSelector() {
     return "#kfics-overwrite-block-" + String(new Date().getTime()) + String(Math.floor(Math.random() * 100000));
   }
+  function promptAddText() {
+    if (typeof window.prompt !== "function") { showPanel("Add text to this page", "", null, true); return; }
+    var content = window.prompt("Add text or safe HTML to this page for everyone", "");
+    if (content === null) return;
+    content = sanitizeMarkup(content, true);
+    if (!String(content).replace(/^\s+|\s+$/g, "")) { tell("Enter some text first."); return; }
+    saveEdit(makeBlockSelector(), "add", content, null, null);
+  }
   function addBlock(selector, content, targetMain) {
     var id = selector.substring(1), existing = document.getElementById(id);
     if (existing) { existing.parentNode.removeChild(existing); }
     var main = targetMain || findMain();
     if (!main) return;
     var section = node("section", "kfics-overwrite-added"); section.id = id; section.setAttribute("data-overwrite-ui-content", "true");
-    section.appendChild(node("p", "", content)); main.appendChild(section);
+    section.innerHTML = sanitizeMarkup(content, true); main.appendChild(section);
   }
   function saveEdit(selector, operation, content, target, saveButton) {
     if (saveButton) { saveButton.disabled = true; saveButton.textContent = "Saving…"; }
@@ -185,8 +236,8 @@
       if (error) { if (saveButton) { saveButton.disabled = false; saveButton.textContent = operation === "add" ? "Add text" : "Save for everyone"; } tell("Could not save: " + error.message); return; }
       if (operation === "add") addBlock(selector, content, findMain());
       else if (operation === "hide" && target) { target.hidden = true; target.style.display = "none"; hiddenItems.push({ selector: selector, label: String(target.textContent || "Page item").substring(0, 90) }); updateRestoreButton(); }
-      else if (operation === "text" && target) { target.textContent = content; target.setAttribute("data-overwrite-edited", "true"); }
-      else if (operation === "link" && target) { var linkData = JSON.parse(content); target.textContent = linkData.text; target.setAttribute("href", linkData.href); target.setAttribute("data-overwrite-edited", "true"); }
+      else if (operation === "text" && target) { target.innerHTML = sanitizeMarkup(content, target.tagName.toLowerCase() !== "button" && target.tagName.toLowerCase() !== "a"); target.setAttribute("data-overwrite-edited", "true"); }
+      else if (operation === "link" && target) { var linkData = JSON.parse(content); target.innerHTML = sanitizeMarkup(linkData.text, false); target.setAttribute("href", linkData.href); target.setAttribute("data-overwrite-edited", "true"); }
       closePanel(); tell(operation === "hide" ? "Hidden for everyone." : "Saved for everyone.");
     });
   }
@@ -215,7 +266,8 @@
     });
   }
   function resetAllEdits() {
-    showConfirm("[RESET] removes every Overwrite change from every page for everyone. This cannot be undone. Continue?", function () {
+    var message = "[RESET] removes every Overwrite change from every page for everyone. This cannot be undone. Continue?";
+    function performReset() {
       tell("Resetting all Overwrite changes…");
       call("kfics_overwrite_reset_page_edits", {}, function (error, count) {
         if (error) {
@@ -228,7 +280,10 @@
         else if (K && K.notice) K.notice(message, "success");
         window.setTimeout(function () { window.location.reload(); }, 700);
       });
-    });
+    }
+    if (window.__KFICS_NATIVE_OVERWRITE_DIALOG__ && typeof window.confirm === "function") {
+      if (window.confirm(message)) performReset();
+    } else showConfirm(message, performReset);
   }
   function applyEdits() {
     if (editsRequested) return;
@@ -247,12 +302,12 @@
           } else {
             var target = select(row.selector), main = target && mainOf(target);
             if (!target || target === document.body || inToolbar(target)) { next.push(row); continue; }
-            if (row.operation === "text") { target.textContent = row.content; target.setAttribute("data-overwrite-edited", "true"); }
+            if (row.operation === "text") { target.innerHTML = sanitizeMarkup(row.content, target.tagName.toLowerCase() !== "button" && target.tagName.toLowerCase() !== "a"); target.setAttribute("data-overwrite-edited", "true"); }
             else if (row.operation === "link") {
               try {
                 var linkData = JSON.parse(row.content);
                 if (target.tagName && target.tagName.toLowerCase() === "a" && safeHref(linkData.href)) {
-                  target.textContent = linkData.text; target.setAttribute("href", linkData.href); target.setAttribute("data-overwrite-edited", "true");
+                  target.innerHTML = sanitizeMarkup(linkData.text, false); target.setAttribute("href", linkData.href); target.setAttribute("data-overwrite-edited", "true");
                 }
               } catch (ignoreLink) { next.push(row); }
             }
@@ -266,13 +321,14 @@
       applyPending();
     });
   }
-  function startPress(target) {
+  function startPress(target, isTouch) {
     if (pressTimer) window.clearTimeout(pressTimer);
     pressTarget = linkTarget(target) || buttonTarget(target) || textTarget(target);
     if (!pressTarget) return;
     pressTimer = window.setTimeout(function () {
       pressTimer = null;
       if (pressTarget && !inToolbar(pressTarget)) {
+        if (isTouch) return;
         var link = linkTarget(pressTarget), button = buttonTarget(pressTarget);
         if (link) showPanel("Edit link text and destination", link.textContent, link, false, true, link.getAttribute("href") || "");
         else if (button) showPanel("Edit button text", button.textContent, button, false, false);
@@ -296,10 +352,10 @@
     suppressNextClick = true;
     window.setTimeout(function () { suppressNextClick = false; }, 1200);
   }
-  function onBlankTap(event) {
-    if (!sessionMode() || inToolbar(event.target)) return;
+  function onBlankTap(event, nativePrompt) {
+    if (!sessionMode() || inToolbar(event.target)) return false;
     var main = mainOf(event.target);
-    if (!main || excluded(event.target, main)) return;
+    if (!main || excluded(event.target, main)) return false;
     var target = event.target, blank = target === main || !String(target.textContent || "").replace(/\s/g, "");
     if (!blank && target.children && target.children.length && typeof target.getBoundingClientRect === "function") {
       blank = true;
@@ -309,8 +365,45 @@
       }
     }
     if (blank) {
-      showPanel("Add text to this page", "", null, true);
+      if (nativePrompt) promptAddText();
+      else showPanel("Add text to this page", "", null, true);
+      return true;
     }
+    return false;
+  }
+  function onTouchEnd(event) {
+    var link, button, target, text, href;
+    if (!sessionMode() || inToolbar(event.target) || touchMoved) { endPress(); return; }
+    link = linkTarget(event.target); button = buttonTarget(event.target); target = link || button || textTarget(event.target);
+    if (target && typeof window.prompt === "function") {
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+      if (link) {
+        text = window.prompt("Edit link text", link.textContent || "");
+        if (text !== null) {
+          text = sanitizeMarkup(text, false);
+          href = window.prompt("Link destination (https:, mailto:, tel:, /path or #anchor)", link.getAttribute("href") || "");
+          if (href !== null) {
+            href = String(href).replace(/^\s+|\s+$/g, "");
+            if (!text.replace(/^\s+|\s+$/g, "")) tell("Enter some link text first.");
+            else if (!safeHref(href)) tell("Use a web address, site path, #anchor, mailto: or tel: link.");
+            else saveEdit(elementSelector(link), "link", JSON.stringify({ text: String(text), href: href }), link, null);
+          }
+        }
+      } else {
+        text = window.prompt(button ? "Edit button text" : "Edit page text", target.textContent || "");
+        if (text !== null) {
+          text = sanitizeMarkup(text, !button);
+          if (String(text).replace(/^\s+|\s+$/g, "")) saveEdit(elementSelector(target), "text", String(text), target, null);
+        }
+      }
+      suppressNextClick = true;
+      window.setTimeout(function () { suppressNextClick = false; }, 1200);
+    } else if (!target && onBlankTap(event, true)) {
+      suppressNextClick = true;
+      window.setTimeout(function () { suppressNextClick = false; }, 1200);
+    }
+    endPress();
   }
   function onEditorClick(event) {
     if (suppressNextClick) {
@@ -344,10 +437,10 @@
   function buildToolbar() {
     toolbar = node("section", "kfics-overwrite-toolbar"); toolbar.setAttribute("data-overwrite-ui", "true"); toolbar.setAttribute("role", "region"); toolbar.setAttribute("aria-label", "Overwrite page editor");
     var title = node("strong", "kfics-overwrite-toolbar-title", "[OVERWRITE] EDIT MODE");
-    var help = node("span", "kfics-overwrite-toolbar-help", "Tap or hold plain text to edit or hide it; use Add text to add a block.");
+    var help = node("span", "kfics-overwrite-toolbar-help", "Tap text, links or buttons to edit; tap a blank area or Add text to add. Safe HTML formatting is supported.");
     status = node("span", "kfics-overwrite-toolbar-status", "Changes apply to everyone."); status.setAttribute("role", "status");
     var actions = node("div", "kfics-overwrite-toolbar-actions");
-    actions.appendChild(button("Add text", "button button-coral", function () { showPanel("Add text to this page", "", null, true); }));
+    actions.appendChild(button("Add text", "button button-coral", function () { if (window.__KFICS_NATIVE_OVERWRITE_DIALOG__) promptAddText(); else showPanel("Add text to this page", "", null, true); }));
     restoreButton = button("Restore hidden items", "button button-outline", restoreHidden); restoreButton.hidden = true; actions.appendChild(restoreButton);
     actions.appendChild(button("Exit edit mode", "button button-outline", function () { setMode(false); window.location.reload(); }));
     toolbar.appendChild(title); toolbar.appendChild(help); toolbar.appendChild(status); toolbar.appendChild(actions);
@@ -359,8 +452,9 @@
     if (started || !sessionMode()) return;
     started = true;
     buildToolbar(); applyEdits();
-    document.addEventListener("touchstart", function (event) { startPress(event.target); }, true);
-    document.addEventListener("touchend", endPress, true); document.addEventListener("touchmove", endPress, true); document.addEventListener("touchcancel", endPress, true);
+    document.addEventListener("touchstart", function (event) { touchMoved = false; startPress(event.target, true); }, true);
+    document.addEventListener("touchend", onTouchEnd, true);
+    document.addEventListener("touchmove", function () { touchMoved = true; endPress(); }, true); document.addEventListener("touchcancel", endPress, true);
     document.addEventListener("mousedown", function (event) { if (event.button === 0) startPress(event.target); }, true);
     document.addEventListener("mouseup", endPress, true); document.addEventListener("mouseleave", endPress, true);
     document.addEventListener("contextmenu", onContextMenu, true); document.addEventListener("click", onEditorClick, true);
