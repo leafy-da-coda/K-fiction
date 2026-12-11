@@ -12,40 +12,12 @@
 
   function $(selector, root) { return (root || document).querySelector(selector); }
   function $$(selector, root) { return (root || document).querySelectorAll(selector); }
-  function enableKoboListboxes() {
+  function enableKoboNativeSelects() {
     if (!/kobo|nickel/i.test((window.navigator && window.navigator.userAgent) || "")) return;
-    function apply(select) {
-      if (!select || String(select.nodeName).toLowerCase() !== "select" || select.multiple) return;
-      var optionCount = select.options ? select.options.length : 0;
-      var visibleRows = Math.max(2, Math.min(5, optionCount || 2));
-      if (select.getAttribute("data-kobo-safe-listbox") !== "true") select.setAttribute("data-kobo-safe-listbox", "true");
-      if (select.getAttribute("size") !== String(visibleRows)) select.setAttribute("size", String(visibleRows));
-    }
-    function scan(node) {
-      var found, i;
-      if (!node || node.nodeType !== 1) return;
-      apply(node);
-      found = node.querySelectorAll ? node.querySelectorAll("select") : [];
-      for (i = 0; i < found.length; i++) apply(found[i]);
-    }
-    scan(document.documentElement);
-    if (window.MutationObserver && document.documentElement) {
-      var observer = new window.MutationObserver(function (changes) {
-        var i, j, target;
-        for (i = 0; i < changes.length; i++) {
-          target = changes[i].target;
-          if (String(target.nodeName).toLowerCase() === "select") apply(target);
-          for (j = 0; j < changes[i].addedNodes.length; j++) scan(changes[i].addedNodes[j]);
-        }
-      });
-      observer.observe(document.documentElement, { childList: true, subtree: true });
-    } else {
-      var passes = 0, timer = window.setInterval(function () {
-        scan(document.documentElement);
-        passes++;
-        if (passes >= 30) window.clearInterval(timer);
-      }, 1000);
-    }
+    var root = document.documentElement;
+    if (!root) return;
+    var classes = " " + (root.className || "") + " ";
+    if (classes.indexOf(" kobo-native-selects ") < 0) root.className = (root.className ? root.className + " " : "") + "kobo-native-selects";
   }
   function readSession() {
     var value = null;
@@ -1049,7 +1021,7 @@
     request("/rest/v1/rpc/touch_presence", "POST", {}, null, function (error) { if (error && /could not find|does not exist|not found/i.test(error.message)) beatBroken = true; });
   }
   function init() {
-    enableKoboListboxes();
+    enableKoboNativeSelects();
     authUi(); accountUi(); wireRouting(); routeHome();
     ensureLyricsNav();
     if (!configured()) { loadDesk(); return; }
