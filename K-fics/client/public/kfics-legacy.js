@@ -1060,10 +1060,10 @@
         if (onLoaded) onLoaded();
         return;
       }
-      var script = $('script[src="/kfics-overwrite-visual.js"]');
+      var script = $('script[src^="/kfics-overwrite-visual.js"]');
       if (!script) {
         script = document.createElement("script");
-        script.src = "/kfics-overwrite-visual.js";
+        script.src = "/kfics-overwrite-visual.js?v=20261211-kobo-dialogfix";
         script.onerror = function () {
           if (!startEditor) return;
           try { window.sessionStorage.removeItem("kfics.overwrite.inline"); } catch (ignore) {}
@@ -1087,8 +1087,8 @@
     if (!button) {
       var actions = $(".top-actions");
       if (!actions) return;
-      button = document.createElement("a");
-      button.href = "#overwrite-edit";
+      button = document.createElement("button");
+      button.type = "button";
       button.className = "button overwrite-menu-button";
       button.setAttribute("data-overwrite-menu", "true");
       button.setAttribute("aria-label", "Toggle the in-place Overwrite editor");
@@ -1117,12 +1117,9 @@
           if (event.preventDefault) event.preventDefault();
           return false;
         }
-        var nativeTouch = resetTouchHandled && event && event.type === "touchend";
         function openReset() {
-          if (nativeTouch) window.__KFICS_NATIVE_OVERWRITE_DIALOG__ = true;
           if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll();
           else notice("The reset control did not load. Please reload and try again.", "error");
-          if (nativeTouch) window.__KFICS_NATIVE_OVERWRITE_DIALOG__ = false;
         }
         if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) openReset();
         else loadVisualEditor(false, openReset);
@@ -1134,9 +1131,7 @@
           if (event.stopPropagation) event.stopPropagation();
           resetTouchHandled = true;
           window.setTimeout(function () { resetTouchHandled = false; }, 1200);
-          window.__KFICS_NATIVE_OVERWRITE_DIALOG__ = true;
           if (resetButton.onclick) resetButton.onclick(event);
-          window.__KFICS_NATIVE_OVERWRITE_DIALOG__ = false;
         }, false);
       }
       function updateButton() {
