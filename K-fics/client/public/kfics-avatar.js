@@ -296,7 +296,18 @@
 
     var emojiPanel = document.createElement("section"), emojiLabel = document.createElement("label"), emojiInput = document.createElement("input"), emojiButton = document.createElement("button");
     emojiPanel.className = "avatar-choice-card"; emojiLabel.className = "field-label"; emojiLabel.textContent = "TYPE OR PASTE AN EMOJI"; emojiInput.type = "text"; emojiInput.maxLength = 48; emojiInput.autocomplete = "off"; emojiInput.setAttribute("aria-label", "Type or paste any emoji"); emojiInput.placeholder = "Type or paste an emoji"; emojiInput.value = profile.avatar_emoji || ""; emojiLabel.appendChild(emojiInput);
-    var emojiHelp = document.createElement("small"); emojiHelp.textContent = "No premade list—use your device keyboard or paste an emoji."; emojiLabel.appendChild(emojiHelp); emojiButton.type = "button"; emojiButton.className = "button button-outline"; emojiButton.textContent = "Save emoji"; emojiPanel.appendChild(emojiLabel); emojiPanel.appendChild(emojiButton);
+    var emojiHelp = document.createElement("small"); emojiHelp.textContent = "Choose one below, or type or paste any emoji you like."; emojiLabel.appendChild(emojiHelp); emojiButton.type = "button"; emojiButton.className = "button button-outline"; emojiButton.textContent = "Save emoji"; emojiPanel.appendChild(emojiLabel);
+    var emojiChoices = document.createElement("div"), emojiChoicesLabel = document.createElement("p"), emojiPresetValues = ["😀", "😺", "🐶", "🦊", "🐸", "🐼", "🐻", "🐰", "🐯", "🦋", "🌻", "🌸", "⭐", "🌙", "🔥", "💜", "📚", "🍓", "🐢", "🌈"], emojiIndex;
+    emojiChoices.className = "avatar-emoji-options"; emojiChoicesLabel.className = "avatar-emoji-options-label"; emojiChoicesLabel.textContent = "CHOOSE A PROFILE EMOJI"; emojiPanel.appendChild(emojiChoicesLabel);
+    for (emojiIndex = 0; emojiIndex < emojiPresetValues.length; emojiIndex++) {
+      (function (preset) {
+        var presetButton = document.createElement("button"); presetButton.type = "button"; presetButton.className = "avatar-emoji-option"; presetButton.setAttribute("aria-label", "Set profile emoji to " + preset); presetButton.title = "Use " + preset;
+        presetButton.appendChild(emojiImage(preset, "avatar-emoji-option-image", preset, function (image) { if (image.parentNode) image.parentNode.replaceChild(document.createTextNode(preset), image); }));
+        presetButton.onclick = function () { emojiInput.value = preset; submit({ avatar_path: null, avatar_emoji: preset, avatar_design: null, avatar_animation: null }, presetButton, "Profile emoji saved."); };
+        emojiChoices.appendChild(presetButton);
+      }(emojiPresetValues[emojiIndex]));
+    }
+    emojiPanel.appendChild(emojiChoices); emojiPanel.appendChild(emojiButton);
     emojiButton.onclick = function () { var emoji = emojiInput.value.replace(/^\s+|\s+$/g, ""), count = 0, i, code; if (!emoji) { status.textContent = "Type or paste an emoji first."; return; } for (i = 0; i < emoji.length; i++) { code = emoji.charCodeAt(i); if (code >= 55296 && code <= 56319 && i + 1 < emoji.length) i++; count++; } if (count > 16) { status.textContent = "Use 16 Unicode characters or fewer."; return; } submit({ avatar_path: null, avatar_emoji: emoji, avatar_design: null, avatar_animation: null }, emojiButton, "Emoji saved."); };
 
     function submit(payload, button, message) { button.disabled = true; status.textContent = "Saving…"; save(payload, function (error) { button.disabled = false; status.textContent = error ? error.message : message; }); }

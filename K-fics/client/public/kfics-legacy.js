@@ -337,8 +337,10 @@
       }
     }
   }
-  function imageUrl(path) { var config = window.__KFICS_CONFIG__ || {}; return path && config.url ? String(config.url).replace(/\/$/, "") + "/storage/v1/object/public/kfics-media/" + String(path).split("/").map(encodeURIComponent).join("/") : ""; }
-  function cover(story, small) { var style = /^(coral|sage|blue|plum|gold)$/.test(story.cover_style) ? story.cover_style : "coral", font = /^(serif|sans|display)$/.test(story.cover_font) ? story.cover_font : "serif", photo = imageUrl(story.cover_image_path); return '<div class="story-cover cover-' + style + ' cover-font-' + font + (photo ? " has-cover-photo" : "") + (small ? " cover-small" : "") + '">' + (photo ? '<img class="cover-photo" src="' + esc(photo) + '" alt="">' : "") + '<span class="cover-letter">' + esc((story.title || "K").charAt(0).toUpperCase()) + '</span><span class="cover-ornament">✦</span><span class="cover-baseline">' + esc(story.title || "K-FICS") + "</span></div>"; }
+  function remoteHost(value) { var match = /^https:\/\/([^/?#]+)/i.exec(String(value || "")), authority; if (!match) return ""; authority = match[1]; if (authority.indexOf("@") >= 0 || authority.charAt(0) === "[") return ""; return authority.split(":")[0].toLowerCase(); }
+  function safeCoverRemote(value) { var raw = String(value || "").replace(/^\s+|\s+$/g, ""), host = remoteHost(raw); return host && !/^(localhost|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/i.test(host) ? raw : ""; }
+  function imageUrl(path) { var value = String(path || ""), remote = safeCoverRemote(value); if (remote) return remote; var config = window.__KFICS_CONFIG__ || {}; return value && config.url ? String(config.url).replace(/\/$/, "") + "/storage/v1/object/public/kfics-media/" + value.split("/").map(encodeURIComponent).join("/") : ""; }
+  function cover(story, small) { var style = /^(coral|sage|blue|plum|gold)$/.test(story.cover_style) ? story.cover_style : "coral", font = /^(serif|sans|display)$/.test(story.cover_font) ? story.cover_font : "serif", photo = imageUrl(story.cover_image_path), credit = ""; if (photo && /^https:\/\//i.test(String(story.cover_image_path || ""))) { try { var coverPathText = String(story.cover_image_path), mark = coverPathText.indexOf("#kfics-credit="); if (mark >= 0) { var c = JSON.parse(decodeURIComponent(coverPathText.substring(mark + 14))); var src = safeCoverRemote(c.source); if (src) credit = '<a class="cover-photo-credit" href="' + esc(src) + '" rel="noopener noreferrer">' + esc((c.creator || "Image creator") + " · " + (c.license || "Open license")) + '</a>'; } } catch (ignoreCredit) {} } return '<div class="story-cover cover-' + style + ' cover-font-' + font + (photo ? " has-cover-photo" : "") + (small ? " cover-small" : "") + '">' + (photo ? '<img class="cover-photo" src="' + esc(photo) + '" alt="">' : "") + '<span class="cover-letter">' + esc((story.title || "K").charAt(0).toUpperCase()) + '</span><span class="cover-ornament">✦</span><span class="cover-baseline">' + esc(story.title || "K-FICS") + "</span>" + credit + "</div>"; }
   function renderStoryOfDay(stories, error) {
     var slot = $("[data-story-of-day-content]"), story, author;
     if (!slot) return;
@@ -722,6 +724,55 @@
     if (coverStyle) coverStyle.onchange = renderCoverPreview;
     if (coverFont) coverFont.onchange = renderCoverPreview;
     if (form.elements.title) form.elements.title.oninput = renderCoverPreview;
+    if (coverFile && coverFile.parentNode) {
+      var coverSearch = document.createElement("div"), coverSearchInput = document.createElement("input"), coverSearchButton = document.createElement("button"), coverSearchStatus = document.createElement("p"), coverSearchResults = document.createElement("div");
+      coverSearch.className = "cover-online-search"; coverSearchInput.type = "search"; coverSearchInput.maxLength = 100; coverSearchInput.placeholder = "Search pictures for your cover"; coverSearchInput.setAttribute("aria-label", "Search openly licensed cover images");
+      coverSearchButton.type = "button"; coverSearchButton.className = "button button-outline button-small"; coverSearchButton.textContent = "Search online pictures";
+      coverSearchStatus.className = "cover-editor-status"; coverSearchStatus.setAttribute("role", "status"); coverSearchResults.className = "cover-search-results";
+      coverSearch.appendChild(coverSearchInput); coverSearch.appendChild(coverSearchButton); coverSearch.appendChild(coverSearchStatus); coverSearch.appendChild(coverSearchResults); coverFile.parentNode.appendChild(coverSearch);
+      coverSearchButton.onclick = function () {
+        var term = String(coverSearchInput.value || "").replace(/^\s+|\s+$/g, "");
+        if (!term) { coverSearchStatus.textContent = "Type a subject to search."; return; }
+        coverSearchButton.disabled = true; coverSearchStatus.textContent = "Searching free-to-use Wikimedia Commons pictures…"; coverSearchResults.textContent = "";
+        var searchRequest = new XMLHttpRequest();
+        searchRequest.open("GET", "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=" + encodeURIComponent(term) + "&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=480&origin=*", true);
+        searchRequest.setRequestHeader("Accept", "application/json");
+        searchRequest.onreadystatechange = function () {
+          if (searchRequest.readyState !== 4) return;
+          if (searchRequest.status < 200 || searchRequest.status >= 300) { coverSearchStatus.textContent = "Online image search is temporarily unavailable."; coverSearchButton.disabled = false; return; }
+          try {
+          var data = JSON.parse(searchRequest.responseText || "{}");
+          var pages = data && data.query && data.query.pages || {}, rows = [], pageKey; for (pageKey in pages) if (Object.prototype.hasOwnProperty.call(pages, pageKey)) rows.push(pages[pageKey]);
+          rows.sort(function (a, b) { return Number(a.index || 0) - Number(b.index || 0); });
+          var shown = 0, i, item, info, meta, image, source, licenseUrl, licenseName, creatorName, choice, thumb, title, artistBox, licenseBox;
+          coverSearchResults.textContent = "";
+          for (i = 0; i < rows.length && shown < 8; i++) {
+            item = rows[i]; info = item.imageinfo && item.imageinfo[0]; meta = info && info.extmetadata || {}; if (!info) continue;
+            image = safeCoverRemote(info.thumburl || info.url); source = safeCoverRemote(info.descriptionurl);
+            creatorName = String(meta.Artist && meta.Artist.value || "Creator not listed").replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/\s+/g, " ").trim().substring(0, 120);
+            licenseName = String(meta.LicenseShortName && meta.LicenseShortName.value || meta.UsageTerms && meta.UsageTerms.value || "Free license").replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim().substring(0, 100);
+            licenseUrl = safeCoverRemote(meta.LicenseUrl && meta.LicenseUrl.value || source);
+            if (!image || !source || !licenseUrl || !/\.wikimedia\.org$/i.test(remoteHost(image)) || !/\.wikimedia\.org$/i.test(remoteHost(source))) continue;
+            choice = document.createElement("button"); choice.type = "button"; choice.className = "cover-search-choice"; choice.setAttribute("aria-label", "Use image: " + String(item.title || "Free-to-use image").substring(5, 105));
+            thumb = document.createElement("img"); thumb.src = image; thumb.alt = ""; thumb.loading = "lazy"; choice.appendChild(thumb);
+            title = document.createElement("span"); title.textContent = String(item.title || "Free-to-use image").replace(/^File:/, "").substring(0, 100); choice.appendChild(title);
+            var author = document.createElement("small"); author.textContent = creatorName + " · " + licenseName; choice.appendChild(author);
+            choice.onclick = (function (pic, landing, licenseLink, creatorName, licenseName, version) { return function () {
+              var credited = pic + "#kfics-credit=" + encodeURIComponent(JSON.stringify({ source: landing, license_url: licenseLink, creator: creatorName, license: licenseName + (version ? " " + version : "") }));
+              coverPath = credited; pendingCoverFile = null; if (coverObjectUrl) { window.URL.revokeObjectURL(coverObjectUrl); coverObjectUrl = ""; } if (coverFile) coverFile.value = "";
+              coverSearchStatus.textContent = "Image selected. Its artist, license, and source credit will travel with the public cover."; if (coverStatus) coverStatus.textContent = "Openly licensed image selected."; renderCoverPreview();
+            }; }(image, source, licenseUrl, creatorName, licenseName, String(meta.LicenseVersion && meta.LicenseVersion.value || "")));
+            coverSearchResults.appendChild(choice); shown++;
+          }
+          if (!shown) coverSearchStatus.textContent = "No free-to-use matches with clear license information found. Try another search.";
+          else coverSearchStatus.textContent = "Choose a picture. Wikimedia Commons source, creator, and license credit are kept with the cover.";
+          } catch (searchError) { coverSearchStatus.textContent = "Image search results could not be read. Try again."; }
+          coverSearchButton.disabled = false;
+        };
+        searchRequest.onerror = function () { coverSearchStatus.textContent = "Image search could not connect. Check your connection and try again."; coverSearchButton.disabled = false; };
+        try { searchRequest.send(null); } catch (searchError) { coverSearchStatus.textContent = "Image search could not start in this browser."; coverSearchButton.disabled = false; }
+      };
+    }
     if (coverFile) coverFile.onchange = function () {
       var file = coverFile.files && coverFile.files[0]; if (!file) return;
       if (["image/jpeg", "image/png", "image/webp"].indexOf(file.type) < 0 || file.size > 5 * 1024 * 1024) { coverFile.value = ""; if (coverStatus) coverStatus.textContent = "Choose a JPG, PNG or WebP image no larger than 5 MB."; return; }
@@ -746,7 +797,11 @@
       if (saveButton) saveButton.textContent = editingChapterId ? "Save chapter changes →" : (chapterCount ? "Save chapter →" : "Save draft →");
       if (cancelChapterButton) { cancelChapterButton.hidden = !editingChapterId; cancelChapterButton.style.display = editingChapterId ? "" : "none"; }
       if (statusLabel) { statusLabel.textContent = selectedStatus === "published" ? "Published" : "Draft · not published"; statusLabel.className = "draft-status" + (selectedStatus === "published" ? " published" : ""); }
-      if (publish) { publish.disabled = !storyId || !chapterCount || selectedStatus === "published" || !isStoryOwner; publish.textContent = selectedStatus === "published" ? "Published ✓" : (!isStoryOwner ? "Only the owner can publish" : "Publish story →"); }
+      if (publish) {
+        publish.disabled = !storyId || !chapterCount || selectedStatus === "published" || !isStoryOwner;
+        publish.textContent = selectedStatus === "published" ? "Published ✓" : (!storyId ? "Save a draft first" : (!chapterCount ? "Save a chapter first" : (!isStoryOwner ? "Only the owner can publish" : "Publish story →")));
+        publish.title = selectedStatus === "published" ? "This book is already published." : (!storyId ? "Save the story and its first chapter before publishing." : (!chapterCount ? "Save at least one chapter before publishing." : (!isStoryOwner ? "Only the book owner can publish." : "Publish this saved book.")));
+      }
     }
     function mountCollaborators(id) {
       var box = $("[data-collaboration]"), list = box && $("[data-collaborator-list]", box), info = box && $("[data-collaboration-status]", box);
@@ -956,7 +1011,7 @@
             for (var i = 0; i < chaptersData.length; i++) if (String(chaptersData[i].id) === String(savedChapterId)) { chaptersData[i] = chapter; foundChapter = true; break; }
             if (!foundChapter) chaptersData.push(chapter);
             editingChapterId = "";
-            if (previousCoverPath && previousCoverPath !== metadata.cover_image_path && window.KficsBookTools) window.KficsBookTools.deleteImage(previousCoverPath).catch(function () {});
+            if (previousCoverPath && previousCoverPath !== metadata.cover_image_path && !/^https:\/\//i.test(previousCoverPath) && window.KficsBookTools) window.KficsBookTools.deleteImage(previousCoverPath).catch(function () {});
             showChapters(chaptersData); form.elements.chapter_title.value = ""; form.elements.content.value = ""; updateWordCount(); updateChapterUi();
             notice("Draft saved and the full chapter text was verified in your account.", "message");
           });
