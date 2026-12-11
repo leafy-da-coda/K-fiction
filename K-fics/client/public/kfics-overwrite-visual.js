@@ -8,6 +8,30 @@
   var pressTimer = null, pressTarget = null, hiddenItems = [], suppressNextClick = false, touchMoved = false;
   var started = false, editsRequested = false;
 
+  function pageQueryValue(name) {
+    var match = new RegExp("[?&]" + name + "=([^&]*)").exec(String(window.location.search || ""));
+    if (!match) return "";
+    try { return decodeURIComponent(match[1].replace(/\+/g, " ")); } catch (ignore) { return ""; }
+  }
+  function safeScopeId(value) { return /^[A-Za-z0-9_-]{1,80}$/.test(String(value || "")) ? String(value) : ""; }
+  function scopedPagePath() {
+    var path = String(window.location.pathname || "/").replace(/\/+$/, "") || "/";
+    var storyId, chapterId;
+    if (/^\/story(?:\.html)?$/.test(path)) {
+      storyId = safeScopeId(pageQueryValue("id") || pageQueryValue("storyId"));
+      if (storyId) return path + "/story/" + storyId;
+      return path + "/_unscoped";
+    }
+    if (/^\/read(?:\.html)?$/.test(path)) {
+      storyId = safeScopeId(pageQueryValue("storyId") || pageQueryValue("id"));
+      chapterId = safeScopeId(pageQueryValue("chapterId"));
+      if (storyId) return path + "/story/" + storyId + (chapterId ? "/chapter/" + chapterId : "");
+      return path + "/_unscoped";
+    }
+    return path;
+  }
+  pagePath = scopedPagePath();
+
   function sessionMode() { try { return window.sessionStorage.getItem(MODE_KEY) === "1"; } catch (ignore) { return false; } }
   function setMode(on) { try { if (on) window.sessionStorage.setItem(MODE_KEY, "1"); else window.sessionStorage.removeItem(MODE_KEY); } catch (ignore) {} }
   function node(tag, className, text) {
@@ -139,7 +163,10 @@
     while (current && current !== document.documentElement) {
       if (!current.tagName) break;
       var tag = current.tagName.toLowerCase(), index = 1, sibling = current.previousElementSibling;
-      while (sibling) { if (sibling.tagName && sibling.tagName.toLowerCase() === tag) index++; sibling = sibling.previousElementSibling; }
+      while (sibling) {
+        if (sibling.tagName && sibling.tagName.toLowerCase() === tag && !(sibling.getAttribute && sibling.getAttribute("data-overwrite-ui") === "true")) index++;
+        sibling = sibling.previousElementSibling;
+      }
       parts.unshift(tag + ":nth-of-type(" + index + ")");
       current = current.parentNode;
     }
@@ -234,8 +261,12 @@
   function saveEdit(selector, operation, content, target, saveButton) {
     if (saveButton) { saveButton.disabled = true; saveButton.textContent = "Saving…"; }
     tell("Saving change for everyone…");
-    call("kfics_overwrite_save_page_edit", { p_path: pagePath, p_selector: selector, p_operation: operation, p_content: content }, function (error) {
-      if (error) { if (saveButton) { saveButton.disabled = false; saveButton.textContent = operation === "add" ? "Add text" : "Save for everyone"; } tell("Could not save: " + error.message); return; }
+    call("kfics_overwrite_save_page_edit", { p_path: pagePath, p_selector: selector, p_operation: operation, p_content: content }, function (error, result) {
+      if (error || result !== true) {
+        if (saveButton) { saveButton.disabled = false; saveButton.textContent = operation === "add" ? "Add text" : "Save for everyone"; }
+        tell("Could not save: " + (error && error.message ? error.message : "The save service did not confirm the change."));
+        return;
+      }
       if (operation === "add") addBlock(selector, content, findMain());
       else if (operation === "hide" && target) { target.hidden = true; target.style.display = "none"; hiddenItems.push({ selector: selector, label: String(target.textContent || "Page item").substring(0, 90) }); updateRestoreButton(); }
       else if (operation === "text" && target) { target.innerHTML = sanitizeMarkup(content, target.tagName.toLowerCase() !== "button" && target.tagName.toLowerCase() !== "a"); target.setAttribute("data-overwrite-edited", "true"); }
@@ -429,7 +460,7 @@
     actions.appendChild(button("Exit edit mode", "button button-outline", function () { setMode(false); window.location.reload(); }));
     toolbar.appendChild(title); toolbar.appendChild(help); toolbar.appendChild(status); toolbar.appendChild(actions);
     var main = findMain();
-    if (main) main.insertBefore(toolbar, main.firstChild);
+    if (main && main.parentNode) main.parentNode.insertBefore(toolbar, main);
     else document.body.insertBefore(toolbar, document.body.firstChild);
   }
   function start() {

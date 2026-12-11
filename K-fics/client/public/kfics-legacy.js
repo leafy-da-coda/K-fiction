@@ -1063,7 +1063,7 @@
       var script = $('script[src^="/kfics-overwrite-visual.js"]');
       if (!script) {
         script = document.createElement("script");
-        script.src = "/kfics-overwrite-visual.js?v=20261211-kobo-dialogfix";
+        script.src = "/kfics-overwrite-visual.js?v=20261211-kobo-persist-v3";
         script.onerror = function () {
           if (!startEditor) return;
           try { window.sessionStorage.removeItem("kfics.overwrite.inline"); } catch (ignore) {}
