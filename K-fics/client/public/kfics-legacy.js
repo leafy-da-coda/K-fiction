@@ -1050,7 +1050,30 @@
   function showOverwriteMenu() {
     var button = $("[data-overwrite-menu]");
     var path = window.location.pathname || "/";
-    if (!session || /^\/(overwrite(?:\.html)?|soul(?:\.html)?)\/?$/.test(path)) return;
+    if (/^\/(overwrite(?:\.html)?|soul(?:\.html)?)\/?$/.test(path)) return;
+    function isActive() { try { return window.sessionStorage.getItem("kfics.overwrite.inline") === "1"; } catch (ignore) { return false; } }
+    function loadVisualEditor(startEditor) {
+      if (window.KficsOverwriteVisual) { if (startEditor) window.KficsOverwriteVisual.start(); return; }
+      var script = $('script[src="/kfics-overwrite-visual.js"]');
+      if (!script) {
+        script = document.createElement("script");
+        script.src = "/kfics-overwrite-visual.js";
+        script.onerror = function () {
+          if (!startEditor) return;
+          try { window.sessionStorage.removeItem("kfics.overwrite.inline"); } catch (ignore) {}
+          notice("The in-place editor did not load. Please reload and try again.", "error");
+        };
+        document.body.appendChild(script);
+      }
+      if (startEditor) {
+        var onReady = function () { if (window.KficsOverwriteVisual && isActive()) window.KficsOverwriteVisual.start(); };
+        if (script.addEventListener) script.addEventListener("load", onReady, false);
+        else script.onload = onReady;
+      }
+    }
+    /* The editor asset also applies saved public edits; toolbar activation remains role-gated below. */
+    loadVisualEditor(false);
+    if (!session) return;
     if (!button) {
       var actions = $(".top-actions");
       if (!actions) return;
@@ -1065,23 +1088,14 @@
     }
     request("/rest/v1/rpc/kfics_overwrite_status", "POST", {}, null, function (error, result) {
       if (error) return;
-      var status = result && Object.prototype.toString.call(result) === "[object Array]" ? result[0] : result;
-      if (!status || status.can_open_editor !== true) return;
+      var access = result && Object.prototype.toString.call(result) === "[object Array]" ? result[0] : result;
+      if (!access || access.can_open_editor !== true) return;
       button.hidden = false; button.style.display = "";
-      function isActive() { try { return window.sessionStorage.getItem("kfics.overwrite.inline") === "1"; } catch (ignore) { return false; } }
-      function loadVisualEditor() {
-        if (window.KficsOverwriteVisual) { window.KficsOverwriteVisual.start(); return; }
-        if ($('script[src="/kfics-overwrite-visual.js"]')) return;
-        var script = document.createElement("script");
-        script.src = "/kfics-overwrite-visual.js";
-        script.onerror = function () { try { window.sessionStorage.removeItem("kfics.overwrite.inline"); } catch (ignore) {} notice("The in-place editor did not load. Please reload and try again.", "error"); };
-        document.body.appendChild(script);
-      }
       function updateButton() {
         var active = isActive();
         button.textContent = active ? "[EXIT OVERWRITE]" : "[OVERWRITE]";
         button.setAttribute("aria-pressed", active ? "true" : "false");
-        if (active) loadVisualEditor();
+        if (active) loadVisualEditor(true);
       }
       button.onclick = function (event) {
         if (event && event.preventDefault) event.preventDefault();

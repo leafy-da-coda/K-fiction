@@ -5,8 +5,8 @@
   var MODE_KEY = "kfics.overwrite.inline";
   var pagePath = String(window.location.pathname || "/");
   var toolbar = null, panel = null, status = null, restoreButton = null;
-  var pressTimer = null, pressTarget = null, hiddenItems = [];
-  var started = false;
+  var pressTimer = null, pressTarget = null, hiddenItems = [], suppressNextClick = false;
+  var started = false, editsRequested = false;
 
   function sessionMode() { try { return window.sessionStorage.getItem(MODE_KEY) === "1"; } catch (ignore) { return false; } }
   function setMode(on) { try { if (on) window.sessionStorage.setItem(MODE_KEY, "1"); else window.sessionStorage.removeItem(MODE_KEY); } catch (ignore) {} }
@@ -54,11 +54,19 @@
   }
   function textTarget(target) {
     var element = target && target.nodeType === 3 ? target.parentNode : target;
-    var main = mainOf(element), current;
+    var main = mainOf(element), current, hasDirectText, child;
     if (!main || inToolbar(element) || excluded(element, main)) return null;
     current = element;
     while (current && current !== main) {
-      if (current.nodeType === 1 && current.children.length === 0 && String(current.textContent || "").replace(/\s/g, "")) return current;
+      if (current.nodeType === 1 && String(current.textContent || "").replace(/\s/g, "")) {
+        hasDirectText = current.children.length === 0;
+        if (!hasDirectText) {
+          for (child = current.firstChild; child; child = child.nextSibling) {
+            if (child.nodeType === 3 && String(child.nodeValue || "").replace(/\s/g, "")) { hasDirectText = true; break; }
+          }
+        }
+        if (hasDirectText) return current;
+      }
       current = current.parentNode;
     }
     return null;
@@ -167,21 +175,42 @@
       }(hiddenItems[i]));
     });
   }
+  function resetAllEdits() {
+    showConfirm("[RESET] removes every Overwrite change from every page for everyone. This cannot be undone. Continue?", function () {
+      tell("Resetting all Overwrite changes…");
+      call("kfics_overwrite_reset_page_edits", {}, function (error, count) {
+        if (error) { tell("Could not reset Overwrite changes: " + error.message); return; }
+        tell("Reset complete (" + String(count || 0) + " saved change(s)). Reloading…");
+        window.setTimeout(function () { window.location.reload(); }, 700);
+      });
+    });
+  }
   function applyEdits() {
+    if (editsRequested) return;
+    editsRequested = true;
     call("kfics_overwrite_read_page_edits", { p_path: pagePath }, function (error, rows) {
-      if (error) { tell("Could not load page edits: " + error.message); return; }
-      rows = rows || []; hiddenItems = [];
-      for (var i = 0; i < rows.length; i++) {
-        var row = rows[i];
-        if (row.operation === "add" && /^#kfics-overwrite-block-[A-Za-z0-9-]+$/.test(row.selector)) addBlock(row.selector, row.content, findMain());
-        else {
-          var target = select(row.selector), main = target && mainOf(target);
-          if (!target || !main || inToolbar(target)) continue;
-          if (row.operation === "text") { target.textContent = row.content; target.setAttribute("data-overwrite-edited", "true"); }
-          else if (row.operation === "hide") { hiddenItems.push({ selector: row.selector, label: String(target.textContent || "Page item").substring(0, 90) }); target.hidden = true; target.style.display = "none"; }
+      if (error) { if (status) tell("Could not load page edits: " + error.message); return; }
+      var pending = rows || [], attempts = 0;
+      hiddenItems = [];
+      function applyPending() {
+        var next = [];
+        for (var i = 0; i < pending.length; i++) {
+          var row = pending[i];
+          if (row.operation === "add" && /^#kfics-overwrite-block-[A-Za-z0-9-]+$/.test(row.selector)) {
+            var mainForAdd = findMain();
+            if (mainForAdd) addBlock(row.selector, row.content, mainForAdd); else next.push(row);
+          } else {
+            var target = select(row.selector), main = target && mainOf(target);
+            if (!target || !main || inToolbar(target)) { next.push(row); continue; }
+            if (row.operation === "text") { target.textContent = row.content; target.setAttribute("data-overwrite-edited", "true"); }
+            else if (row.operation === "hide") { hiddenItems.push({ selector: row.selector, label: String(target.textContent || "Page item").substring(0, 90) }); target.hidden = true; target.style.display = "none"; }
+          }
         }
+        pending = next;
+        updateRestoreButton();
+        if (pending.length && attempts++ < 40) window.setTimeout(applyPending, 250);
       }
-      updateRestoreButton();
+      applyPending();
     });
   }
   function startPress(target) {
@@ -190,35 +219,62 @@
     if (!pressTarget) return;
     pressTimer = window.setTimeout(function () {
       pressTimer = null;
-      if (pressTarget && !inToolbar(pressTarget)) showPanel("Edit page text", pressTarget.textContent, pressTarget, false);
+      if (pressTarget && !inToolbar(pressTarget)) {
+        showPanel("Edit page text", pressTarget.textContent, pressTarget, false);
+        suppressNextClick = true;
+        window.setTimeout(function () { suppressNextClick = false; }, 1200);
+      }
     }, 650);
   }
   function endPress() { if (pressTimer) window.clearTimeout(pressTimer); pressTimer = null; pressTarget = null; }
   function onContextMenu(event) {
     var target = textTarget(event.target);
     if (!target) return;
-    event.preventDefault(); event.stopPropagation(); showPanel("Edit page text", target.textContent, target, false);
+    event.preventDefault(); event.stopPropagation();
+    if (!panel) showPanel("Edit page text", target.textContent, target, false);
+    suppressNextClick = true;
+    window.setTimeout(function () { suppressNextClick = false; }, 1200);
   }
   function onBlankTap(event) {
     if (!sessionMode() || inToolbar(event.target)) return;
     var main = mainOf(event.target);
     if (!main || excluded(event.target, main)) return;
-    if (event.target === main || !String(event.target.textContent || "").replace(/\s/g, "")) {
+    var target = event.target, blank = target === main || !String(target.textContent || "").replace(/\s/g, "");
+    if (!blank && target.children && target.children.length && typeof target.getBoundingClientRect === "function") {
+      blank = true;
+      for (var i = 0; i < target.children.length; i++) {
+        var rect = target.children[i].getBoundingClientRect();
+        if (event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) { blank = false; break; }
+      }
+    }
+    if (blank) {
       showPanel("Add text to this page", "", null, true);
     }
+  }
+  function onEditorClick(event) {
+    if (suppressNextClick) { suppressNextClick = false; return; }
+    if (!sessionMode() || inToolbar(event.target)) return;
+    var target = textTarget(event.target);
+    if (target) {
+      event.preventDefault(); event.stopPropagation();
+      showPanel("Edit page text", target.textContent, target, false);
+      return;
+    }
+    onBlankTap(event);
   }
   function buildToolbar() {
     toolbar = node("section", "kfics-overwrite-toolbar"); toolbar.setAttribute("data-overwrite-ui", "true"); toolbar.setAttribute("role", "region"); toolbar.setAttribute("aria-label", "Overwrite page editor");
     var title = node("strong", "kfics-overwrite-toolbar-title", "[OVERWRITE] EDIT MODE");
-    var help = node("span", "kfics-overwrite-toolbar-help", "Hold plain text to edit or hide it; tap a blank area to add text.");
+    var help = node("span", "kfics-overwrite-toolbar-help", "Tap or hold plain text to edit or hide it; use Add text to add a block.");
     status = node("span", "kfics-overwrite-toolbar-status", "Changes apply to everyone."); status.setAttribute("role", "status");
     var actions = node("div", "kfics-overwrite-toolbar-actions");
     actions.appendChild(button("Add text", "button button-coral", function () { showPanel("Add text to this page", "", null, true); }));
     restoreButton = button("Restore hidden items", "button button-outline", restoreHidden); restoreButton.hidden = true; actions.appendChild(restoreButton);
+    actions.appendChild(button("[RESET]", "button button-outline kfics-overwrite-danger kfics-overwrite-reset-button", resetAllEdits));
     actions.appendChild(button("Exit edit mode", "button button-outline", function () { setMode(false); window.location.reload(); }));
     toolbar.appendChild(title); toolbar.appendChild(help); toolbar.appendChild(status); toolbar.appendChild(actions);
     var main = findMain();
-    if (main && main.parentNode) main.parentNode.insertBefore(toolbar, main);
+    if (main) main.insertBefore(toolbar, main.firstChild);
     else document.body.insertBefore(toolbar, document.body.firstChild);
   }
   function start() {
@@ -229,8 +285,8 @@
     document.addEventListener("touchend", endPress, true); document.addEventListener("touchmove", endPress, true); document.addEventListener("touchcancel", endPress, true);
     document.addEventListener("mousedown", function (event) { if (event.button === 0) startPress(event.target); }, true);
     document.addEventListener("mouseup", endPress, true); document.addEventListener("mouseleave", endPress, true);
-    document.addEventListener("contextmenu", onContextMenu, true); document.addEventListener("click", onBlankTap, true);
+    document.addEventListener("contextmenu", onContextMenu, true); document.addEventListener("click", onEditorClick, true);
   }
   window.KficsOverwriteVisual = { start: start };
-  start();
+  applyEdits();
 }(window, document));

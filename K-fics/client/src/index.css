@@ -819,6 +819,9 @@ button, input, textarea, select { border-radius: 5px; }
 .kfics-overwrite-added{margin:14px 0;padding:12px;border-left:3px solid #b85af0;background:#f8efff;color:#34223e}
 .kfics-overwrite-added p{margin:0;white-space:pre-wrap;font-size:16px;line-height:1.6}
 .kfics-overwrite-danger{border-color:#b94a3f!important;color:#9d302a!important}
+.kfics-overwrite-toolbar-actions .kfics-overwrite-reset-button{border:3px solid #ffd638!important;border-radius:2px;background:#211a07!important;color:#ffe75a!important;font-family:ui-monospace,"Courier New",monospace;font-size:19px;font-style:italic;font-weight:900;letter-spacing:.16em;text-shadow:0 0 5px #ffe54a,0 0 11px #f1a900;box-shadow:0 0 0 2px #7a4d00,0 0 15px #ffc40099;transform:skewX(-5deg)}
+.kfics-overwrite-toolbar-actions .kfics-overwrite-reset-button:hover:not(:disabled){background:#342600!important;color:#fff5ac!important;border-color:#fff09a!important;box-shadow:0 0 0 2px #9c6500,0 0 20px #ffc400cc}
+.kfics-overwrite-toolbar-actions .kfics-overwrite-reset-button:focus-visible{outline:3px solid #ffec86;outline-offset:3px}
 
 /* /soul uses the approved scene as a static layer and moves only its small heart crop. */
 .soul-page{min-height:100vh;background:#020103;color:#ddd;overflow-x:hidden;visibility:hidden}
