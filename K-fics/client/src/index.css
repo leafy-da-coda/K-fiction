@@ -805,6 +805,10 @@ button, input, textarea, select { border-radius: 5px; }
 .static-page .top-actions>a.overwrite-menu-button[hidden]{display:none!important;visibility:hidden!important}
 .overwrite-menu-button:focus-visible{outline:2px solid #e0a6ff;outline-offset:3px}
 .overwrite-menu-button[aria-pressed="true"]{border-color:#f1d7ff;color:#fff;text-shadow:0 0 9px #c45aff}
+.overwrite-reset-menu-button{background:transparent!important;border:3px double #ffe04a;border-radius:3px;color:#fff06b;font:700 12px/1.2 ui-monospace,"Courier New",monospace;letter-spacing:.13em;text-shadow:0 0 7px #ffd51e;box-shadow:0 0 0 1px #a57b1b66,0 0 12px #ffcf332e;padding:0 13px;white-space:nowrap}
+.overwrite-reset-menu-button:hover:not(:disabled){background:transparent!important;border-color:#fff4a6;color:#fff9cf;box-shadow:0 0 0 1px #d9b64399,0 0 15px #ffda4a66}
+.overwrite-reset-menu-button:focus-visible{outline:2px solid #ffea7d;outline-offset:3px}
+.overwrite-reset-menu-button[hidden]{display:none!important}
 .kfics-overwrite-toolbar{box-sizing:border-box;max-width:900px;margin:10px auto 16px;padding:12px;border:2px solid #b85af0;border-radius:10px;background:#f8efff;color:#34223e;box-shadow:0 0 12px #9d35d12e}
 .kfics-overwrite-toolbar-title,.kfics-overwrite-toolbar-help,.kfics-overwrite-toolbar-status{display:block;margin:0 0 7px}
 .kfics-overwrite-toolbar-title{font:700 15px/1.3 ui-monospace,"Courier New",monospace;color:#79379a}
@@ -816,12 +820,10 @@ button, input, textarea, select { border-radius: 5px; }
 .kfics-overwrite-panel h2{margin:0 0 12px;font-size:20px;line-height:1.3}
 .kfics-overwrite-label{display:block;font-size:14px;font-weight:700}
 .kfics-overwrite-textarea{box-sizing:border-box;display:block;width:100%;min-height:130px;margin:8px 0 12px;padding:11px;border:1px solid #bbaac3;border-radius:6px;background:#fff;color:#29222d;font-family:inherit;font-size:16px;line-height:1.5}
+.kfics-overwrite-link-input{box-sizing:border-box;display:block;width:100%;min-height:46px;margin:8px 0 12px;padding:11px;border:1px solid #bbaac3;border-radius:6px;background:#fff;color:#29222d;font-family:inherit;font-size:16px}
 .kfics-overwrite-added{margin:14px 0;padding:12px;border-left:3px solid #b85af0;background:#f8efff;color:#34223e}
 .kfics-overwrite-added p{margin:0;white-space:pre-wrap;font-size:16px;line-height:1.6}
 .kfics-overwrite-danger{border-color:#b94a3f!important;color:#9d302a!important}
-.kfics-overwrite-toolbar-actions .kfics-overwrite-reset-button{border:3px solid #ffd638!important;border-radius:2px;background:#211a07!important;color:#ffe75a!important;font-family:ui-monospace,"Courier New",monospace;font-size:19px;font-style:italic;font-weight:900;letter-spacing:.16em;text-shadow:0 0 5px #ffe54a,0 0 11px #f1a900;box-shadow:0 0 0 2px #7a4d00,0 0 15px #ffc40099;transform:skewX(-5deg)}
-.kfics-overwrite-toolbar-actions .kfics-overwrite-reset-button:hover:not(:disabled){background:#342600!important;color:#fff5ac!important;border-color:#fff09a!important;box-shadow:0 0 0 2px #9c6500,0 0 20px #ffc400cc}
-.kfics-overwrite-toolbar-actions .kfics-overwrite-reset-button:focus-visible{outline:3px solid #ffec86;outline-offset:3px}
 
 /* /soul uses the approved scene as a static layer and moves only its small heart crop. */
 .soul-page{min-height:100vh;background:#020103;color:#ddd;overflow-x:hidden;visibility:hidden}

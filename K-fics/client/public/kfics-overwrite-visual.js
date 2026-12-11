@@ -71,6 +71,34 @@
     }
     return null;
   }
+  function linkTarget(target) {
+    var current = target && target.nodeType === 3 ? target.parentNode : target;
+    while (current && current !== document.body) {
+      if (current === toolbar || current === panel || (current.getAttribute && current.getAttribute("data-overwrite-ui") === "true")) return null;
+      if (current.tagName && current.tagName.toLowerCase() === "a") {
+        if (current.getAttribute("data-overwrite-menu") !== null || current.getAttribute("data-overwrite-reset-menu") !== null) return null;
+        return current;
+      }
+      current = current.parentNode;
+    }
+    return null;
+  }
+  function buttonTarget(target) {
+    var current = target && target.nodeType === 3 ? target.parentNode : target;
+    while (current && current !== document.body) {
+      if (current === toolbar || current === panel || (current.getAttribute && current.getAttribute("data-overwrite-ui") === "true")) return null;
+      if (current.tagName && current.tagName.toLowerCase() === "button") {
+        if (current.getAttribute("data-overwrite-reset-menu") !== null) return null;
+        return current;
+      }
+      current = current.parentNode;
+    }
+    return null;
+  }
+  function safeHref(value) {
+    var href = String(value || "").replace(/^\s+|\s+$/g, "");
+    return /^(https?:\/\/|mailto:|tel:)/i.test(href) || /^\/(?!\/)/.test(href) || /^#[A-Za-z0-9_.:-]*$/.test(href);
+  }
   function elementSelector(target) {
     var parts = [], current = target;
     while (current && current !== document.documentElement) {
@@ -84,7 +112,7 @@
   }
   function findMain() { return document.querySelector("main"); }
   function select(selector) { try { return document.querySelector(selector); } catch (ignore) { return null; } }
-  function showPanel(title, value, target, isAdd) {
+  function showPanel(title, value, target, isAdd, isLink, currentHref) {
     if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
     panel = node("div", "kfics-overwrite-backdrop");
     panel.setAttribute("data-overwrite-ui", "true");
@@ -93,14 +121,24 @@
     card.appendChild(node("h2", "", title));
     var label = node("label", "kfics-overwrite-label", "Text (plain text only)");
     var field = node("textarea", "kfics-overwrite-textarea");
-    field.rows = 5; field.maxLength = 5000; field.value = value || "";
+    field.rows = 5; field.maxLength = isLink ? 4000 : 5000; field.value = value || "";
     label.appendChild(field); card.appendChild(label);
+    var hrefField = null;
+    if (isLink) {
+      var hrefLabel = node("label", "kfics-overwrite-label", "Link destination");
+      hrefField = node("input", "kfics-overwrite-link-input"); hrefField.type = "text"; hrefField.maxLength = 900; hrefField.value = currentHref || "";
+      hrefLabel.appendChild(hrefField); card.appendChild(hrefLabel);
+    }
     var actions = node("div", "kfics-overwrite-actions");
     var cancel = button("Cancel", "button button-outline", closePanel);
     var save = button(isAdd ? "Add text" : "Save for everyone", "button button-coral", function () {
       var text = String(field.value || "").replace(/^\s+|\s+$/g, "");
       if (!text) { tell("Enter some text first."); field.focus(); return; }
-      saveEdit(isAdd ? makeBlockSelector() : elementSelector(target), isAdd ? "add" : "text", text, target, save);
+      if (isLink) {
+        var href = String(hrefField.value || "").replace(/^\s+|\s+$/g, "");
+        if (!safeHref(href)) { tell("Use a web address, site path, #anchor, mailto: or tel: link."); hrefField.focus(); return; }
+        saveEdit(elementSelector(target), "link", JSON.stringify({ text: text, href: href }), target, save);
+      } else saveEdit(isAdd ? makeBlockSelector() : elementSelector(target), isAdd ? "add" : "text", text, target, save);
     });
     actions.appendChild(cancel); actions.appendChild(save);
     if (!isAdd && target) {
@@ -148,6 +186,7 @@
       if (operation === "add") addBlock(selector, content, findMain());
       else if (operation === "hide" && target) { target.hidden = true; target.style.display = "none"; hiddenItems.push({ selector: selector, label: String(target.textContent || "Page item").substring(0, 90) }); updateRestoreButton(); }
       else if (operation === "text" && target) { target.textContent = content; target.setAttribute("data-overwrite-edited", "true"); }
+      else if (operation === "link" && target) { var linkData = JSON.parse(content); target.textContent = linkData.text; target.setAttribute("href", linkData.href); target.setAttribute("data-overwrite-edited", "true"); }
       closePanel(); tell(operation === "hide" ? "Hidden for everyone." : "Saved for everyone.");
     });
   }
@@ -179,8 +218,14 @@
     showConfirm("[RESET] removes every Overwrite change from every page for everyone. This cannot be undone. Continue?", function () {
       tell("Resetting all Overwrite changes…");
       call("kfics_overwrite_reset_page_edits", {}, function (error, count) {
-        if (error) { tell("Could not reset Overwrite changes: " + error.message); return; }
-        tell("Reset complete (" + String(count || 0) + " saved change(s)). Reloading…");
+        if (error) {
+          if (status) tell("Could not reset Overwrite changes: " + error.message);
+          else if (K && K.notice) K.notice("Could not reset Overwrite changes: " + error.message, "error");
+          return;
+        }
+        var message = "Reset complete (" + String(count || 0) + " saved change(s)). Reloading…";
+        if (status) tell(message);
+        else if (K && K.notice) K.notice(message, "success");
         window.setTimeout(function () { window.location.reload(); }, 700);
       });
     });
@@ -201,8 +246,16 @@
             if (mainForAdd) addBlock(row.selector, row.content, mainForAdd); else next.push(row);
           } else {
             var target = select(row.selector), main = target && mainOf(target);
-            if (!target || !main || inToolbar(target)) { next.push(row); continue; }
+            if (!target || target === document.body || inToolbar(target)) { next.push(row); continue; }
             if (row.operation === "text") { target.textContent = row.content; target.setAttribute("data-overwrite-edited", "true"); }
+            else if (row.operation === "link") {
+              try {
+                var linkData = JSON.parse(row.content);
+                if (target.tagName && target.tagName.toLowerCase() === "a" && safeHref(linkData.href)) {
+                  target.textContent = linkData.text; target.setAttribute("href", linkData.href); target.setAttribute("data-overwrite-edited", "true");
+                }
+              } catch (ignoreLink) { next.push(row); }
+            }
             else if (row.operation === "hide") { hiddenItems.push({ selector: row.selector, label: String(target.textContent || "Page item").substring(0, 90) }); target.hidden = true; target.style.display = "none"; }
           }
         }
@@ -215,12 +268,15 @@
   }
   function startPress(target) {
     if (pressTimer) window.clearTimeout(pressTimer);
-    pressTarget = textTarget(target);
+    pressTarget = linkTarget(target) || buttonTarget(target) || textTarget(target);
     if (!pressTarget) return;
     pressTimer = window.setTimeout(function () {
       pressTimer = null;
       if (pressTarget && !inToolbar(pressTarget)) {
-        showPanel("Edit page text", pressTarget.textContent, pressTarget, false);
+        var link = linkTarget(pressTarget), button = buttonTarget(pressTarget);
+        if (link) showPanel("Edit link text and destination", link.textContent, link, false, true, link.getAttribute("href") || "");
+        else if (button) showPanel("Edit button text", button.textContent, button, false, false);
+        else showPanel("Edit page text", pressTarget.textContent, pressTarget, false);
         suppressNextClick = true;
         window.setTimeout(function () { suppressNextClick = false; }, 1200);
       }
@@ -228,10 +284,15 @@
   }
   function endPress() { if (pressTimer) window.clearTimeout(pressTimer); pressTimer = null; pressTarget = null; }
   function onContextMenu(event) {
-    var target = textTarget(event.target);
+    var target = linkTarget(event.target) || buttonTarget(event.target) || textTarget(event.target);
     if (!target) return;
     event.preventDefault(); event.stopPropagation();
-    if (!panel) showPanel("Edit page text", target.textContent, target, false);
+    if (!panel) {
+      var link = linkTarget(target), button = buttonTarget(target);
+      if (link) showPanel("Edit link text and destination", link.textContent, link, false, true, link.getAttribute("href") || "");
+      else if (button) showPanel("Edit button text", button.textContent, button, false, false);
+      else showPanel("Edit page text", target.textContent, target, false);
+    }
     suppressNextClick = true;
     window.setTimeout(function () { suppressNextClick = false; }, 1200);
   }
@@ -252,8 +313,26 @@
     }
   }
   function onEditorClick(event) {
-    if (suppressNextClick) { suppressNextClick = false; return; }
+    if (suppressNextClick) {
+      suppressNextClick = false;
+      if (sessionMode() && !inToolbar(event.target) && (linkTarget(event.target) || buttonTarget(event.target))) {
+        event.preventDefault(); event.stopPropagation();
+      }
+      return;
+    }
     if (!sessionMode() || inToolbar(event.target)) return;
+    var link = linkTarget(event.target);
+    if (link) {
+      event.preventDefault(); event.stopPropagation();
+      showPanel("Edit link text and destination", link.textContent, link, false, true, link.getAttribute("href") || "");
+      return;
+    }
+    var button = buttonTarget(event.target);
+    if (button) {
+      event.preventDefault(); event.stopPropagation();
+      showPanel("Edit button text", button.textContent, button, false, false);
+      return;
+    }
     var target = textTarget(event.target);
     if (target) {
       event.preventDefault(); event.stopPropagation();
@@ -270,7 +349,6 @@
     var actions = node("div", "kfics-overwrite-toolbar-actions");
     actions.appendChild(button("Add text", "button button-coral", function () { showPanel("Add text to this page", "", null, true); }));
     restoreButton = button("Restore hidden items", "button button-outline", restoreHidden); restoreButton.hidden = true; actions.appendChild(restoreButton);
-    actions.appendChild(button("[RESET]", "button button-outline kfics-overwrite-danger kfics-overwrite-reset-button", resetAllEdits));
     actions.appendChild(button("Exit edit mode", "button button-outline", function () { setMode(false); window.location.reload(); }));
     toolbar.appendChild(title); toolbar.appendChild(help); toolbar.appendChild(status); toolbar.appendChild(actions);
     var main = findMain();
@@ -287,6 +365,6 @@
     document.addEventListener("mouseup", endPress, true); document.addEventListener("mouseleave", endPress, true);
     document.addEventListener("contextmenu", onContextMenu, true); document.addEventListener("click", onEditorClick, true);
   }
-  window.KficsOverwriteVisual = { start: start };
+  window.KficsOverwriteVisual = { start: start, resetAll: resetAllEdits };
   applyEdits();
 }(window, document));

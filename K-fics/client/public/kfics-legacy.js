@@ -1049,11 +1049,16 @@
   }
   function showOverwriteMenu() {
     var button = $("[data-overwrite-menu]");
+    var resetButton = $("[data-overwrite-reset-menu]");
     var path = window.location.pathname || "/";
-    if (/^\/(overwrite(?:\.html)?|soul(?:\.html)?)\/?$/.test(path)) return;
+    if (/^\/soul(?:\.html)?\/?$/.test(path)) return;
     function isActive() { try { return window.sessionStorage.getItem("kfics.overwrite.inline") === "1"; } catch (ignore) { return false; } }
-    function loadVisualEditor(startEditor) {
-      if (window.KficsOverwriteVisual) { if (startEditor) window.KficsOverwriteVisual.start(); return; }
+    function loadVisualEditor(startEditor, onLoaded) {
+      if (window.KficsOverwriteVisual) {
+        if (startEditor) window.KficsOverwriteVisual.start();
+        if (onLoaded) onLoaded();
+        return;
+      }
       var script = $('script[src="/kfics-overwrite-visual.js"]');
       if (!script) {
         script = document.createElement("script");
@@ -1065,8 +1070,12 @@
         };
         document.body.appendChild(script);
       }
-      if (startEditor) {
-        var onReady = function () { if (window.KficsOverwriteVisual && isActive()) window.KficsOverwriteVisual.start(); };
+      if (startEditor || onLoaded) {
+        var onReady = function () {
+          if (!window.KficsOverwriteVisual) return;
+          if (startEditor && isActive()) window.KficsOverwriteVisual.start();
+          if (onLoaded) onLoaded();
+        };
         if (script.addEventListener) script.addEventListener("load", onReady, false);
         else script.onload = onReady;
       }
@@ -1091,6 +1100,24 @@
       var access = result && Object.prototype.toString.call(result) === "[object Array]" ? result[0] : result;
       if (!access || access.can_open_editor !== true) return;
       button.hidden = false; button.style.display = "";
+      if (!resetButton) {
+        resetButton = document.createElement("button");
+        resetButton.type = "button";
+        resetButton.className = "button overwrite-reset-menu-button";
+        resetButton.setAttribute("data-overwrite-reset-menu", "true");
+        resetButton.setAttribute("aria-label", "Reset all Overwrite changes site-wide");
+        resetButton.textContent = "[RESET]";
+        button.parentNode.insertBefore(resetButton, button.nextSibling);
+      }
+      resetButton.hidden = false; resetButton.style.display = "";
+      resetButton.onclick = function () {
+        function openReset() {
+          if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll();
+          else notice("The reset control did not load. Please reload and try again.", "error");
+        }
+        if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) openReset();
+        else loadVisualEditor(false, openReset);
+      };
       function updateButton() {
         var active = isActive();
         button.textContent = active ? "[EXIT OVERWRITE]" : "[OVERWRITE]";
