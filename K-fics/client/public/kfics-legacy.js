@@ -1106,7 +1106,7 @@
         resetButton.type = "button";
         resetButton.className = "button overwrite-reset-menu-button";
         resetButton.setAttribute("data-overwrite-reset-menu", "true");
-        resetButton.setAttribute("aria-label", "Reset all Overwrite changes site-wide");
+        resetButton.setAttribute("aria-label", "Choose a RESET scope");
         resetButton.textContent = "[RESET]";
         button.parentNode.insertBefore(resetButton, button.nextSibling);
       }
@@ -1118,7 +1118,7 @@
           return false;
         }
         function openReset() {
-          if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll();
+          if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll(access.is_overwriter === true);
           else notice("The reset control did not load. Please reload and try again.", "error");
         }
         if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) openReset();

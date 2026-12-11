@@ -825,6 +825,10 @@ button, input, textarea, select { border-radius: 5px; }
 .kfics-overwrite-added{margin:14px 0;padding:12px;border-left:3px solid #b85af0;background:#f8efff;color:#34223e}
 .kfics-overwrite-added p{margin:0;white-space:pre-wrap;font-size:16px;line-height:1.6}
 .kfics-overwrite-danger{border-color:#b94a3f!important;color:#9d302a!important}
+.kfics-reset-ultimate{border-color:#b94a3f;max-width:520px}
+.kfics-reset-ultimate p{font-size:16px;line-height:1.55;white-space:pre-wrap}
+.kfics-reset-ultimate .kfics-overwrite-label{overflow-wrap:anywhere;line-height:1.5}
+.kfics-reset-ultimate .button{white-space:normal;overflow-wrap:anywhere}
 
 /* /soul uses the approved scene as a static layer and moves only its small heart crop. */
 .soul-page{min-height:100vh;background:#020103;color:#ddd;overflow-x:hidden;visibility:hidden}

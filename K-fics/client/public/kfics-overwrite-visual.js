@@ -298,23 +298,84 @@
       }(hiddenItems[i]));
     });
   }
-  function resetAllEdits() {
-    var message = "[RESET] removes every Overwrite change from every page for everyone. This cannot be undone. Continue?";
-    function performReset() {
-      tell("Resetting all Overwrite changes…");
-      call("kfics_overwrite_reset_page_edits", {}, function (error, count) {
-        if (error) {
-          if (status) tell("Could not reset Overwrite changes: " + error.message);
-          else if (K && K.notice) K.notice("Could not reset Overwrite changes: " + error.message, "error");
-          return;
+  function resetMessage(message, kind) {
+    if (status) { tell(message); status.className = "kfics-overwrite-toolbar-status overwrite-notice " + (kind || ""); }
+    else if (K && K.notice) K.notice(message, kind || "success");
+  }
+  function performEditReset(rpc, args, label) {
+    resetMessage("Resetting " + label + " and reversing Overwrite XP adjustments…", "");
+    call(rpc, args, function (error, count) {
+      if (error) { resetMessage("Could not reset: " + (error.message || "request failed"), "error"); return; }
+      resetMessage("Reset complete (" + String(count || 0) + " saved page edit(s)). All Overwrite XP adjustments were reversed exactly once. Reloading…", "success");
+      window.setTimeout(function () { window.location.reload(); }, 900);
+    });
+  }
+  function startUltimateReset(step) {
+    var phrases = [
+      "RESET ALL K-FICS",
+      "DELETE STORIES, CHAPTERS, AND USER CONTENT",
+      "DELETE ALL ACCOUNTS INCLUDING MINE",
+      "I UNDERSTAND THIS CANNOT BE UNDONE",
+      "PERMANENTLY RESET K-FICS"
+    ];
+    var explanations = [
+      "This starts a permanent wipe of K-fics application data, uploaded media, and every account.",
+      "Stories, chapters, comments, messages, profiles, settings, social data, and other app records will be cleared.",
+      "Every account will be removed, including the unique non-Creator account holding the Overwrite soul. All sessions will be invalidated.",
+      "This cannot be undone. The site schema and required default settings will remain so new accounts can be created.",
+      "Final confirmation. The database will be wiped and you will be signed out when the reset completes."
+    ];
+    if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+    panel = node("div", "kfics-overwrite-backdrop"); panel.setAttribute("data-overwrite-ui", "true");
+    var card = node("section", "kfics-overwrite-panel kfics-reset-ultimate");
+    card.setAttribute("role", "alertdialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", "Ultimate reset confirmation " + step + " of 5");
+    card.appendChild(node("h2", "", "ULTIMATE RESET — CONFIRMATION " + step + " OF 5"));
+    card.appendChild(node("p", "", explanations[step - 1]));
+    var label = node("label", "kfics-overwrite-label", "Type exactly: " + phrases[step - 1]);
+    var field = node("input", "kfics-overwrite-link-input"); field.type = "text"; field.autocomplete = "off"; field.spellcheck = false; field.maxLength = 80;
+    label.appendChild(field); card.appendChild(label);
+    var actions = node("div", "kfics-overwrite-actions");
+    actions.appendChild(button("Cancel ultimate reset", "button button-outline", closePanel));
+    var next = button(step === 5 ? "PERMANENTLY RESET EVERYTHING" : "Confirm and continue", "button button-coral kfics-overwrite-danger", function () {
+      next.disabled = true; next.textContent = "Verifying…";
+      call("kfics_overwrite_ultimate_reset_step", { p_step: step, p_phrase: String(field.value || "") }, function (error, result) {
+        if (error || result !== true) {
+          closePanel(); resetMessage("Ultimate reset stopped: " + (error && error.message ? error.message : "the server did not confirm this step."), "error"); return;
         }
-        var message = "Reset complete (" + String(count || 0) + " saved change(s)). Reloading…";
-        if (status) tell(message);
-        else if (K && K.notice) K.notice(message, "success");
-        window.setTimeout(function () { window.location.reload(); }, 700);
+        if (step < 5) startUltimateReset(step + 1);
+        else {
+          closePanel();
+          try { window.localStorage.removeItem("kfics.session"); } catch (ignoreSession) {}
+          try { window.sessionStorage.clear(); } catch (ignoreStorage) {}
+          resetMessage("Ultimate reset complete. All accounts, including yours, were deleted. Signing out…", "success");
+          window.setTimeout(function () { window.location.replace("/"); }, 500);
+        }
       });
-    }
-    showConfirm(message, performReset);
+    });
+    actions.appendChild(next); card.appendChild(actions); panel.appendChild(card); mountDialog(panel); field.focus();
+  }
+  function resetAllEdits(isSoulHolder) {
+    if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+    panel = node("div", "kfics-overwrite-backdrop"); panel.setAttribute("data-overwrite-ui", "true");
+    var card = node("section", "kfics-overwrite-panel"); card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", "Choose reset scope");
+    card.appendChild(node("h2", "", "[RESET] — Choose a reset scope"));
+    card.appendChild(node("p", "", "Both Overwrite reset options also reverse every XP adjustment made through Overwrite, matching each original change exactly once. XP earned from publishing and owner adjustments are not affected."));
+    var actions = node("div", "kfics-overwrite-actions");
+    actions.appendChild(button("This page only", "button button-outline", function () {
+      closePanel(); showConfirm("Reset Overwrite edits on this page only? This also reverses all Overwrite XP adjustments across the site exactly once. This cannot be undone.", function () {
+        performEditReset("kfics_overwrite_reset_current_page_edits", { p_path: pagePath }, "this page");
+      });
+    }));
+    actions.appendChild(button("Whole website", "button button-outline", function () {
+      closePanel(); showConfirm("Reset all saved Overwrite page edits across the website? This also reverses all Overwrite XP adjustments across the site exactly once. Stories and other app data remain. This cannot be undone.", function () {
+        performEditReset("kfics_overwrite_reset_page_edits", {}, "all site Overwrite edits");
+      });
+    }));
+    if (isSoulHolder === true) actions.appendChild(button("ULTIMATE RESET — all data and accounts", "button button-coral kfics-overwrite-danger", function () {
+      closePanel(); startUltimateReset(1);
+    }));
+    actions.appendChild(button("Cancel", "button button-outline", closePanel));
+    card.appendChild(actions); panel.appendChild(card); mountDialog(panel);
   }
   function applyEdits() {
     if (editsRequested) return;
