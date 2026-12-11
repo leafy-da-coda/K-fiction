@@ -28,6 +28,10 @@
       if (storyId) return path + "/story/" + storyId + (chapterId ? "/chapter/" + chapterId : "");
       return path + "/_unscoped";
     }
+    if (/^\/generated(?:\.html)?$/.test(path)) {
+      storyId = safeScopeId(pageQueryValue("slug"));
+      return storyId ? path + "/page/" + storyId : path + "/_unscoped";
+    }
     return path;
   }
   pagePath = scopedPagePath();
@@ -152,7 +156,7 @@
           var imageAttrs = match[2] || "", srcMatch = /(?:^|\s)src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(imageAttrs), altMatch = /(?:^|\s)alt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(imageAttrs);
           var imageSrc = srcMatch ? (srcMatch[1] || srcMatch[2] || srcMatch[3] || "").replace(/&amp;/gi, "&") : "";
           var imageAlt = altMatch ? (altMatch[1] || altMatch[2] || altMatch[3] || "") : "";
-          if (/^https?:\/\//i.test(imageSrc) && imageSrc.length <= 900) result += '<img src="' + imageSrc.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '" alt="' + safeText(imageAlt).replace(/"/g, "&quot;") + '">';
+          if (/^https?:\/\//i.test(imageSrc) && imageSrc.length <= 900) result += '<img src="' + imageSrc.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '" alt="' + safeText(imageAlt).replace(/"/g, "&quot;") + '" loading="lazy" referrerpolicy="no-referrer">';
         }
         else if (tag === "a") {
           var attrs = match[2] || "", hrefMatch = /(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs);
@@ -331,11 +335,22 @@
       if (action.op === "add_text") {
         if (!target && action.selector === "main") target = findMain();
         if (!target || (mainOf(target) !== findMain() && target !== findMain())) { allDone = false; continue; }
-        var added = node("p", "kfics-helper-added-text", cleanText(action.text, 900));
+        var isImage = action.property === "image_before" || action.property === "image_after";
+        var added = node(isImage ? "div" : "p", isImage ? "kfics-helper-added-image" : "kfics-helper-added-text", isImage ? "" : cleanText(action.text, 900));
         added.id = "kfics-helper-added-" + key.replace(/[^A-Za-z0-9_-]/g, "-") + "-" + i;
         added.setAttribute("data-helper-page-edit", "true");
         added.innerHTML = sanitizeMarkup(cleanText(action.text, 900), true);
-        if (!document.getElementById(added.id)) target.appendChild(added);
+        if (!document.getElementById(added.id)) {
+          if (target === findMain()) {
+            if (action.property === "image_after") target.appendChild(added);
+            else if (target.firstChild) target.insertBefore(added, target.firstChild);
+            else target.appendChild(added);
+          } else if (target.parentNode) {
+            if (action.property === "image_after") target.parentNode.insertBefore(added, target.nextSibling);
+            else if (isImage) target.parentNode.insertBefore(added, target);
+            else target.appendChild(added);
+          } else { allDone = false; continue; }
+        }
         helperActionProgress[key + ":" + i] = true;
       } else if (!target) { allDone = false; continue; }
       else if (action.op === "text") { target.innerHTML = sanitizeMarkup(cleanText(action.text, 900), true); helperActionProgress[key + ":" + i] = true; }
@@ -411,6 +426,28 @@
           if (!remaining) { if (failed) tell("Some items could not be restored. Please try again."); else window.location.reload(); }
         });
       }(hiddenItems[i]));
+    });
+  }
+  function runHelperCreatePage(data, result) {
+    var title = cleanText(data && data.page_title, 120);
+    var slug = safeScopeId(data && data.page_slug);
+    var content = sanitizeMarkup(data && data.page_content, true);
+    if (!title || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !content || content.length > 8000) {
+      tell("The page preview was not safe to save. Ask the helper to prepare it again."); return;
+    }
+    showConfirm("Create the public page “" + title + "” for everyone? This saves a shareable URL. Nothing is saved until you confirm; use RESET on that page or the whole site to remove it.", function () {
+      call("kfics_overwrite_create_generated_page", { p_slug: slug, p_title: title, p_content: content }, function (error, savedSlug) {
+        if (error) { tell("Could not create the page: " + (error.message || "please try again.")); return; }
+        if (Array.isArray(savedSlug)) savedSlug = savedSlug[0];
+        if (savedSlug && typeof savedSlug === "object") savedSlug = savedSlug.kfics_overwrite_create_generated_page || savedSlug.slug;
+        savedSlug = safeScopeId(savedSlug || slug);
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(savedSlug)) { tell("The page may have been saved, but its URL could not be confirmed. Check the page list before retrying."); return; }
+        var pageUrl = "/generated?slug=" + encodeURIComponent(savedSlug);
+        while (result.firstChild) result.removeChild(result.firstChild);
+        result.appendChild(node("h3", "", "Page saved for everyone"));
+        result.appendChild(node("p", "", "Share this Kobo-compatible URL: " + window.location.origin + pageUrl));
+        var link = node("a", "button button-coral", "Open the new page"); link.href = pageUrl; result.appendChild(link);
+      });
     });
   }
   function resetMessage(message, kind) {
@@ -499,7 +536,7 @@
     var card = node("section", "kfics-overwrite-panel kfics-helper-panel");
     card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", "AI action and code helper");
     card.appendChild(node("h2", "", "[AI HELPER] — Describe what you want"));
-    card.appendChild(node("p", "", "Describe a change to this current page. After you confirm, the helper saves and applies the page edit for everyone using Kobo-compatible commands; it does not just show code. It sends your request and a short outline of visible page text to the AI to find the right elements; form values are excluded. It edits current-page content and layout, not app source files or new URLs. Cloudflare Workers AI is primary; Gemini is the fallback when configured. RESET undoes saved changes; [OVERWRITE] and [RESET] are protected."));
+    card.appendChild(node("p", "", "Describe a change to this page, ask for an openly licensed image, or ask to create a new shareable page. After you confirm, edits are saved for everyone using Kobo-compatible page operations. Image searches use Openverse and include creator/license credit; the search term is sent to Openverse and embedded images load from their image host. New pages are public. Form values are excluded from the page outline sent to the AI. RESET removes saved edits/pages; [OVERWRITE] and [RESET] are protected."));
     var label = node("label", "kfics-overwrite-label", "Your request");
     var field = node("textarea", "kfics-overwrite-textarea"); field.maxLength = 1200; field.placeholder = "Example: Make the page title larger, hide the footer, or add 50 XP to @username"; field.setAttribute("aria-label", "Describe what you want the AI helper to do");
     label.appendChild(field); card.appendChild(label);
@@ -536,8 +573,24 @@
         }
         if (body.kind === "clear_page") result.appendChild(button("Clear this page for everyone…", "button button-coral kfics-overwrite-danger", applyHelperClearPage));
         if (body.kind === "page_actions" && body.actions && body.actions.length) {
+          for (var imageIndex = 0; imageIndex < body.actions.length; imageIndex++) {
+            var imageAction = body.actions[imageIndex];
+            if (imageAction && (imageAction.property === "image_before" || imageAction.property === "image_after")) {
+              var imagePreview = node("div", "kfics-helper-page-preview");
+              imagePreview.innerHTML = sanitizeMarkup(imageAction.text, true);
+              result.appendChild(imagePreview);
+            }
+          }
           result.appendChild(node("p", "", "These are ready to be saved as real page edits for everyone. Nothing changes until you confirm."));
           result.appendChild(button("Apply and save changes for everyone…", "button button-coral kfics-overwrite-danger", function () { runHelperActions(body.actions); }));
+        }
+        if (body.kind === "create_page" && body.page_title && body.page_slug && body.page_content) {
+          result.appendChild(node("h3", "", "Page preview: " + String(body.page_title)));
+          var pagePreview = node("div", "kfics-helper-page-preview");
+          pagePreview.innerHTML = sanitizeMarkup(body.page_content, true);
+          result.appendChild(pagePreview);
+          result.appendChild(node("p", "", "Nothing is saved yet. The new URL will be public and can be shared."));
+          result.appendChild(button("Create and save this new page…", "button button-coral", function () { runHelperCreatePage(body, result); }));
         }
         if (body.warning) result.appendChild(node("p", "kfics-helper-warning", String(body.warning)));
         if (body.code && body.kind === "code_request") {
@@ -572,6 +625,7 @@
         var next = [];
         for (var i = 0; i < pending.length; i++) {
           var row = pending[i];
+          if (row.operation === "generated_page") continue;
           if (row.operation === "helper_actions" && /^__helper_actions__[A-Za-z0-9-]+$/.test(row.selector)) {
             try { if (applyPageActions(JSON.parse(row.content), row.selector)) continue; } catch (ignoreStoredActions) {}
             next.push(row);

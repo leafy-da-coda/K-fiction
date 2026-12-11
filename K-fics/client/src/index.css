@@ -910,3 +910,22 @@ button, input, textarea, select { border-radius: 5px; }
 #soul-heart-button{mix-blend-mode:normal}
 .overwrite-result-card textarea,.overwrite-result-card input{font-family:inherit;font-size:12px;line-height:1.5}
 .overwrite-editor [data-overwrite-denied][hidden],.overwrite-editor [data-overwrite-app][hidden],.overwrite-editor [data-creator-panel][hidden]{display:none!important}
+
+
+/* Confirmed helper images and page previews stay readable on narrow Kobo screens. */
+.kfics-helper-added-image,
+.kfics-helper-page-preview figure { display: block; max-width: 100%; margin: 1rem auto; padding: 10px; border: 1px solid #eee5da; border-radius: 14px; background: #fffdf9; text-align: center; }
+.kfics-helper-added-image img,
+.kfics-helper-page-preview img { display: block; width: auto; height: auto; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: 10px; object-fit: contain; }
+.kfics-helper-added-image figcaption,
+.kfics-helper-page-preview figcaption { margin-top: 8px; color: #756b61; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.kfics-helper-page-preview { padding: 10px; border: 1px solid #eee5da; border-radius: 14px; background: #fffdf9; overflow-wrap: anywhere; }
+.kfics-helper-page-preview h1,
+.kfics-helper-page-preview h2,
+.kfics-helper-page-preview h3 { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .kfics-helper-added-image,
+  .kfics-helper-page-preview figure { margin: 12px 0; padding: 8px; }
+  .kfics-helper-added-image figcaption,
+  .kfics-helper-page-preview figcaption { font-size: 11px; }
+}
