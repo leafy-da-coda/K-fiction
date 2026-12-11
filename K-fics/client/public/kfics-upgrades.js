@@ -18,6 +18,11 @@
         };
         card.appendChild(title); card.appendChild(desc); card.appendChild(price); card.appendChild(button); list.appendChild(card);
       });
+      var orbitCard = document.createElement("article"), orbitTitle = document.createElement("h2"), orbitDesc = document.createElement("p"), orbitStatus = document.createElement("span");
+      orbitCard.className = "profile-card upgrade-card"; orbitTitle.textContent = "OrbitChat dropdown";
+      orbitDesc.textContent = "A future dropdown menu for OrbitChat. This upgrade is not available to purchase yet.";
+      orbitStatus.className = "upgrade-price"; orbitStatus.textContent = "in developing"; orbitStatus.setAttribute("role", "status");
+      orbitCard.appendChild(orbitTitle); orbitCard.appendChild(orbitDesc); orbitCard.appendChild(orbitStatus); list.appendChild(orbitCard);
       if (!data.upgrades || !data.upgrades.length) status.textContent = "No upgrades are available right now.";
       else if (!message) status.textContent = "Choose an upgrade. Owned items stay unlocked.";
     }).catch(function (error) { list.textContent = ""; status.textContent = (error && error.message) || "Sign in to view and buy upgrades."; });
