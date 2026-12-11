@@ -43,7 +43,6 @@
     else node.textContent = String(name || "?").charAt(0).toUpperCase();
     return node;
   }
-  function hasR18Consent() { try { return window.sessionStorage.getItem("kfics.r18-consent") === "yes"; } catch (_) { return false; } }
   function showSignIn() {
     if (!status) return;
     clear(status);
@@ -118,18 +117,12 @@
         if (!rows.length) { sharedBox.appendChild(el("p", "No one has shared a draft with you yet.", "social-empty")); return; }
         rows.forEach(function (story) {
           var card = el("article", null, "social-draft"), details = document.createElement("details"), summary = document.createElement("summary");
-          var isR18 = story.age_label === "R18", canViewR18 = hasR18Consent();
-          card.appendChild(el("strong", isR18 && !canViewR18 ? "18+ shared draft" : story.title || "Untitled draft"));
+          card.appendChild(el("strong", story.title || "Untitled draft"));
           var author = el("a", null, "social-muted social-author"); author.href = "/profile?id=" + encodeURIComponent(story.author_id); author.appendChild(avatar(story.profile, story.author_username)); author.appendChild(document.createTextNode(" Shared by @" + story.author_username)); card.appendChild(author);
-          if (isR18 && !canViewR18) {
-            card.appendChild(el("p", "This shared draft is marked 18+. Confirm your age before viewing its title or chapters.", "social-muted"));
-            var ageLink = el("a", "Confirm age to continue", "button button-coral"); ageLink.href = "/r18-confirm?returnTo=%2Fcommunity"; card.appendChild(ageLink);
-          } else {
-            if (story.summary) card.appendChild(el("p", story.summary, "social-muted"));
+          if (story.summary) card.appendChild(el("p", story.summary, "social-muted"));
             summary.textContent = "Load and read shared chapters"; details.appendChild(summary);
             details.addEventListener("toggle", function () {
               if (!details.open || details.getAttribute("data-loaded") === "true" || details.getAttribute("aria-busy") === "true") return;
-              if (isR18 && !hasR18Consent()) { window.location.href = "/r18-confirm?returnTo=%2Fcommunity"; return; }
               details.setAttribute("aria-busy", "true");
               rpc("social_get_shared_draft_chapters", { p_story_id: story.story_id }).then(function (chapters) {
                 chapters = chapters || [];
@@ -138,8 +131,7 @@
                 details.setAttribute("data-loaded", "true");
               }).catch(function (error) { details.appendChild(el("p", error.message || "Could not load this draft.", "social-muted")); }).then(function () { details.removeAttribute("aria-busy"); });
             });
-            card.appendChild(details);
-          }
+          card.appendChild(details);
           sharedBox.appendChild(card);
         });
       });

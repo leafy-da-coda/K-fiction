@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbf8f2"><title>Poll editor — K-fics</title><link rel="stylesheet" href="/src/index.css"></head>
+<body class="static-page"><div class="app-frame">
+  <header class="topbar"><a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a><nav class="top-actions"><a class="button button-quiet" href="/desk">← Back to Desk</a></nav></header>
+  <nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/desk" data-nav="desk" class="current" aria-current="page">Desk</a><a href="/profile" data-nav="profile">Profile</a><a href="/community" data-nav="community">Community</a><a href="https://orbit-chat.therealandyfromtoystory.workers.dev/" data-nav="chat">Chat</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a></nav>
+  <main class="editor-wrap" data-poll-editor><div class="editor-top"><div><span class="section-kicker">POLL EDITOR</span><h1>Create or edit a poll.</h1><p>Give readers a question and a few choices to vote on.</p></div><span class="draft-status" data-poll-status>Draft · not published</span></div>
+    <form data-poll-form><section class="editor-card"><div class="editor-card-head"><span>01</span><div><strong>Poll details</strong><small>Keep it clear and easy to answer.</small></div></div><label class="field-label">TITLE<input name="title" maxlength="160" required></label><label class="field-label">DESCRIPTION<textarea name="summary" rows="3" maxlength="3000" required></textarea></label><label class="field-label">QUESTION<input name="question" maxlength="500" required></label><div data-poll-options></div><button class="button button-outline" type="button" data-poll-add>Add another choice</button></section>
+      <div class="publish-bar"><div><strong>Ready when you are.</strong><span>Readers must sign in to vote. Each reader gets one vote.</span><p data-poll-editor-message role="status"></p></div><a class="button button-outline" href="/desk">Back to Desk</a><button class="button button-coral" type="submit" data-poll-save>Save poll</button><button class="button button-outline" type="button" data-poll-publish disabled>Publish poll →</button></div>
+    </form>
+  </main><footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
+</div>
+<script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script><script src="/kfics-legacy.js"></script><script src="/kfics-polls.js"></script>
+</body></html>

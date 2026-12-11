@@ -5,9 +5,9 @@
   var config = window.__KFICS_CONFIG__ || {};
   var baseUrl = String(config.url || "").replace(/\/$/, "");
   var apiKey = config.key || "";
-  var labels = ["G", "PG", "T", "Mature", "R18"];
+  var labels = ["G", "PG", "T", "Mature"];
   var SESSION_KEY = "kfics.session";
-  var progressQueue = Promise.resolve();
+  var progressQueue = null;
 
   function session() {
     try { return JSON.parse(window.localStorage.getItem(SESSION_KEY) || "null"); }
@@ -34,6 +34,41 @@
           return data;
         });
       });
+  }
+  function compatRequest(path, method, body, prefer, done) {
+    function send(retried) {
+      var auth = session(), xhr = new XMLHttpRequest();
+      xhr.open(method || "GET", baseUrl + path, true);
+      xhr.setRequestHeader("apikey", apiKey);
+      xhr.setRequestHeader("Authorization", "Bearer " + (auth && auth.access_token ? auth.access_token : apiKey));
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.setRequestHeader("Accept", "application/json");
+      if (prefer) xhr.setRequestHeader("Prefer", prefer);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        var data = null;
+        try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (ignore) { data = xhr.responseText; }
+        if (xhr.status >= 200 && xhr.status < 300) { done(null, data); return; }
+        if (xhr.status === 401 && !retried && auth && auth.refresh_token) {
+          var refresh = new XMLHttpRequest();
+          refresh.open("POST", baseUrl + "/auth/v1/token?grant_type=refresh_token", true);
+          refresh.setRequestHeader("apikey", apiKey); refresh.setRequestHeader("Content-Type", "application/json");
+          refresh.onreadystatechange = function () {
+            if (refresh.readyState !== 4) return;
+            var value = null;
+            try { value = refresh.responseText ? JSON.parse(refresh.responseText) : null; } catch (ignoreRefresh) {}
+            if (refresh.status >= 200 && refresh.status < 300 && value && value.access_token) {
+              try { window.localStorage.setItem(SESSION_KEY, JSON.stringify(value)); } catch (ignoreStorage) {}
+              send(true);
+            } else done(new Error(value && (value.message || value.error_description) || "Your sign-in expired."));
+          };
+          refresh.send(JSON.stringify({ refresh_token: auth.refresh_token })); return;
+        }
+        done(new Error(data && (data.message || data.details || data.hint) || "The K-fics service returned an error."));
+      };
+      xhr.send(body == null ? null : JSON.stringify(body));
+    }
+    try { send(false); } catch (error) { done(error); }
   }
   function query(value) { return encodeURIComponent(String(value)); }
   function esc(value) { return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]; }); }
@@ -107,7 +142,7 @@
   function saveProgress(storyId, chapterId, position) {
     requireReady();
     var offset = Math.max(0, Math.floor(Number(position) || 0));
-    progressQueue = progressQueue.catch(function () {}).then(function () { return getLibraryEntry(storyId); }).then(function (rows) {
+    progressQueue = (progressQueue || Promise.resolve()).catch(function () {}).then(function () { return getLibraryEntry(storyId); }).then(function (rows) {
       var progress = { progress_chapter_id: chapterId == null ? null : Number(chapterId), progress_position: offset };
       if (rows && rows.length) return request("/rest/v1/library_entries?user_id=eq." + query(signedInUser().id) + "&story_id=eq." + query(storyId), "PATCH", progress, "return=representation");
       progress.user_id = signedInUser().id; progress.story_id = Number(storyId); progress.is_bookmarked = false;
@@ -116,8 +151,11 @@
     return progressQueue;
   }
 
+  function commentsPath(storyId) {
+    return "/rest/v1/story_comments?select=id,story_id,author_id,username,body,created_at,profiles!story_comments_author_id_fkey(id,display_name,avatar_path,avatar_emoji,avatar_design,avatar_animation)&story_id=eq." + query(storyId) + "&order=created_at.asc,id.asc&limit=100";
+  }
   function listComments(storyId) {
-    return request("/rest/v1/story_comments?select=id,story_id,author_id,username,body,created_at,profiles!story_comments_author_id_fkey(id,display_name,avatar_path,avatar_emoji,avatar_design,avatar_animation)&story_id=eq." + query(storyId) + "&order=created_at.asc,id.asc&limit=100", "GET");
+    return request(commentsPath(storyId), "GET");
   }
   function postComment(storyId, text) {
     requireReady();
@@ -162,14 +200,21 @@
       Array.prototype.forEach.call(list.querySelectorAll("[data-kfics-delete]"), function (button) {
         button.addEventListener("click", function () {
           button.disabled = true;
-          deleteComment(button.getAttribute("data-kfics-delete")).then(refresh).catch(function (error) { button.disabled = false; commentStatus.textContent = error.message; });
+          compatRequest("/rest/v1/story_comments?id=eq." + query(button.getAttribute("data-kfics-delete")), "DELETE", null, "return=minimal", function (error) {
+            if (error) { button.disabled = false; commentStatus.textContent = error.message; } else refresh();
+          });
         });
       });
     }
-    function refresh() { return listComments(storyId).then(renderComments).catch(function (error) { list.textContent = error.message; }); }
+    function refresh() {
+      compatRequest(commentsPath(storyId), "GET", null, null, function (error, rows) {
+        if (error) list.textContent = error.message;
+        else renderComments(rows || []);
+      });
+    }
     refresh();
     if (user) {
-      getLibraryEntry(storyId).then(function (rows) {
+      try { getLibraryEntry(storyId).then(function (rows) {
         var saved = rows && rows.length > 0 && rows[0].is_bookmarked === true;
         bookmark.textContent = saved ? "✓ Saved to library" : "♡ Save book";
         bookmark.setAttribute("aria-pressed", saved ? "true" : "false");
@@ -180,13 +225,27 @@
             bookmark.setAttribute("aria-pressed", saved ? "true" : "false"); bookmarkStatus.textContent = saved ? "Book saved." : "Book removed from your library.";
           }).catch(function (error) { bookmarkStatus.textContent = error.message; }).then(function () { bookmark.disabled = false; });
         };
-      }).catch(function (error) { bookmarkStatus.textContent = error.message; });
+      }).catch(function (error) { bookmarkStatus.textContent = error.message; }); } catch (bookmarkError) { bookmarkStatus.textContent = "Library controls are unavailable in this browser."; }
       textarea.addEventListener("input", function () { wrap.querySelector("[data-kfics-comment-count]").textContent = textarea.value.length + " / 2000"; });
       form.addEventListener("submit", function (event) {
-        event.preventDefault(); form.querySelector("button[type=submit]").disabled = true;
-        postComment(storyId, textarea.value).then(function () { textarea.value = ""; wrap.querySelector("[data-kfics-comment-count]").textContent = "0 / 2000"; commentStatus.textContent = "Comment posted."; return refresh(); })
-          .catch(function (error) { commentStatus.textContent = error.message; })
-          .then(function () { form.querySelector("button[type=submit]").disabled = false; });
+        event.preventDefault();
+        var submit = form.querySelector("button[type=submit]"), body = String(textarea.value || "").trim();
+        submit.disabled = true;
+        if (!body || body.length > 2000) {
+          commentStatus.textContent = "Comments must be between 1 and 2,000 characters.";
+          submit.disabled = false;
+          return;
+        }
+        compatRequest("/rest/v1/story_comments", "POST", { story_id: Number(storyId), author_id: user.id, body: body }, "return=representation", function (error) {
+          if (error) commentStatus.textContent = error.message;
+          else {
+            textarea.value = "";
+            wrap.querySelector("[data-kfics-comment-count]").textContent = "0 / 2000";
+            commentStatus.textContent = "Comment posted.";
+            refresh();
+          }
+          submit.disabled = false;
+        });
       });
     }
     return { element: wrap, refreshComments: refresh, saveBookmark: function () { return saveBookmark(storyId); }, removeBookmark: function () { return removeBookmark(storyId); } };

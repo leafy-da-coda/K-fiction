@@ -785,13 +785,6 @@ button, input, textarea, select { border-radius: 5px; }
 }
 
 
-/* R18 entry confirmation and collaboration controls. */
-.r18-intro,.r18-confirm-card{max-width:760px;margin:22px auto;padding:clamp(18px,4vw,32px);border:1px solid #e4dbcf;border-radius:14px;background:#fffdf9}
-.r18-intro h1,.r18-confirm-card h1{margin:8px 0 14px;font:400 clamp(30px,5vw,44px)/1.12 var(--serif)}
-.r18-intro p,.r18-confirm-card p{color:#665d54;line-height:1.65}
-.r18-age-check{display:flex;align-items:flex-start;gap:11px;margin:20px 0;padding:12px;border:1px solid #ded4c8;border-radius:9px;background:#fbf8f2;line-height:1.5}
-.r18-age-check input{width:22px;height:22px;flex:0 0 22px;margin:1px 0 0;accent-color:#934631}
-.r18-confirm-card .button{margin:5px 8px 5px 0;min-height:46px}
 .collaboration-card[hidden]{display:none!important}
 .collaboration-card [data-collaborator-list]{display:grid;gap:8px;margin-top:12px}
 .collaborator-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 0;border-top:1px solid #eee6dd}
@@ -801,4 +794,3 @@ button, input, textarea, select { border-radius: 5px; }
 .kfics-comment-author .inline-author-avatar{flex:none;margin:0}
 .admin-avatar{flex:none}
 .inline-author-link{display:inline-flex;align-items:center;gap:4px}
-@media(max-width:600px){.r18-intro,.r18-confirm-card{padding:16px}.r18-confirm-card .button{display:block;width:100%;margin:9px 0}.collaborator-row{align-items:flex-start}.collaborator-row .button{margin-left:0}}

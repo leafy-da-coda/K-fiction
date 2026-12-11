@@ -18,7 +18,7 @@
   }
   function storyRow(story, own) {
     var tag = own ? ' <span class="tag">' + K.esc(story.status) + "</span>" : "";
-    var href = own && story.status !== "published" ? "/write?story=" + encodeURIComponent(story.id) + "&edit=1&v=bc23d1d" : "/story?id=" + encodeURIComponent(story.id);
+    var href = own && story.status !== "published" ? (story.content_type === "quiz" ? "/quiz-write?story=" + encodeURIComponent(story.id) : (story.content_type === "poll" ? "/poll-write?story=" + encodeURIComponent(story.id) : "/write?story=" + encodeURIComponent(story.id) + "&edit=1&v=bc23d1d")) : "/story?id=" + encodeURIComponent(story.id);
     return '<a class="profile-story" href="' + href + '"><strong>' + K.esc(story.title) + "</strong>" + tag +
       "<div>" + K.esc(story.summary || "") + '</div><small>' + K.esc(story.genre || "") + "</small></a>";
   }
@@ -32,7 +32,7 @@
     text("[data-profile-date]", "Joined " + month(profile.created_at) + role);
     text("[data-profile-bio]", profile.bio || (own ? "You haven’t added a bio yet." : "This writer hasn’t added a bio yet."));
     show($("[data-library-stat]"), own);
-    var path = "/rest/v1/stories?select=id,title,summary,genre,status&author_id=eq." + encodeURIComponent(profile.id) + (own ? "" : "&age_label=neq.R18") + "&order=updated_at.desc";
+    var path = "/rest/v1/stories?select=id,title,summary,genre,status,content_type&author_id=eq." + encodeURIComponent(profile.id) + (own ? "" : "&age_label=neq.R18") + "&order=updated_at.desc";
     K.request(path, "GET", null, null, function (error, stories) {
       if (error) { K.notice(error.message, "error"); return; }
       stories = stories || [];
