@@ -12,6 +12,13 @@
 
   function $(selector, root) { return (root || document).querySelector(selector); }
   function $$(selector, root) { return (root || document).querySelectorAll(selector); }
+  function enableKoboNativeSelects() {
+    if (!/kobo|nickel/i.test((window.navigator && window.navigator.userAgent) || "")) return;
+    var root = document.documentElement;
+    if (!root) return;
+    var classes = " " + (root.className || "") + " ";
+    if (classes.indexOf(" kobo-native-selects ") < 0) root.className = (root.className ? root.className + " " : "") + "kobo-native-selects";
+  }
   function readSession() {
     var value = null;
     try { value = JSON.parse(window.localStorage.getItem(sessionKey) || "null"); } catch (e) { return null; }
