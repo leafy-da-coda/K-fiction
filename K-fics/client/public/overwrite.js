@@ -35,6 +35,25 @@
     return button;
   }
   function setBusy(button, busy, idleText) { if (!button) return; if (!button.getAttribute("data-idle-text")) button.setAttribute("data-idle-text", idleText || button.textContent); button.disabled = !!busy; button.textContent = busy ? "Working…" : button.getAttribute("data-idle-text"); }
+  function confirmAction(message, confirmLabel, action) {
+    var backdrop = element("div", "overwrite-confirm-backdrop");
+    var panel = element("section", "overwrite-confirm-panel");
+    panel.setAttribute("role", "alertdialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-label", "Confirm action");
+    panel.appendChild(element("p", "", message));
+    var buttons = element("div", "overwrite-confirm-actions");
+    var cancel = actionButton("Cancel", "button button-outline", function () {
+      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+    });
+    var proceed = actionButton(confirmLabel || "Continue", "button button-coral", function () {
+      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+      action();
+    });
+    buttons.appendChild(cancel); buttons.appendChild(proceed); panel.appendChild(buttons); backdrop.appendChild(panel);
+    document.body.appendChild(backdrop);
+    cancel.focus();
+  }
 
   function commentCard(row) {
     var card = element("article", "overwrite-result-card");
@@ -56,11 +75,12 @@
       });
     });
     var remove = actionButton("Delete comment", "button button-outline button-small danger-button", function () {
-      if (!window.confirm("Delete this comment for everyone? This cannot be undone.")) return;
-      setBusy(remove, true, "Delete comment");
-      rpc("kfics_overwrite_delete_comment", { p_comment_id: row.id }, function (error) {
-        announce(error ? error.message : "Comment deleted.", error ? "error" : "success");
-        if (!error) loadComments(false); else setBusy(remove, false);
+      confirmAction("Delete this comment for everyone? This cannot be undone.", "Delete comment", function () {
+        setBusy(remove, true, "Delete comment");
+        rpc("kfics_overwrite_delete_comment", { p_comment_id: row.id }, function (error) {
+          announce(error ? error.message : "Comment deleted.", error ? "error" : "success");
+          if (!error) loadComments(false); else setBusy(remove, false);
+        });
       });
     });
     actions.appendChild(save); actions.appendChild(remove); card.appendChild(actions);
@@ -101,11 +121,12 @@
       });
     });
     var hide = actionButton("Hide from public", "button button-outline button-small", function () {
-      if (!window.confirm("Hide this published story from everyone? The author may publish it again.")) return;
-      setBusy(hide, true, "Hide from public");
-      rpc("kfics_overwrite_hide_story", { p_story_id: row.id }, function (error) {
-        announce(error ? error.message : "Story hidden from the public shelf.", error ? "error" : "success");
-        if (!error && card.parentNode) card.parentNode.removeChild(card); else setBusy(hide, false);
+      confirmAction("Hide this published story from everyone? The author may publish it again.", "Hide story", function () {
+        setBusy(hide, true, "Hide from public");
+        rpc("kfics_overwrite_hide_story", { p_story_id: row.id }, function (error) {
+          announce(error ? error.message : "Story hidden from the public shelf.", error ? "error" : "success");
+          if (!error && card.parentNode) card.parentNode.removeChild(card); else setBusy(hide, false);
+        });
       });
     });
     actions.appendChild(save); actions.appendChild(hide); card.appendChild(actions);
@@ -131,11 +152,12 @@
     heading.appendChild(element("small", "", row.username ? "@" + row.username : "Public profile"));
     card.appendChild(heading);
     var reset = actionButton("Reset profile picture", "button button-outline button-small", function () {
-      if (!window.confirm("Reset this profile picture for everyone? The account can set a new one later.")) return;
-      setBusy(reset, true, "Reset profile picture");
-      rpc("kfics_overwrite_reset_avatar", { p_user_id: row.id }, function (error) {
-        announce(error ? error.message : "Profile picture reset to the default.", error ? "error" : "success");
-        setBusy(reset, false);
+      confirmAction("Reset this profile picture for everyone? The account can set a new one later.", "Reset picture", function () {
+        setBusy(reset, true, "Reset profile picture");
+        rpc("kfics_overwrite_reset_avatar", { p_user_id: row.id }, function (error) {
+          announce(error ? error.message : "Profile picture reset to the default.", error ? "error" : "success");
+          setBusy(reset, false);
+        });
       });
     });
     card.appendChild(reset);
@@ -161,11 +183,12 @@
           card.appendChild(element("strong", "", row.title));
           card.appendChild(element("p", "", row.body));
           var remove = actionButton("Remove announcement", "button button-outline button-small danger-button", function () {
-            if (!window.confirm("Remove this announcement for everyone?")) return;
-            setBusy(remove, true, "Remove announcement");
-            rpc("kfics_overwrite_delete_announcement", { p_id: row.id }, function (deleteError) {
-              announce(deleteError ? deleteError.message : "Announcement removed.", deleteError ? "error" : "success");
-              if (!deleteError) loadAnnouncements(); else setBusy(remove, false);
+            confirmAction("Remove this announcement for everyone?", "Remove announcement", function () {
+              setBusy(remove, true, "Remove announcement");
+              rpc("kfics_overwrite_delete_announcement", { p_id: row.id }, function (deleteError) {
+                announce(deleteError ? deleteError.message : "Announcement removed.", deleteError ? "error" : "success");
+                if (!deleteError) loadAnnouncements(); else setBusy(remove, false);
+              });
             });
           });
           card.appendChild(remove); announcementBox.appendChild(card);
@@ -196,12 +219,13 @@
     if (moreStories) moreStories.onclick = function () { loadStories(false); };
     var revoke = document.querySelector("[data-revoke-overwrite]");
     if (revoke) revoke.onclick = function () {
-      if (!window.confirm("Revoke the active Overwrite holder’s powers? This is permanent and will not choose a replacement.")) return;
-      setBusy(revoke, true, "Revoke Overwrite powers");
-      rpc("kfics_creator_revoke_overwrite", {}, function (error) {
-        if (error) { setBusy(revoke, false); announce(error.message, "error"); return; }
-        announce("Overwrite powers revoked. No replacement was selected.", "success");
-        window.setTimeout(function () { window.location.replace("/"); }, 1200);
+      confirmAction("Revoke the active Overwrite holder’s powers? This is permanent and will not choose a replacement.", "Revoke powers", function () {
+        setBusy(revoke, true, "Revoke Overwrite powers");
+        rpc("kfics_creator_revoke_overwrite", {}, function (error) {
+          if (error) { setBusy(revoke, false); announce(error.message, "error"); return; }
+          announce("Overwrite powers revoked. No replacement was selected.", "success");
+          window.setTimeout(function () { window.location.replace("/"); }, 1200);
+        });
       });
     };
   }
