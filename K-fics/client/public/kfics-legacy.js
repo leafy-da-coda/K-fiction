@@ -1099,40 +1099,48 @@
     request("/rest/v1/rpc/kfics_overwrite_status", "POST", {}, null, function (error, result) {
       if (error) return;
       var access = result && Object.prototype.toString.call(result) === "[object Array]" ? result[0] : result;
-      if (!access || access.can_open_editor !== true) return;
-      button.hidden = false; button.style.display = "";
-      if (!resetButton) {
-        resetButton = document.createElement("button");
-        resetButton.type = "button";
-        resetButton.className = "button overwrite-reset-menu-button";
-        resetButton.setAttribute("data-overwrite-reset-menu", "true");
-        resetButton.setAttribute("aria-label", "Choose a RESET scope");
-        resetButton.textContent = "[RESET]";
-        button.parentNode.insertBefore(resetButton, button.nextSibling);
+      if (!access || access.can_open_editor !== true) {
+        button.hidden = true; button.style.display = "none";
+        if (resetButton) { resetButton.hidden = true; resetButton.style.display = "none"; resetButton.onclick = null; }
+        return;
       }
-      resetButton.hidden = false; resetButton.style.display = "";
-      resetButton.onclick = function (event) {
-        if (resetTouchHandled && event && event.type === "click") {
-          resetTouchHandled = false;
-          if (event.preventDefault) event.preventDefault();
-          return false;
+      button.hidden = false; button.style.display = "";
+      if (access.is_overwriter === true) {
+        if (!resetButton) {
+          resetButton = document.createElement("button");
+          resetButton.type = "button";
+          resetButton.className = "button overwrite-reset-menu-button";
+          resetButton.setAttribute("data-overwrite-reset-menu", "true");
+          resetButton.setAttribute("aria-label", "Choose a RESET scope");
+          resetButton.textContent = "[RESET]";
+          button.parentNode.insertBefore(resetButton, button.nextSibling);
         }
-        function openReset() {
-          if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll(access.is_overwriter === true);
-          else notice("The reset control did not load. Please reload and try again.", "error");
+        resetButton.hidden = false; resetButton.style.display = "";
+        resetButton.onclick = function (event) {
+          if (resetTouchHandled && event && event.type === "click") {
+            resetTouchHandled = false;
+            if (event.preventDefault) event.preventDefault();
+            return false;
+          }
+          function openReset() {
+            if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll(true);
+            else notice("The reset control did not load. Please reload and try again.", "error");
+          }
+          if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) openReset();
+          else loadVisualEditor(false, openReset);
+        };
+        if (resetButton.getAttribute("data-overwrite-touch-bound") !== "true" && resetButton.addEventListener) {
+          resetButton.setAttribute("data-overwrite-touch-bound", "true");
+          resetButton.addEventListener("touchend", function (event) {
+            if (event.preventDefault) event.preventDefault();
+            if (event.stopPropagation) event.stopPropagation();
+            resetTouchHandled = true;
+            window.setTimeout(function () { resetTouchHandled = false; }, 1200);
+            if (resetButton.onclick) resetButton.onclick(event);
+          }, false);
         }
-        if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) openReset();
-        else loadVisualEditor(false, openReset);
-      };
-      if (resetButton.getAttribute("data-overwrite-touch-bound") !== "true" && resetButton.addEventListener) {
-        resetButton.setAttribute("data-overwrite-touch-bound", "true");
-        resetButton.addEventListener("touchend", function (event) {
-          if (event.preventDefault) event.preventDefault();
-          if (event.stopPropagation) event.stopPropagation();
-          resetTouchHandled = true;
-          window.setTimeout(function () { resetTouchHandled = false; }, 1200);
-          if (resetButton.onclick) resetButton.onclick(event);
-        }, false);
+      } else if (resetButton) {
+        resetButton.hidden = true; resetButton.style.display = "none"; resetButton.onclick = null;
       }
       function updateButton() {
         var active = isActive();

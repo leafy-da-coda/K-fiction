@@ -16,13 +16,27 @@ alter table public.kfics_xp_ledger drop constraint if exists kfics_xp_ledger_eve
 alter table public.kfics_xp_ledger add constraint kfics_xp_ledger_event_type_check
   check (event_type in ('book_publish', 'chapter_publish', 'overwrite_adjust', 'owner_adjust', 'overwrite_adjust_reversal'));
 
+-- RESET belongs to the one active, non-Creator claimant. Creator's separate
+-- testing access can use Overwrite editing but cannot reset data or XP.
+create or replace function public.kfics_overwrite_is_soul_holder()
+returns boolean language sql stable security definer set search_path = public
+as $$
+  select auth.uid() is not null and exists (
+    select 1 from public.kfics_overwrite_claim c
+    join public.profiles p on p.id = c.claimed_by
+    where c.singleton and not c.revoked and c.claimed_by = auth.uid()
+      and not p.is_creator and not (p.is_admin and not p.is_owner)
+  );
+$$;
+revoke all on function public.kfics_overwrite_is_soul_holder() from public, anon, authenticated;
+
 create or replace function public.kfics_overwrite_reverse_xp_adjustments()
 returns integer language plpgsql security definer set search_path = public
 as $$
 declare reversed_count integer;
 begin
-  if not public.kfics_overwrite_has_access() then
-    raise exception 'Overwrite access required.' using errcode = '42501';
+  if not public.kfics_overwrite_is_soul_holder() then
+    raise exception 'The active non-Creator Overwrite soul holder is required.' using errcode = '42501';
   end if;
 
   -- Do not partially reverse if later owner actions would make an exact reversal
@@ -105,8 +119,8 @@ returns integer language plpgsql security definer set search_path = public
 as $$
 declare changed integer;
 begin
-  if auth.uid() is null or not public.kfics_overwrite_has_access() then
-    raise exception 'Overwrite access required.' using errcode = '42501';
+  if auth.uid() is null or not public.kfics_overwrite_is_soul_holder() then
+    raise exception 'The active non-Creator Overwrite soul holder is required.' using errcode = '42501';
   end if;
   if p_path is null or p_path !~ '^/[A-Za-z0-9/_..-]*$' or p_path ~ '\.\.' then
     raise exception 'Invalid page path.' using errcode = '22023';
@@ -126,8 +140,8 @@ returns integer language plpgsql security definer set search_path = public
 as $$
 declare changed integer;
 begin
-  if auth.uid() is null or not public.kfics_overwrite_has_access() then
-    raise exception 'Overwrite access required.' using errcode = '42501';
+  if auth.uid() is null or not public.kfics_overwrite_is_soul_holder() then
+    raise exception 'The active non-Creator Overwrite soul holder is required.' using errcode = '42501';
   end if;
   delete from public.kfics_overwrite_page_edits where page_path is not null;
   get diagnostics changed = row_count;
@@ -168,12 +182,7 @@ declare
   current_step integer;
   table_list text;
 begin
-  if uid is null or not exists (
-    select 1 from public.kfics_overwrite_claim c
-    join public.profiles p on p.id = c.claimed_by
-    where c.singleton and not c.revoked and c.claimed_by = uid
-      and not p.is_creator and not (p.is_admin and not p.is_owner)
-  ) then
+  if uid is null or not public.kfics_overwrite_is_soul_holder() then
     raise exception 'The active non-Creator Overwrite soul holder is required for ultimate reset.' using errcode = '42501';
   end if;
   if p_step is null or p_step < 1 or p_step > 5 or p_phrase is distinct from expected[p_step] then
