@@ -1064,7 +1064,7 @@
       var script = $('script[src^="/kfics-overwrite-visual.js"]');
       if (!script) {
         script = document.createElement("script");
-        script.src = "/kfics-overwrite-visual.js?v=20261212-helper-v6";
+        script.src = "/kfics-overwrite-visual.js?v=20261212-helper-v7";
         script.onerror = function () {
           if (!startEditor) return;
           try { window.sessionStorage.removeItem("kfics.overwrite.inline"); } catch (ignore) {}

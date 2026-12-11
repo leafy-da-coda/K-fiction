@@ -350,7 +350,7 @@
     window.setTimeout(function () { retryPageActions(actions, key, attempt + 1); }, 250);
   }
   function runHelperActions(actions) {
-    showConfirm("Run these generated page-code changes for everyone? They only affect ordinary content on this page. RESET removes them.", function () {
+    showConfirm("Apply and save these page changes for everyone? The helper uses Kobo-compatible page edits, not a code snippet. [OVERWRITE] and [RESET] stay protected; RESET removes these saved changes.", function () {
       var marker = "__helper_actions__" + String(new Date().getTime()) + String(Math.floor(Math.random() * 100000));
       saveEdit(marker, "helper_actions", JSON.stringify(actions || []), null, null);
     });
@@ -499,7 +499,7 @@
     var card = node("section", "kfics-overwrite-panel kfics-helper-panel");
     card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", "AI action and code helper");
     card.appendChild(node("h2", "", "[AI HELPER] — Describe what you want"));
-    card.appendChild(node("p", "", "Describe a page change naturally. The helper sends your request and a short outline of visible page text to the AI to find the right elements; form values are excluded. Cloudflare Workers AI is primary; Gemini is the fallback when configured. It can add formatted content, links, and images or edit, hide, remove, and style ordinary page content after you confirm. RESET undoes saved changes; [OVERWRITE] and [RESET] are protected."));
+    card.appendChild(node("p", "", "Describe a change to this current page. After you confirm, the helper saves and applies the page edit for everyone using Kobo-compatible commands; it does not just show code. It sends your request and a short outline of visible page text to the AI to find the right elements; form values are excluded. It edits current-page content and layout, not app source files or new URLs. Cloudflare Workers AI is primary; Gemini is the fallback when configured. RESET undoes saved changes; [OVERWRITE] and [RESET] are protected."));
     var label = node("label", "kfics-overwrite-label", "Your request");
     var field = node("textarea", "kfics-overwrite-textarea"); field.maxLength = 1200; field.placeholder = "Example: Make the page title larger, hide the footer, or add 50 XP to @username"; field.setAttribute("aria-label", "Describe what you want the AI helper to do");
     label.appendChild(field); card.appendChild(label);
@@ -535,12 +535,15 @@
           result.appendChild(list);
         }
         if (body.kind === "clear_page") result.appendChild(button("Clear this page for everyone…", "button button-coral kfics-overwrite-danger", applyHelperClearPage));
-        if (body.kind === "page_actions" && body.actions && body.actions.length) result.appendChild(button("Run these changes for everyone…", "button button-coral kfics-overwrite-danger", function () { runHelperActions(body.actions); }));
+        if (body.kind === "page_actions" && body.actions && body.actions.length) {
+          result.appendChild(node("p", "", "These are ready to be saved as real page edits for everyone. Nothing changes until you confirm."));
+          result.appendChild(button("Apply and save changes for everyone…", "button button-coral kfics-overwrite-danger", function () { runHelperActions(body.actions); }));
+        }
         if (body.warning) result.appendChild(node("p", "kfics-helper-warning", String(body.warning)));
-        if (body.code) {
-          result.appendChild(node("h3", "", body.kind === "page_actions" ? "Generated page code" : "Code suggestion — not executed"));
+        if (body.code && body.kind === "code_request") {
+          result.appendChild(node("h3", "", "Code suggestion — not executed"));
           var code = node("pre", "kfics-helper-code"); code.appendChild(node("code", "", String(body.code))); result.appendChild(code);
-          result.appendChild(node("p", "", body.kind === "page_actions" ? "This uses Kobo-compatible page-edit commands, not unrestricted JavaScript or account access." : "Review the code and target carefully before using it."));
+          result.appendChild(node("p", "", "This is only an example. The helper applies page changes through its saved edit controls when you ask for a website change."));
         }
         run.disabled = false; run.textContent = "Ask the AI helper";
       };
