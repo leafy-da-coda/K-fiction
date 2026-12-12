@@ -419,3 +419,21 @@ describe("purchased local clock", () => {
     expect(timers[1].delay).toBe(60000);
   });
 });
+
+describe("Kobo image upload compatibility", () => {
+  it("infers a supported MIME type from the filename when the picker omits it", async () => {
+    const requests = [];
+    const window = {
+      __KFICS_CONFIG__: { url: "https://example.supabase.co", key: "public-key" },
+      localStorage: { getItem() { return JSON.stringify({ access_token: "token", user: { id: "user-1" } }); } },
+      Math,
+      fetch(url, options) { requests.push([url, options]); return Promise.resolve({ ok: true, text: () => Promise.resolve("") }); }
+    };
+    const source = readFileSync(new URL("../public/kfics-book-tools.js", import.meta.url), "utf8");
+    runInNewContext(source, { window, document: {}, Promise, Math });
+    await window.KficsBookTools.uploadImage({ name: "my-avatar.JPG", type: "", size: 12 }, "avatars");
+    expect(requests).toHaveLength(1);
+    expect(requests[0][0]).toMatch(/\/user-1\/avatars\/[^/]+\.jpg$/);
+    expect(requests[0][1].headers["Content-Type"]).toBe("image/jpeg");
+  });
+});
