@@ -172,6 +172,26 @@ describe("Cube Dash account link proxy", () => {
     expect(result.body.notifications[0].text).toBe("Hey @Test Player, check this!");
   });
 
+  it("proxies CubeDash image searches and only returns public HTTPS image URLs", async () => {
+    let imageUrl = "https://i.pinimg.com/originals/example.jpg";
+    const upstream = vi.fn(async (url, options) => {
+      expect(String(url)).toBe("https://cubedahs.pages.dev/api/imgsearch");
+      expect(JSON.parse(options.body)).toEqual({ p_session_token: "mock-session", q: "X-Tale" });
+      return Response.json({ ok: true, url: imageUrl, title: "X-Tale artwork" });
+    });
+    vi.stubGlobal("fetch", upstream);
+
+    const result = await post({ action: "image_search", session_token: "mock-session", q: "X-Tale" });
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual({ ok: true, url: imageUrl, title: "X-Tale artwork" });
+
+    imageUrl = "javascript:alert(1)";
+    const unsafe = await post({ action: "image_search", session_token: "mock-session", q: "X-Tale" });
+    expect(unsafe.status).toBe(200);
+    expect(unsafe.body.ok).toBe(false);
+    expect(unsafe.body.message).toContain("No image found");
+  });
+
   it("keeps the original password when forwarding a legacy bcrypt verifier", async () => {
     const legacyHash = "$2b$12$" + ".".repeat(53);
     const upstream = vi.fn(async () => Response.json([{ ok: true, session_token: "mock-session", display_name: "TestPlayer" }]));
@@ -233,7 +253,9 @@ describe("Cube Dash Kobo compatibility", () => {
           ? (linkAttempts++ === 0
             ? { needs_bcrypt: true, salt: "$2b$12$abcdefghijklmnopqrstuv" }
             : { session_token: "mock-session", display_name: "TestPlayer", linked_at: "2026-12-12T15:00:00.000Z" })
-          : { notifications: [], after: payload.after });
+          : payload.action === "image_search"
+            ? { ok: true, url: "https://i.pinimg.com/originals/test.jpg", title: "CubeDash result" }
+            : { notifications: [], after: payload.after });
       }
       this.readyState = 4;
       this.onreadystatechange();
@@ -262,6 +284,11 @@ describe("Cube Dash Kobo compatibility", () => {
     expect(nodes["[data-cubedash-status]"].textContent).toContain("Could not check Cube Dash pings");
     expect(requests.length).toBe(4);
     requests.forEach((request) => expect(request.timeout).toBe(25000));
+    let imageResult = null;
+    window.KficsCubeDash.imageSearch("X-Tale", function (result) { imageResult = result; }, function (error) { throw error; });
+    expect(sent[4].payload).toEqual({ action: "image_search", session_token: "mock-session", q: "X-Tale" });
+    expect(imageResult.url).toBe("https://i.pinimg.com/originals/test.jpg");
+    expect(requests.length).toBe(5);
     expect(source).not.toMatch(/\bfetch\b|\bPromise\b/);
   });
 
@@ -269,7 +296,7 @@ describe("Cube Dash Kobo compatibility", () => {
     const htmlFiles = readdirSync(new URL("../", import.meta.url)).filter((file) => file.endsWith(".html"));
     const pages = htmlFiles.filter((file) => readFileSync(new URL("../" + file, import.meta.url), "utf8").includes("kfics-cubedash.js"));
     expect(pages.length).toBeGreaterThan(0);
-    pages.forEach((file) => expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-cubedash.js?v=20261212-cubedash-bg-poll-v3"));
+    pages.forEach((file) => expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-cubedash.js?v=20261212-cubedash-image-search-v1"));
   });
 });
 
@@ -284,7 +311,13 @@ describe("RESET and Kobo draft save regressions", () => {
   const repairSql = readFileSync(new URL("../../supabase/20261212032843_kfics_overwrite_xp_reversal_constraint.sql", import.meta.url), "utf8");
   const profileGrantSql = readFileSync(new URL("../../supabase/20261212034500_profiles_self_service_update_grants.sql", import.meta.url), "utf8");
   const version = "20261212-reset-draft-v1";
-  const legacyVersion = "20261212-audit-fix-v2";
+  const legacyVersion = "20261212-cubedash-image-search-v1";
+
+  it("uses linked CubeDash search for cover images rather than the narrow Wikimedia-only query", () => {
+    expect(legacy).toContain("window.KficsCubeDash.imageSearch(term, function (data)");
+    expect(legacy).not.toContain("commons.wikimedia.org/w/api.php");
+    expect(legacy).toContain("Check the original source and usage rights before publishing");
+  });
 
   it("requires the current RESET visual API instead of reusing an outdated loaded script", () => {
     expect(legacy).toContain('var visualVersion = "' + version + '"');

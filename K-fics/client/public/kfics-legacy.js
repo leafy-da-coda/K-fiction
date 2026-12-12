@@ -790,52 +790,38 @@
     if (coverFont) coverFont.onchange = renderCoverPreview;
     if (form.elements.title) form.elements.title.oninput = renderCoverPreview;
     if (coverFile && coverFile.parentNode) {
-      var coverSearch = document.createElement("div"), coverSearchInput = document.createElement("input"), coverSearchButton = document.createElement("button"), coverSearchStatus = document.createElement("p"), coverSearchResults = document.createElement("div");
-      coverSearch.className = "cover-online-search"; coverSearchInput.type = "search"; coverSearchInput.maxLength = 100; coverSearchInput.placeholder = "Search pictures for your cover"; coverSearchInput.setAttribute("aria-label", "Search openly licensed cover images");
-      coverSearchButton.type = "button"; coverSearchButton.className = "button button-outline button-small"; coverSearchButton.textContent = "Search online pictures";
+      var coverSearch = document.createElement("div"), coverSearchInput = document.createElement("input"), coverSearchButton = document.createElement("button"), coverSearchStatus = document.createElement("p"), coverSearchResults = document.createElement("div"), coverSearchNote = document.createElement("p");
+      coverSearch.className = "cover-online-search"; coverSearchInput.type = "search"; coverSearchInput.maxLength = 120; coverSearchInput.placeholder = "Search for a cover picture"; coverSearchInput.setAttribute("aria-label", "Search Cube Dash image sources");
+      coverSearchButton.type = "button"; coverSearchButton.className = "button button-outline button-small"; coverSearchButton.textContent = "Search image sources";
       coverSearchStatus.className = "cover-editor-status"; coverSearchStatus.setAttribute("role", "status"); coverSearchResults.className = "cover-search-results";
-      coverSearch.appendChild(coverSearchInput); coverSearch.appendChild(coverSearchButton); coverSearch.appendChild(coverSearchStatus); coverSearch.appendChild(coverSearchResults); coverFile.parentNode.appendChild(coverSearch);
+      coverSearchNote.className = "cover-editor-status"; coverSearchNote.textContent = "Search uses your linked Cube Dash account and can return images from third-party sites. Check the original source and usage rights before publishing; the image stays hosted by its source.";
+      coverSearch.appendChild(coverSearchInput); coverSearch.appendChild(coverSearchButton); coverSearch.appendChild(coverSearchStatus); coverSearch.appendChild(coverSearchResults); coverSearch.appendChild(coverSearchNote); coverFile.parentNode.appendChild(coverSearch);
       coverSearchButton.onclick = function () {
         var term = String(coverSearchInput.value || "").replace(/^\s+|\s+$/g, "");
-        if (!term) { coverSearchStatus.textContent = "Type a subject to search."; return; }
-        coverSearchButton.disabled = true; coverSearchStatus.textContent = "Searching free-to-use Wikimedia Commons pictures…"; coverSearchResults.textContent = "";
-        var searchRequest = new XMLHttpRequest();
-        searchRequest.open("GET", "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=" + encodeURIComponent(term) + "&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=480&origin=*", true);
-        searchRequest.setRequestHeader("Accept", "application/json");
-        searchRequest.onreadystatechange = function () {
-          if (searchRequest.readyState !== 4) return;
-          if (searchRequest.status < 200 || searchRequest.status >= 300) { coverSearchStatus.textContent = "Online image search is temporarily unavailable."; coverSearchButton.disabled = false; return; }
-          try {
-          var data = JSON.parse(searchRequest.responseText || "{}");
-          var pages = data && data.query && data.query.pages || {}, rows = [], pageKey; for (pageKey in pages) if (Object.prototype.hasOwnProperty.call(pages, pageKey)) rows.push(pages[pageKey]);
-          rows.sort(function (a, b) { return Number(a.index || 0) - Number(b.index || 0); });
-          var shown = 0, i, item, info, meta, image, source, licenseUrl, licenseName, creatorName, choice, thumb, title, artistBox, licenseBox;
-          coverSearchResults.textContent = "";
-          for (i = 0; i < rows.length && shown < 8; i++) {
-            item = rows[i]; info = item.imageinfo && item.imageinfo[0]; meta = info && info.extmetadata || {}; if (!info) continue;
-            image = safeCoverRemote(info.thumburl || info.url); source = safeCoverRemote(info.descriptionurl);
-            creatorName = String(meta.Artist && meta.Artist.value || "Creator not listed").replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/\s+/g, " ").trim().substring(0, 120);
-            licenseName = String(meta.LicenseShortName && meta.LicenseShortName.value || meta.UsageTerms && meta.UsageTerms.value || "Free license").replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim().substring(0, 100);
-            licenseUrl = safeCoverRemote(meta.LicenseUrl && meta.LicenseUrl.value || source);
-            if (!image || !source || !licenseUrl || !/\.wikimedia\.org$/i.test(remoteHost(image)) || !/\.wikimedia\.org$/i.test(remoteHost(source))) continue;
-            choice = document.createElement("button"); choice.type = "button"; choice.className = "cover-search-choice"; choice.setAttribute("aria-label", "Use image: " + String(item.title || "Free-to-use image").substring(5, 105));
-            thumb = document.createElement("img"); thumb.src = image; thumb.alt = ""; thumb.loading = "lazy"; choice.appendChild(thumb);
-            title = document.createElement("span"); title.textContent = String(item.title || "Free-to-use image").replace(/^File:/, "").substring(0, 100); choice.appendChild(title);
-            var author = document.createElement("small"); author.textContent = creatorName + " · " + licenseName; choice.appendChild(author);
-            choice.onclick = (function (pic, landing, licenseLink, creatorName, licenseName, version) { return function () {
-              var credited = pic + "#kfics-credit=" + encodeURIComponent(JSON.stringify({ source: landing, license_url: licenseLink, creator: creatorName, license: licenseName + (version ? " " + version : "") }));
-              coverPath = credited; pendingCoverFile = null; editorDirty = true; if (coverObjectUrl) { window.URL.revokeObjectURL(coverObjectUrl); coverObjectUrl = ""; } if (coverFile) coverFile.value = "";
-              coverSearchStatus.textContent = "Image selected. Its artist, license, and source credit will travel with the public cover."; if (coverStatus) coverStatus.textContent = "Openly licensed image selected."; renderCoverPreview();
-            }; }(image, source, licenseUrl, creatorName, licenseName, String(meta.LicenseVersion && meta.LicenseVersion.value || "")));
-            coverSearchResults.appendChild(choice); shown++;
-          }
-          if (!shown) coverSearchStatus.textContent = "No free-to-use matches with clear license information found. Try another search.";
-          else coverSearchStatus.textContent = "Choose a picture. Wikimedia Commons source, creator, and license credit are kept with the cover.";
-          } catch (searchError) { coverSearchStatus.textContent = "Image search results could not be read. Try again."; }
+        if (term.length < 2) { coverSearchStatus.textContent = "Type at least 2 characters to search."; return; }
+        if (!window.KficsCubeDash || typeof window.KficsCubeDash.imageSearch !== "function") { coverSearchStatus.textContent = "Cube Dash image search is unavailable. Reload the page and try again."; return; }
+        coverSearchButton.disabled = true; coverSearchStatus.textContent = "Searching Cube Dash image sources…"; coverSearchResults.textContent = "";
+        window.KficsCubeDash.imageSearch(term, function (data) {
           coverSearchButton.disabled = false;
-        };
-        searchRequest.onerror = function () { coverSearchStatus.textContent = "Image search could not connect. Check your connection and try again."; coverSearchButton.disabled = false; };
-        try { searchRequest.send(null); } catch (searchError) { coverSearchStatus.textContent = "Image search could not start in this browser."; coverSearchButton.disabled = false; }
+          var image = safeCoverRemote(data && data.url);
+          if (!data || data.ok !== true || !image) { coverSearchStatus.textContent = data && data.message || "No image found for \"" + term + "\". Try another phrase, such as X-Tale Undertale or XGaster."; return; }
+          var titleText = String(data.title || term).replace(/[\u0000-\u001f]/g, " ").substring(0, 120), choice = document.createElement("button"), thumb = document.createElement("img"), title = document.createElement("span"), sourceNote = document.createElement("small"), sourceLink = document.createElement("a");
+          choice.type = "button"; choice.className = "cover-search-choice"; choice.setAttribute("aria-label", "Use image: " + titleText);
+          thumb.src = image; thumb.alt = ""; thumb.loading = "lazy"; choice.appendChild(thumb);
+          title.textContent = titleText; choice.appendChild(title);
+          sourceNote.textContent = "Found via Cube Dash · verify source and rights"; choice.appendChild(sourceNote);
+          choice.onclick = function () {
+            var credited = image.split("#")[0] + "#kfics-credit=" + encodeURIComponent(JSON.stringify({ source: image.split("#")[0], license_url: image.split("#")[0], creator: "Creator not listed · Cube Dash search", license: "Check source rights before use" }));
+            coverPath = credited; pendingCoverFile = null; editorDirty = true; if (coverObjectUrl) { window.URL.revokeObjectURL(coverObjectUrl); coverObjectUrl = ""; } if (coverFile) coverFile.value = "";
+            coverSearchStatus.textContent = "Image selected. Its source link is saved with the cover; confirm you have permission to use it."; if (coverStatus) coverStatus.textContent = "Cube Dash image selected; source rights need checking."; renderCoverPreview();
+          };
+          sourceLink.href = image; sourceLink.className = "cover-image-source"; sourceLink.textContent = "Open source image"; sourceLink.setAttribute("target", "_blank"); sourceLink.setAttribute("rel", "noopener noreferrer");
+          coverSearchResults.appendChild(choice); coverSearchResults.appendChild(sourceLink);
+          coverSearchStatus.textContent = "One result found. Check the source and usage rights before publishing.";
+        }, function (error) {
+          coverSearchButton.disabled = false;
+          coverSearchStatus.textContent = error && error.message || "Cube Dash image search failed. Try again.";
+        });
       };
     }
     if (coverFile) coverFile.onchange = function () {

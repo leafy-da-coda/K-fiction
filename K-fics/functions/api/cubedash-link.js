@@ -34,6 +34,14 @@ function mentionPattern(value) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*");
   return new RegExp("(^|[^A-Za-z0-9_])@" + escaped + "(?![A-Za-z0-9_])", "i");
 }
+function safePublicImageUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password || !host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.indexOf(":") >= 0 || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return "";
+    return url.href;
+  } catch (ignore) { return ""; }
+}
 
 export async function onRequestPost({ request }) {
   const origin = request.headers.get("Origin");
@@ -60,6 +68,26 @@ export async function onRequestPost({ request }) {
       return json(401, { error: row && typeof row.message === "string" ? row.message.slice(0, 180) : "Cube Dash could not sign you in. Check the name and password." });
     }
     return json(200, { session_token: row.session_token, display_name: String(row.display_name || row.name || name).slice(0, 24), linked_at: new Date().toISOString() });
+  }
+
+  if (body.action === "image_search") {
+    const token = typeof body.session_token === "string" ? body.session_token : "";
+    const query = typeof body.q === "string" ? body.q.trim() : "";
+    if (!token || token.length > 2000 || query.length < 2 || query.length > 120 || /[\u0000-\u001f]/.test(query)) return json(400, { error: "Invalid image search request." });
+    let response, data = null;
+    try {
+      response = await fetch("https://cubedahs.pages.dev/api/imgsearch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ p_session_token: token, q: query })
+      });
+      try { data = await response.json(); } catch (ignore) {}
+    } catch (error) { return json(502, { error: "Could not reach Cube Dash image search." }); }
+    if (response.status === 401 || response.status === 403) return json(401, { error: "Your Cube Dash link expired. Relink the account on your Profile page." });
+    if (!response.ok) return json(502, { error: "Cube Dash image search is temporarily unavailable." });
+    const imageUrl = safePublicImageUrl(data && data.url);
+    if (!data || data.ok !== true || !imageUrl) return json(200, { ok: false, message: "No image found for \"" + query.slice(0, 100) + "\"." });
+    return json(200, { ok: true, url: imageUrl, title: String(data.title || query).replace(/[<>\u0000-\u001f]/g, " ").slice(0, 120) });
   }
 
   if (body.action === "poll") {

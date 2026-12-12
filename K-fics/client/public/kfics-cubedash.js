@@ -134,7 +134,16 @@
       busy = false;
     });
   }
-  window.KficsCubeDash = { mountProfile: mountProfile, poll: poll };
+  function imageSearch(query, success, failure) {
+    var linked = read(), term = String(query || "").replace(/^\s+|\s+$/g, "");
+    if (term.length < 2 || term.length > 120) { if (failure) failure(new Error("Enter 2–120 characters to search.")); return; }
+    if (!linked || !linked.session_token) { if (failure) failure(new Error("Link your Cube Dash account on the Profile page to search pictures.")); return; }
+    post({ action: "image_search", session_token: linked.session_token, q: term }, success || function () {}, function (error) {
+      if (/link expired|sign in|session|invalid|expired/i.test(error && error.message || "")) { clear(); updateProfileUi(); }
+      if (failure) failure(error);
+    });
+  }
+  window.KficsCubeDash = { mountProfile: mountProfile, poll: poll, imageSearch: imageSearch };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { mountProfile(); poll(); }); else { mountProfile(); poll(); }
   window.setInterval(poll, 10000);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") poll(); });
