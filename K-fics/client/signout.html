@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf8f2">
   <title>Sign out? — K-fics</title>
   <link rel="stylesheet" href="/src/index.css">
-</head>
+<link rel="stylesheet" href="/kfics-orbitchat.css?v=20261212-owner-global-v1"></head>
 <body class="static-page">
   <div class="app-frame">
     <header class="topbar">
@@ -25,7 +25,7 @@
     </main>
     <footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
   </div>
-  <script>
+  <script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script><script>
     (function () {
       "use strict";
       var match = /(?:^|&)returnTo=([^&]*)/.exec(window.location.search.replace(/^\?/, ""));
@@ -41,5 +41,5 @@
       cancel.addEventListener("click", function () { window.location.replace(returnTo); });
     }());
   </script>
-</body>
+<script src="/kfics-orbitchat.js?v=20261212-owner-global-v1"></script></body>
 </html>
