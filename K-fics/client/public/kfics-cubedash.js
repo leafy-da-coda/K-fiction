@@ -143,7 +143,28 @@
       if (failure) failure(error);
     });
   }
-  window.KficsCubeDash = { mountProfile: mountProfile, poll: poll, imageSearch: imageSearch };
+  function imageSearchMany(query, success, failure) {
+    var term = String(query || "").replace(/^\s+|\s+$/g, ""), queries, results = [], seen = Object.create(null), index = 0, lastError = null;
+    if (term.length < 2 || term.length > 120) { if (failure) failure(new Error("Enter 2–120 characters to search.")); return; }
+    function variant(suffix) { return term.substring(0, Math.max(0, 120 - suffix.length)) + suffix; }
+    queries = [term, variant(" fanart"), variant(" artwork")];
+    function next() {
+      if (index >= queries.length || results.length >= 3) {
+        if (results.length) { if (success) success({ ok: true, results: results }); }
+        else if (failure) failure(lastError || new Error("No image found. Try another phrase."));
+        return;
+      }
+      var searchTerm = queries[index++];
+      imageSearch(searchTerm, function (data) {
+        var url = data && data.ok === true && typeof data.url === "string" ? data.url : "";
+        if (url && !seen[url]) { seen[url] = true; results.push({ url: url, title: String(data.title || searchTerm).substring(0, 120) }); }
+        else if (data && data.message && !lastError) lastError = new Error(data.message);
+        next();
+      }, function (error) { if (!lastError) lastError = error; next(); });
+    }
+    next();
+  }
+  window.KficsCubeDash = { mountProfile: mountProfile, poll: poll, imageSearch: imageSearch, imageSearchMany: imageSearchMany };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { mountProfile(); poll(); }); else { mountProfile(); poll(); }
   window.setInterval(poll, 10000);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") poll(); });

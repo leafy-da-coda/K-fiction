@@ -254,7 +254,7 @@ describe("Cube Dash Kobo compatibility", () => {
             ? { needs_bcrypt: true, salt: "$2b$12$abcdefghijklmnopqrstuv" }
             : { session_token: "mock-session", display_name: "TestPlayer", linked_at: "2026-12-12T15:00:00.000Z" })
           : payload.action === "image_search"
-            ? { ok: true, url: "https://i.pinimg.com/originals/test.jpg", title: "CubeDash result" }
+            ? { ok: true, url: payload.q === "X-Tale" ? "https://i.pinimg.com/originals/test.jpg" : "https://i.pinimg.com/originals/" + encodeURIComponent(payload.q) + ".jpg", title: "CubeDash result" }
             : { notifications: [], after: payload.after });
       }
       this.readyState = 4;
@@ -289,6 +289,12 @@ describe("Cube Dash Kobo compatibility", () => {
     expect(sent[4].payload).toEqual({ action: "image_search", session_token: "mock-session", q: "X-Tale" });
     expect(imageResult.url).toBe("https://i.pinimg.com/originals/test.jpg");
     expect(requests.length).toBe(5);
+    let imageResults = null;
+    window.KficsCubeDash.imageSearchMany("X-Tale", function (result) { imageResults = result; }, function (error) { throw error; });
+    expect(sent.slice(5).map((request) => request.payload.q)).toEqual(["X-Tale", "X-Tale fanart", "X-Tale artwork"]);
+    expect(imageResults.results).toHaveLength(3);
+    expect(new Set(imageResults.results.map((result) => result.url)).size).toBe(3);
+    expect(requests.length).toBe(8);
     expect(source).not.toMatch(/\bfetch\b|\bPromise\b/);
   });
 
@@ -296,7 +302,7 @@ describe("Cube Dash Kobo compatibility", () => {
     const htmlFiles = readdirSync(new URL("../", import.meta.url)).filter((file) => file.endsWith(".html"));
     const pages = htmlFiles.filter((file) => readFileSync(new URL("../" + file, import.meta.url), "utf8").includes("kfics-cubedash.js"));
     expect(pages.length).toBeGreaterThan(0);
-    pages.forEach((file) => expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-cubedash.js?v=20261212-cubedash-image-search-v1"));
+    pages.forEach((file) => expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-cubedash.js?v=20261212-cubedash-multi-result-v1"));
   });
 });
 
@@ -311,10 +317,11 @@ describe("RESET and Kobo draft save regressions", () => {
   const repairSql = readFileSync(new URL("../../supabase/20261212032843_kfics_overwrite_xp_reversal_constraint.sql", import.meta.url), "utf8");
   const profileGrantSql = readFileSync(new URL("../../supabase/20261212034500_profiles_self_service_update_grants.sql", import.meta.url), "utf8");
   const version = "20261212-reset-draft-v1";
-  const legacyVersion = "20261212-cubedash-image-search-v1";
+  const legacyVersion = "20261212-cubedash-multi-result-v1";
 
   it("uses linked CubeDash search for cover images rather than the narrow Wikimedia-only query", () => {
-    expect(legacy).toContain("window.KficsCubeDash.imageSearch(term, function (data)");
+    expect(legacy).toContain("window.KficsCubeDash.imageSearchMany(term, function (data)");
+    expect(legacy).toContain("distinct result");
     expect(legacy).not.toContain("commons.wikimedia.org/w/api.php");
     expect(legacy).toContain("Check the original source and usage rights before publishing");
   });

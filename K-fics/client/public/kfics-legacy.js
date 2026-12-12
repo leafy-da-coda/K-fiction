@@ -799,25 +799,28 @@
       coverSearchButton.onclick = function () {
         var term = String(coverSearchInput.value || "").replace(/^\s+|\s+$/g, "");
         if (term.length < 2) { coverSearchStatus.textContent = "Type at least 2 characters to search."; return; }
-        if (!window.KficsCubeDash || typeof window.KficsCubeDash.imageSearch !== "function") { coverSearchStatus.textContent = "Cube Dash image search is unavailable. Reload the page and try again."; return; }
-        coverSearchButton.disabled = true; coverSearchStatus.textContent = "Searching Cube Dash image sources…"; coverSearchResults.textContent = "";
-        window.KficsCubeDash.imageSearch(term, function (data) {
+        if (!window.KficsCubeDash || typeof window.KficsCubeDash.imageSearchMany !== "function") { coverSearchStatus.textContent = "Cube Dash image search is unavailable. Reload the page and try again."; return; }
+        coverSearchButton.disabled = true; coverSearchStatus.textContent = "Searching Cube Dash for several matches…"; coverSearchResults.textContent = "";
+        window.KficsCubeDash.imageSearchMany(term, function (data) {
           coverSearchButton.disabled = false;
-          var image = safeCoverRemote(data && data.url);
-          if (!data || data.ok !== true || !image) { coverSearchStatus.textContent = data && data.message || "No image found for \"" + term + "\". Try another phrase, such as X-Tale Undertale or XGaster."; return; }
-          var titleText = String(data.title || term).replace(/[\u0000-\u001f]/g, " ").substring(0, 120), choice = document.createElement("button"), thumb = document.createElement("img"), title = document.createElement("span"), sourceNote = document.createElement("small"), sourceLink = document.createElement("a");
-          choice.type = "button"; choice.className = "cover-search-choice"; choice.setAttribute("aria-label", "Use image: " + titleText);
-          thumb.src = image; thumb.alt = ""; thumb.loading = "lazy"; choice.appendChild(thumb);
-          title.textContent = titleText; choice.appendChild(title);
-          sourceNote.textContent = "Found via Cube Dash · verify source and rights"; choice.appendChild(sourceNote);
-          choice.onclick = function () {
-            var credited = image.split("#")[0] + "#kfics-credit=" + encodeURIComponent(JSON.stringify({ source: image.split("#")[0], license_url: image.split("#")[0], creator: "Creator not listed · Cube Dash search", license: "Check source rights before use" }));
-            coverPath = credited; pendingCoverFile = null; editorDirty = true; if (coverObjectUrl) { window.URL.revokeObjectURL(coverObjectUrl); coverObjectUrl = ""; } if (coverFile) coverFile.value = "";
-            coverSearchStatus.textContent = "Image selected. Its source link is saved with the cover; confirm you have permission to use it."; if (coverStatus) coverStatus.textContent = "Cube Dash image selected; source rights need checking."; renderCoverPreview();
-          };
-          sourceLink.href = image; sourceLink.className = "cover-image-source"; sourceLink.textContent = "Open source image"; sourceLink.setAttribute("target", "_blank"); sourceLink.setAttribute("rel", "noopener noreferrer");
-          coverSearchResults.appendChild(choice); coverSearchResults.appendChild(sourceLink);
-          coverSearchStatus.textContent = "One result found. Check the source and usage rights before publishing.";
+          var results = data && Array.isArray(data.results) ? data.results : [], shown = 0;
+          results.forEach(function (result) {
+            var image = safeCoverRemote(result && result.url);
+            if (!image) return;
+            var titleText = String(result.title || term).replace(/[\u0000-\u001f]/g, " ").substring(0, 120), choice = document.createElement("button"), thumb = document.createElement("img"), title = document.createElement("span"), sourceNote = document.createElement("small"), sourceLink = document.createElement("a");
+            choice.type = "button"; choice.className = "cover-search-choice"; choice.setAttribute("aria-label", "Use image: " + titleText);
+            thumb.src = image; thumb.alt = ""; thumb.loading = "lazy"; choice.appendChild(thumb);
+            title.textContent = titleText; choice.appendChild(title);
+            sourceNote.textContent = "Found via Cube Dash · verify source and rights"; choice.appendChild(sourceNote);
+            choice.onclick = function () {
+              var credited = image.split("#")[0] + "#kfics-credit=" + encodeURIComponent(JSON.stringify({ source: image.split("#")[0], license_url: image.split("#")[0], creator: "Creator not listed · Cube Dash search", license: "Check source rights before use" }));
+              coverPath = credited; pendingCoverFile = null; editorDirty = true; if (coverObjectUrl) { window.URL.revokeObjectURL(coverObjectUrl); coverObjectUrl = ""; } if (coverFile) coverFile.value = "";
+              coverSearchStatus.textContent = "Image selected. Its source link is saved with the cover; confirm you have permission to use it."; if (coverStatus) coverStatus.textContent = "Cube Dash image selected; source rights need checking."; renderCoverPreview();
+            };
+            sourceLink.href = image; sourceLink.className = "cover-image-source"; sourceLink.textContent = "Open source image"; sourceLink.setAttribute("target", "_blank"); sourceLink.setAttribute("rel", "noopener noreferrer");
+            coverSearchResults.appendChild(choice); coverSearchResults.appendChild(sourceLink); shown += 1;
+          });
+          coverSearchStatus.textContent = shown ? shown + " distinct result" + (shown === 1 ? "" : "s") + " found. Check source and usage rights before publishing." : "No image found for \"" + term + "\". Try another phrase, such as X-Tale Undertale or XGaster.";
         }, function (error) {
           coverSearchButton.disabled = false;
           coverSearchStatus.textContent = error && error.message || "Cube Dash image search failed. Try again.";
