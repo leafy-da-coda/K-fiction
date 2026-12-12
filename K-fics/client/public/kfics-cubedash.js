@@ -99,8 +99,8 @@
         status.textContent = "Linked as " + data.display_name + ". Pings are checked every 10 seconds on this device."; updateProfileUi(); poll(); button.disabled = false;
       }
       function requestLink(hash) {
-        var payload = { action: "link", display_name: accountName };
-        if (hash) payload.legacy_hash = hash; else payload.password = enteredPassword;
+        var payload = { action: "link", display_name: accountName, password: enteredPassword };
+        if (hash) payload.legacy_hash = hash;
         post(payload, function (data) {
           if (data.needs_bcrypt && data.salt && !hash) {
             status.textContent = "Verifying existing Cube Dash account…";

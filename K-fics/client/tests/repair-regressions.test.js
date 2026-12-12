@@ -139,6 +139,19 @@ describe("Cube Dash account link proxy", () => {
     expect(polled.body.notifications).toHaveLength(1);
     expect(polled.body.notifications[0].text).toBe("hello @testplayer");
   });
+
+  it("keeps the original password when forwarding a legacy bcrypt verifier", async () => {
+    const legacyHash = "$2b$12$" + ".".repeat(53);
+    const upstream = vi.fn(async () => Response.json([{ ok: true, session_token: "mock-session", display_name: "TestPlayer" }]));
+    vi.stubGlobal("fetch", upstream);
+
+    const result = await post({ action: "link", display_name: "TestPlayer", password: "12345678", legacy_hash: legacyHash });
+
+    expect(result.status).toBe(200);
+    expect(JSON.parse(upstream.mock.calls[0][1].body)).toEqual({
+      p_display_name: "TestPlayer", p_password: "12345678", p_legacy_hash: legacyHash
+    });
+  });
 });
 
 describe("Cube Dash Kobo compatibility", () => {
@@ -165,6 +178,7 @@ describe("Cube Dash Kobo compatibility", () => {
     const saved = {};
     const sent = [];
     const requests = [];
+    let linkAttempts = 0;
     const document = {
       readyState: "complete", visibilityState: "visible", body: { contains() { return false; }, appendChild() {} }, head: { appendChild() {} },
       querySelector(selector) { return nodes[selector] || null; },
@@ -179,12 +193,18 @@ describe("Cube Dash Kobo compatibility", () => {
       sent.push({ method: this.method, url: this.url, header: this.header, payload });
       this.status = 200;
       this.responseText = JSON.stringify(payload.action === "link"
-        ? { session_token: "mock-session", display_name: "TestPlayer", linked_at: "2026-12-12T15:00:00.000Z" }
+        ? (linkAttempts++ === 0
+          ? { needs_bcrypt: true, salt: "$2b$12$abcdefghijklmnopqrstuv" }
+          : { session_token: "mock-session", display_name: "TestPlayer", linked_at: "2026-12-12T15:00:00.000Z" })
         : { notifications: [], after: payload.after });
       this.readyState = 4;
       this.onreadystatechange();
     };
-    const window = { KFICS: { getSession() { return { user: { id: "mock-user" } }; } }, setInterval() {}, setTimeout() { return 1; }, clearTimeout() {} };
+    const window = {
+      KFICS: { getSession() { return { user: { id: "mock-user" } }; } },
+      dcodeIO: { bcrypt: { hash(password, salt, callback) { callback(null, "$2b$12$" + ".".repeat(53)); } } },
+      setInterval() {}, setTimeout() { return 1; }, clearTimeout() {}
+    };
     runInNewContext(source, {
       window, document, XMLHttpRequest: XMLHttpRequestMock, Promise: undefined, fetch: undefined,
       localStorage: { getItem(key) { return saved[key] || null; }, setItem(key, value) { saved[key] = value; }, removeItem(key) { delete saved[key]; } },
@@ -193,12 +213,13 @@ describe("Cube Dash Kobo compatibility", () => {
     nodes["[data-cubedash-link-button]"].onclick();
     expect(sent[0].url).toBe("/api/cubedash-link");
     expect(sent[0].payload).toEqual({ action: "link", display_name: "TestPlayer", password: "mock-password" });
+    expect(sent[1].payload).toEqual({ action: "link", display_name: "TestPlayer", password: "mock-password", legacy_hash: "$2b$12$" + ".".repeat(53) });
     expect(nodes["[data-cubedash-status]"].textContent).toContain("Linked as TestPlayer");
     expect(nodes["[data-cubedash-password]"].value).toBe("");
     expect(nodes["[data-cubedash-form]"].style.display).toBe("none");
     expect(JSON.parse(saved["kfics-cubedash-link-v1:mock-user"]).session_token).toBe("mock-session");
     expect(sent.some((request) => request.payload.action === "poll")).toBe(true);
-    expect(requests.length).toBe(2);
+    expect(requests.length).toBe(3);
     requests.forEach((request) => expect(request.timeout).toBe(25000));
     expect(source).not.toMatch(/\bfetch\b|\bPromise\b/);
   });
@@ -207,7 +228,7 @@ describe("Cube Dash Kobo compatibility", () => {
     const htmlFiles = readdirSync(new URL("../", import.meta.url)).filter((file) => file.endsWith(".html"));
     const pages = htmlFiles.filter((file) => readFileSync(new URL("../" + file, import.meta.url), "utf8").includes("kfics-cubedash.js"));
     expect(pages.length).toBeGreaterThan(0);
-    pages.forEach((file) => expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-cubedash.js?v=20261212-cubedash-xhr-v1"));
+    pages.forEach((file) => expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-cubedash.js?v=20261212-cubedash-legacy-pass-v2"));
   });
 });
 

@@ -45,7 +45,11 @@ export async function onRequestPost({ request }) {
     const legacyHash = typeof body.legacy_hash === "string" ? body.legacy_hash : "";
     if (!name || name.length > 24 || /[\u0000-\u001f]/.test(name) || (!password && !legacyHash) || password.length > 200) return json(400, { error: "Use a Cube Dash display name of 1–24 characters and enter your password." });
     if (legacyHash && (legacyHash.length > 100 || !/^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$/.test(legacyHash))) return json(400, { error: "Invalid Cube Dash password verification." });
-    const result = await rpc("cube_dash_login_or_create", legacyHash ? { p_display_name: name, p_password: "", p_legacy_hash: legacyHash } : { p_display_name: name, p_password: password });
+    const credentials = { p_display_name: name, p_password: password };
+    // CubeDash's own client retains p_password when it retries legacy bcrypt accounts.
+    // The RPC checks the password length before it consumes p_legacy_hash.
+    if (legacyHash) credentials.p_legacy_hash = legacyHash;
+    const result = await rpc("cube_dash_login_or_create", credentials);
     const row = rowOf(result.data);
     if (result.ok && row && row.need_bcrypt && typeof row.salt === "string" && row.salt.length <= 100 && !legacyHash) return json(200, { needs_bcrypt: true, salt: row.salt });
     if (!result.ok || !row || row.ok !== true || typeof row.session_token !== "string" || !row.session_token || row.session_token.length > 2000) {
