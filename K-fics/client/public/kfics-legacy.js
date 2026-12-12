@@ -474,8 +474,9 @@
       if (error || !rows || !rows[0]) { showStoryFailure(error ? "Could not load story" : "Story not found", error ? error.message : "This story could not be found."); return; }
       var story = rows[0], author = story.profiles && story.profiles.display_name ? story.profiles.display_name : "";
       wireBookmarkLink(story.id);
-      var toolsSlot = $("[data-book-tools]", root), quizSlot = $("[data-kfics-quiz][data-mode=reader]", root), saveStoryLink = $("[data-save-story]", root);
+      var toolsSlot = $("[data-book-tools]", root), quizSlot = $("[data-kfics-quiz][data-mode=reader]", root), saveStoryLink = $("[data-save-story]", root), commentsLink = $("[data-story-comments-link]", root);
       if (saveStoryLink) saveStoryLink.hidden = story.content_type !== "book";
+      if (commentsLink) { commentsLink.hidden = story.content_type !== "book"; commentsLink.style.display = story.content_type === "book" ? "" : "none"; }
       if (toolsSlot && window.KficsBookTools && story.content_type === "book") { toolsSlot.hidden = false; toolsSlot.textContent = ""; window.KficsBookTools.mountBookTools(toolsSlot, story); }
       else if (toolsSlot) toolsSlot.hidden = true;
       if (quizSlot && story.content_type === "quiz") { quizSlot.hidden = false; quizSlot.setAttribute("data-story-id", String(story.id)); if (window.KFICSQuizzes) window.KFICSQuizzes.mount(quizSlot); }

@@ -54,8 +54,9 @@
     publish.onclick = function () {
       if (!storyId || !saved) { message.textContent = "Save your poll before publishing."; return; }
       publish.disabled = true;
-      K.request("/rest/v1/stories?id=eq." + encodeURIComponent(storyId), "PATCH", { status: "published" }, { Prefer: "return=representation" }, function (error) {
-        publish.disabled = false; if (error) { message.textContent = error.message; return; }
+      rpc("kfics_publish_poll", { p_story_id: Number(storyId) }, function (error, result) {
+        publish.disabled = false;
+        if (error || !result || String(result.status || "").toLowerCase() !== "published") { message.textContent = error ? error.message : "The poll was not confirmed as published. Try again."; return; }
         root.querySelector("[data-poll-status]").textContent = "Published"; message.textContent = "Poll published. Readers can now vote.";
       });
     };
