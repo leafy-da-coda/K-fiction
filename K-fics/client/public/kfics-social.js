@@ -52,7 +52,7 @@
   function rpcError(err) { if (!signedIn()) { showSignIn(); return; } message(err && err.message || "Could not complete that request.", true); }
   function init() {
     var searchForm = document.querySelector("[data-social-search]"), resultBox = document.querySelector("[data-social-results]");
-    var friendsBox = document.querySelector("[data-social-friends]"), draftsBox = document.querySelector("[data-social-my-drafts]"), sharedBox = document.querySelector("[data-social-shared]");
+    var friendsBox = document.querySelector("[data-social-friends]"), draftsBox = document.querySelector("[data-social-my-drafts]"), sharedBox = document.querySelector("[data-social-shared]"), searchSequence = 0;
     if (!signedIn()) {
       showSignIn();
       [searchForm, friendsBox, draftsBox, sharedBox].forEach(function (n) { if (n) n.setAttribute("aria-disabled", "true"); });
@@ -138,12 +138,14 @@
     }
     function refreshAll() { return loadFriends().then(function (friends) { return Promise.all([loadDrafts(friends), loadShared()]); }).then(function () { message("Community updated."); }).catch(rpcError); }
     searchForm.addEventListener("submit", function (event) {
-      event.preventDefault(); var term = String(searchForm.elements.query.value || "").trim(); if (term.length < 2) { message("Enter at least two username characters.", true); return; }
+      event.preventDefault(); var requestSequence = ++searchSequence, term = String(searchForm.elements.query.value || "").trim(); if (term.length < 2) { clear(resultBox); message("Enter at least two username characters.", true); return; }
       clear(resultBox); resultBox.appendChild(el("p", "Searching…", "social-muted"));
       rpc("social_search_users", { p_query: term, p_limit: 20 }).then(function (rows) {
+        if (requestSequence !== searchSequence) return [];
         rows = rows || [];
         return profilesFor(rows.map(function (u) { return u.user_id; })).then(function (profiles) { rows.forEach(function (u) { u.profile = profiles[u.user_id] || { display_name: u.username }; }); return rows; });
       }).then(function (rows) {
+        if (requestSequence !== searchSequence) return;
         clear(resultBox); rows = rows || [];
         if (!rows.length) { resultBox.appendChild(el("p", "No matching usernames found.", "social-empty")); return; }
         rows.forEach(function (u) {
@@ -154,7 +156,7 @@
           add = button("Add friend", function () { add.disabled = true; rpc("social_request_friend", { p_username: u.username }).then(function () { message("Friend request sent to @" + u.username + "."); return refreshAll(); }).catch(function (e) { rpcError(e); add.disabled = false; }); });
           row.appendChild(add); resultBox.appendChild(row);
         });
-      }).catch(rpcError);
+      }).catch(function (error) { if (requestSequence === searchSequence) rpcError(error); });
     });
     refreshAll();
   }

@@ -35,7 +35,7 @@
   function configured() { return !!(url && key && url.indexOf("%VITE_") !== 0 && key.indexOf("%VITE_") !== 0); }
   function esc(value) { return String(value || "").replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" })[c]; }); }
   function renderStoryContent(raw, target) {
-    var source = String(raw || ""), allowed = { a:1, b:1, strong:1, i:1, em:1, u:1, s:1, del:1, ins:1, sub:1, sup:1, p:1, br:1, hr:1, blockquote:1, ul:1, ol:1, li:1, pre:1, code:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, small:1, mark:1, span:1, div:1, dl:1, dt:1, dd:1, abbr:1, cite:1, q:1, table:1, thead:1, tbody:1, tfoot:1, tr:1, th:1, td:1, caption:1, marquee:1, address:1, article:1, aside:1, bdi:1, bdo:1, data:1, details:1, dfn:1, figcaption:1, figure:1, footer:1, header:1, kbd:1, label:1, main:1, nav:1, output:1, progress:1, rp:1, rt:1, ruby:1, samp:1, section:1, summary:1, time:1, var:1, wbr:1, acronym:1, big:1, center:1, fieldset:1, font:1, hgroup:1, legend:1, menu:1, meter:1, strike:1, tt:1 };
+    var source = String(raw || ""), allowed = { a:1, b:1, strong:1, i:1, em:1, u:1, s:1, del:1, ins:1, sub:1, sup:1, p:1, br:1, hr:1, blockquote:1, ul:1, ol:1, li:1, pre:1, code:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, small:1, mark:1, span:1, div:1, dl:1, dt:1, dd:1, abbr:1, cite:1, q:1, table:1, thead:1, tbody:1, tfoot:1, tr:1, th:1, td:1, caption:1, marquee:1, address:1, article:1, aside:1, bdi:1, bdo:1, data:1, details:1, dfn:1, figcaption:1, figure:1, footer:1, header:1, kbd:1, label:1, main:1, nav:1, output:1, progress:1, rp:1, rt:1, ruby:1, samp:1, section:1, summary:1, time:1, var:1, wbr:1, acronym:1, big:1, center:1, fieldset:1, font:1, hgroup:1, legend:1, menu:1, meter:1, strike:1, tt:1, img:1 };
     var blocked = { script:1, style:1, iframe:1, frame:1, frameset:1, object:1, embed:1, applet:1, svg:1, math:1, template:1, noscript:1, form:1, input:1, button:1, textarea:1, select:1, option:1, video:1, audio:1, source:1, link:1, meta:1, base:1 };
     function copyChildren(from, to) {
       var child = from.firstChild;
@@ -193,7 +193,7 @@
     for (i = 0; i < nextPages.length; i++) nextPages[i].onclick = function () { updatePage(pageIndex + 1, true); };
     updatePage(0, false);
   }
-  function param(name) { var match = new RegExp("[?&]" + name + "=([^&]*)").exec(window.location.search); return match ? decodeURIComponent(match[1]) : ""; }
+  function param(name) { var match = new RegExp("[?&]" + name + "=([^&]*)").exec(window.location.search); if (!match) return ""; try { return decodeURIComponent(match[1]); } catch (ignoreMalformedEncoding) { return ""; } }
   function getClientDeviceToken() {
     var storageKey = "kfics.device", value = "", bytes, i;
     try { value = window.localStorage.getItem(storageKey) || ""; } catch (e) {}
@@ -395,7 +395,7 @@
         authorName = story.profiles && story.profiles.display_name ? story.profiles.display_name : "K-fics reader";
         searchText = (story.title + " " + story.summary + " " + story.genre + " " + authorName).toLowerCase();
         var kind = story.content_type === "quiz" ? "Quiz" : (story.content_type === "poll" ? "Poll" : "Book");
-        html += '<article class="story-card" data-story-card data-search="' + esc(searchText) + '"><a class="story-card-main" href="/story?id=' + encodeURIComponent(story.id) + '">' + cover(story, false) + '<div class="story-card-copy"><span class="eyebrow">' + kind + ' · ' + esc(story.genre || "Other") + '</span><h3>' + esc(story.title) + '</h3><p>' + esc(story.summary || "A new item from the K-fics community.") + '</p><div class="story-meta"><span>' + (story.content_type === "quiz" ? "Take quiz" : (story.content_type === "poll" ? "Vote" : "Read")) + '</span><span>Open →</span></div></div></a><a class="story-card-author" href="/profile?id=' + encodeURIComponent(story.author_id) + '"><span class="story-card-author-avatar" data-story-author-index="' + i + '" aria-hidden="true"></span><span>By ' + esc(authorName) + '</span></a></article>';
+        html += '<article class="story-card" data-story-card data-genre="' + esc(String(story.genre || "").toLowerCase()) + '" data-search="' + esc(searchText) + '"><a class="story-card-main" href="/story?id=' + encodeURIComponent(story.id) + '">' + cover(story, false) + '<div class="story-card-copy"><span class="eyebrow">' + kind + ' · ' + esc(story.genre || "Other") + '</span><h3>' + esc(story.title) + '</h3><p>' + esc(story.summary || "A new item from the K-fics community.") + '</p><div class="story-meta"><span>' + (story.content_type === "quiz" ? "Take quiz" : (story.content_type === "poll" ? "Vote" : "Read")) + '</span><span>Open →</span></div></div></a><a class="story-card-author" href="/profile?id=' + encodeURIComponent(story.author_id) + '"><span class="story-card-author-avatar" data-story-author-index="' + i + '" aria-hidden="true"></span><span>By ' + esc(authorName) + '</span></a></article>';
       }
       if (grid) grid.innerHTML = html;
       else { grid = document.createElement("div"); grid.className = "story-grid"; grid.innerHTML = html; if (shelf) shelf.parentNode.replaceChild(grid, shelf); }
@@ -593,8 +593,18 @@
   function loadLibrary() {
     var root = $("[data-library-page]");
     if (!root || !session || !configured()) return;
-    request("/rest/v1/library_entries?select=story_id,is_bookmarked,progress_chapter_id,progress_position,stories(*)&user_id=eq." + encodeURIComponent(session.user.id) + "&order=updated_at.desc&limit=500", "GET", null, null, function (error, entries) {
-      if (error || !entries || !entries.length) return;
+    var libraryEntries = [], offset = 0, pageSize = 500;
+    function loadPage() {
+      request("/rest/v1/library_entries?select=story_id,is_bookmarked,progress_chapter_id,progress_position,stories(*)&user_id=eq." + encodeURIComponent(session.user.id) + "&order=updated_at.desc,story_id.desc&limit=" + pageSize + "&offset=" + offset, "GET", null, null, function (error, page) {
+        if (error) return;
+        page = page || [];
+        for (var pageIndex = 0; pageIndex < page.length; pageIndex++) libraryEntries.push(page[pageIndex]);
+        if (page.length === pageSize) { offset += pageSize; loadPage(); return; }
+        renderLibrary(libraryEntries);
+      });
+    }
+    function renderLibrary(entries) {
+      if (!entries.length) return;
       var bookmarks = [], history = [], i;
       for (i = 0; i < entries.length; i++) {
         if (entries[i].stories && entries[i].stories.age_label === "R18") continue;
@@ -621,7 +631,8 @@
       addGroup("Bookmarked books", bookmarks, false);
       var empty = root.querySelector(".empty-shelf");
       if (empty && empty.parentNode) empty.parentNode.replaceChild(groups, empty); else root.appendChild(groups);
-    });
+    }
+    loadPage();
   }
   function loadDesk() {
     var root = $("[data-desk-page]"), status = root && $("[data-desk-status]", root);
@@ -722,7 +733,7 @@
   }
   function handleWrite(form) {
     var publish = $("[data-publish-story]"), picker = $("[data-existing-story]", form), chapterCount = 0, storyId = "", selectedStatus = "draft", storyOwnerId = "", isStoryOwner = false;
-    var editMode = param("edit") === "1", editStoryId = param("story"), chaptersData = [], editingChapterId = "", savingDraft = false, publishAfterSave = false;
+    var editMode = param("edit") === "1", editStoryId = param("story"), chaptersData = [], editingChapterId = "", savingDraft = false, publishAfterSave = false, editorDirty = false;
     var chapterCountLabel = $("[data-chapter-count]"), chapterHeading = $("[data-chapter-heading]"), chapterHelp = $("[data-chapter-help]"), savedList = $("[data-saved-chapters]"), saveButton = form.querySelector('button[type="submit"]');
     var cancelChapterButton = $("[data-cancel-chapter-edit]", form), statusLabel = $(".editor-top .draft-status");
     var ageSelect = null, ageSlot = $("[data-age-label]"), authorQuiz = $("[data-kfics-quiz][data-mode=author]");
@@ -731,6 +742,8 @@
     var coverPath = "", previousCoverPath = "", pendingCoverFile = null, coverObjectUrl = "";
     var chapterImageFile = $("[data-chapter-image-file]"), chapterImageAlt = $("[data-chapter-image-alt]"), chapterImageButton = $("[data-chapter-image-insert]"), chapterImageStatus = $("[data-chapter-image-status]"), chapterImageUnlocked = false;
     var formatStatus = $("[data-format-status]"), formatApply = $("[data-format-apply]"), formatColor = $("[data-format-color]"), formatFont = $("[data-format-font]"), formatEffect = $("[data-format-effect]"), formatKind = $("[data-format-kind]");
+    function markEditorDirty(event) { var changed = event && (event.target || event.srcElement); if (changed !== picker) editorDirty = true; }
+    if (form.addEventListener) { form.addEventListener("input", markEditorDirty); form.addEventListener("change", markEditorDirty); }
     if (window.KficsBookTools && $$('[data-format-unlock]').length) window.KficsBookTools.rpc("kfics_get_upgrades", {}).then(function (data) {
       (data.upgrades || []).forEach(function (upgrade) { if (upgrade.owned) { var slots = $$('[data-format-unlock="' + upgrade.key + '"]'), option; for (var i = 0; i < slots.length; i++) { slots[i].hidden = false; slots[i].style.display = ""; } if (formatKind) { option = document.createElement("option"); option.value = upgrade.key; option.textContent = upgrade.name; formatKind.appendChild(option); } if (formatApply) formatApply.disabled = false; } });
     }).catch(function () {});
@@ -742,7 +755,7 @@
       else if (formatKind && formatKind.value === "extra_fonts" && formatFont) replacement = '<span style="font-family:' + formatFont.value + '">' + selected + '</span>';
       else if (formatKind && formatKind.value === "text_effects" && formatEffect) replacement = '<marquee direction="left" scrollamount="2">' + selected + '</marquee>';
       else { if (formatStatus) formatStatus.textContent = "Buy a text-formatting upgrade first."; return; }
-      text.value = text.value.slice(0, start) + replacement + text.value.slice(end); if (text.setSelectionRange) { text.focus(); text.setSelectionRange(start + replacement.length, start + replacement.length); }
+      text.value = text.value.slice(0, start) + replacement + text.value.slice(end); editorDirty = true; if (text.setSelectionRange) { text.focus(); text.setSelectionRange(start + replacement.length, start + replacement.length); }
       if (formatStatus) formatStatus.textContent = "Formatting inserted. Save the chapter to keep it."; updateWordCount();
     };
     if (chapterImageButton && window.KficsBookTools) {
@@ -759,7 +772,7 @@
         window.KficsBookTools.uploadImage(imageFile, "chapters").then(function (path) {
           var alt = String(chapterImageAlt && chapterImageAlt.value || "Chapter illustration").replace(/[<>"']/g, "").slice(0, 200) || "Chapter illustration";
           var text = form.elements.content, snippet = '<img src="kfics-media:' + path + '" alt="' + esc(alt) + '">', start = typeof text.selectionStart === "number" ? text.selectionStart : text.value.length, end = typeof text.selectionEnd === "number" ? text.selectionEnd : start;
-          text.value = text.value.slice(0, start) + snippet + text.value.slice(end); if (text.setSelectionRange) { text.focus(); text.setSelectionRange(start + snippet.length, start + snippet.length); }
+          text.value = text.value.slice(0, start) + snippet + text.value.slice(end); editorDirty = true; if (text.setSelectionRange) { text.focus(); text.setSelectionRange(start + snippet.length, start + snippet.length); }
           if (chapterImageFile) chapterImageFile.value = ""; if (chapterImageStatus) chapterImageStatus.textContent = "Image uploaded and inserted. Save the draft to keep it in your chapter."; updateWordCount();
         }).catch(function (error) { if (chapterImageStatus) chapterImageStatus.textContent = error.message || "The image upload failed."; }).then(function () { chapterImageButton.disabled = !chapterImageUnlocked; });
       };
@@ -809,7 +822,7 @@
             var author = document.createElement("small"); author.textContent = creatorName + " · " + licenseName; choice.appendChild(author);
             choice.onclick = (function (pic, landing, licenseLink, creatorName, licenseName, version) { return function () {
               var credited = pic + "#kfics-credit=" + encodeURIComponent(JSON.stringify({ source: landing, license_url: licenseLink, creator: creatorName, license: licenseName + (version ? " " + version : "") }));
-              coverPath = credited; pendingCoverFile = null; if (coverObjectUrl) { window.URL.revokeObjectURL(coverObjectUrl); coverObjectUrl = ""; } if (coverFile) coverFile.value = "";
+              coverPath = credited; pendingCoverFile = null; editorDirty = true; if (coverObjectUrl) { window.URL.revokeObjectURL(coverObjectUrl); coverObjectUrl = ""; } if (coverFile) coverFile.value = "";
               coverSearchStatus.textContent = "Image selected. Its artist, license, and source credit will travel with the public cover."; if (coverStatus) coverStatus.textContent = "Openly licensed image selected."; renderCoverPreview();
             }; }(image, source, licenseUrl, creatorName, licenseName, String(meta.LicenseVersion && meta.LicenseVersion.value || "")));
             coverSearchResults.appendChild(choice); shown++;
@@ -833,7 +846,7 @@
       renderCoverPreview();
     };
     if (coverRemove) coverRemove.onclick = function () {
-      coverPath = ""; pendingCoverFile = null;
+      coverPath = ""; pendingCoverFile = null; editorDirty = true;
       if (coverObjectUrl) { window.URL.revokeObjectURL(coverObjectUrl); coverObjectUrl = ""; }
       if (coverFile) coverFile.value = "";
       if (coverStatus) coverStatus.textContent = "Photo removed. Save the draft to keep this change.";
@@ -945,6 +958,7 @@
     };
     if (cancelChapterButton) cancelChapterButton.onclick = clearChapterEditor;
     function loadStory(id, story) {
+      editorDirty = false;
       storyId = id; storyOwnerId = String(story.author_id || ""); isStoryOwner = !!(session && session.user && storyOwnerId === String(session.user.id)); selectedStatus = story.status || "draft"; editingChapterId = "";
       form.elements.chapter_title.value = ""; form.elements.content.value = ""; showChapters([]); updateWordCount();
       form.elements.title.value = story.title || ""; form.elements.summary.value = story.summary || "";
@@ -999,7 +1013,9 @@
       });
     }
     if (picker) picker.onchange = function () {
-      var id = picker.value, i;
+      var id = picker.value, i, hadUnsavedChanges = editorDirty;
+      if (hadUnsavedChanges && !window.confirm("You have unsaved changes in this editor. Discard them and switch stories?")) { picker.value = storyId || ""; return; }
+      editorDirty = false;
       if (!id) {
         storyId = ""; storyOwnerId = ""; isStoryOwner = false; selectedStatus = "draft"; editingChapterId = ""; mountCollaborators(""); if (authorQuiz) { authorQuiz.hidden = true; authorQuiz.setAttribute("data-story-id", ""); authorQuiz.removeAttribute("data-kfics-quiz-mounted"); authorQuiz.textContent = ""; } if (ageSelect) ageSelect.value = "G"; showChapters([]);
         coverPath = ""; previousCoverPath = ""; pendingCoverFile = null;
@@ -1008,11 +1024,11 @@
         if (coverFile) coverFile.value = ""; if (coverStatus) coverStatus.textContent = ""; renderCoverPreview();
         form.elements.title.value = ""; form.elements.summary.value = ""; form.elements.genre.value = "Choose a genre";
         form.elements.chapter_title.value = ""; form.elements.content.value = "";
-        updateChapterUi(); updateWordCount(); return;
+        editorDirty = false; updateChapterUi(); updateWordCount(); return;
       }
       for (i = 0; i < picker.options.length; i++) if (picker.options[i].value === id) {
         request("/rest/v1/stories?select=id,author_id,title,summary,genre,status,age_label,cover_style,cover_font,cover_image_path&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
-          if (error || !rows || !rows[0]) { notice(error ? error.message : "That story could not be loaded.", "error"); return; }
+          if (error || !rows || !rows[0]) { editorDirty = hadUnsavedChanges; picker.value = storyId || ""; notice(error ? error.message : "That story could not be loaded.", "error"); return; }
           loadStory(rows[0].id, rows[0]);
         }); break;
       }
@@ -1047,7 +1063,8 @@
         cover_style: coverStyle ? coverStyle.value : "coral", cover_font: coverFont ? coverFont.value : "serif", cover_image_path: coverPath || null };
       if (ageSelect && window.KficsBookTools) { try { metadata.age_label = window.KficsBookTools.agePayload(ageSelect).age_label; } catch (ageError) { publishAfterSave = false; notice(ageError.message, "error"); return; } }
       function persistStoryDetails() {
-        var chapterTitle = form.elements.chapter_title.value.trim(), chapterContent = form.elements.content.value.trim();
+        var chapterTitleInput = form.elements.chapter_title.value, chapterContentInput = form.elements.content.value;
+        var chapterTitle = chapterTitleInput.trim(), chapterContent = chapterContentInput.trim();
         request("/rest/v1/rpc/kfics_save_book_draft", "POST", {
           p_story_id: storyId ? Number(storyId) : null,
           p_chapter_id: editingChapterId ? Number(editingChapterId) : null,
@@ -1059,7 +1076,7 @@
           if (error || !result || !result.story_id || !result.chapter_id) {
             publishAfterSave = false;
             savingDraft = false; if (saveButton) saveButton.disabled = false;
-            notice(error ? error.message : "The draft was not confirmed as saved. Your text is still in the editor; try again.", "error"); return;
+            updateChapterUi(); notice(error ? error.message : "The draft was not confirmed as saved. Your text is still in the editor; try again.", "error"); return;
           }
           var wasNew = !storyId, savedStoryId = result.story_id, savedChapterId = result.chapter_id;
           if (wasNew) {
@@ -1067,35 +1084,39 @@
             mountCollaborators(savedStoryId);
           }
           storyId = savedStoryId; storyOwnerId = storyOwnerId || String(session.user.id); isStoryOwner = storyOwnerId === String(session.user.id);
-          selectedStatus = "draft"; previousCoverPath = coverPath = metadata.cover_image_path || "";
+          selectedStatus = "draft";
           request("/rest/v1/chapters?select=id,title,content,chapter_order&id=eq." + encodeURIComponent(savedChapterId) + "&story_id=eq." + encodeURIComponent(savedStoryId) + "&limit=1", "GET", null, null, function (verifyError, savedRows) {
             savingDraft = false; if (saveButton) saveButton.disabled = false;
             if (verifyError || !savedRows || !savedRows[0] || String(savedRows[0].content || "") !== chapterContent) {
               editingChapterId = savedChapterId;
-              publishAfterSave = false; notice("K-fics could not verify that the full chapter text was saved. Your text is still in the editor; try Save draft again before leaving.", "error"); return;
+              publishAfterSave = false; updateChapterUi(); notice("K-fics could not verify that the full chapter text was saved. Your text is still in the editor; try Save draft again before leaving.", "error"); return;
             }
             var chapter = savedRows[0], foundChapter = false;
+            var changedWhileSaving = form.elements.title.value.trim() !== metadata.title || form.elements.summary.value.trim() !== metadata.summary || form.elements.genre.value !== metadata.genre || form.elements.chapter_title.value !== chapterTitleInput || form.elements.content.value !== chapterContentInput || (coverStyle && coverStyle.value !== metadata.cover_style) || (coverFont && coverFont.value !== metadata.cover_font) || (ageSelect && ageSelect.value !== metadata.age_label) || coverPath !== (metadata.cover_image_path || "") || !!pendingCoverFile;
+            var oldCoverPath = previousCoverPath;
             for (var i = 0; i < chaptersData.length; i++) if (String(chaptersData[i].id) === String(savedChapterId)) { chaptersData[i] = chapter; foundChapter = true; break; }
             if (!foundChapter) chaptersData.push(chapter);
-            editingChapterId = "";
-            if (previousCoverPath && previousCoverPath !== metadata.cover_image_path && !/^https:\/\//i.test(previousCoverPath) && window.KficsBookTools) window.KficsBookTools.deleteImage(previousCoverPath).catch(function () {});
-            showChapters(chaptersData); form.elements.chapter_title.value = ""; form.elements.content.value = ""; updateWordCount(); updateChapterUi();
-            notice("Draft saved and the full chapter text was verified in your account.", "message");
+            previousCoverPath = metadata.cover_image_path || "";
+            if (oldCoverPath && oldCoverPath !== previousCoverPath && !/^https:\/\//i.test(oldCoverPath) && window.KficsBookTools) window.KficsBookTools.deleteImage(oldCoverPath).catch(function () {});
+            if (changedWhileSaving) { editingChapterId = String(savedChapterId); editorDirty = true; publishAfterSave = false; }
+            else { editingChapterId = ""; coverPath = metadata.cover_image_path || ""; editorDirty = false; form.elements.chapter_title.value = ""; form.elements.content.value = ""; }
+            showChapters(chaptersData); updateWordCount(); updateChapterUi();
+            notice(changedWhileSaving ? "Draft saved and verified. Changes made while saving are still in the editor; save again before leaving." : "Draft saved and the full chapter text was verified in your account.", "message");
             if (publishAfterSave) publishBook();
           });
         });
       }
       function saveStoryDetails() {
         if (savingDraft) return;
-        savingDraft = true; if (saveButton) saveButton.disabled = true;
+        savingDraft = true; if (saveButton) { saveButton.disabled = true; saveButton.textContent = "Saving draft…"; }
         if (!pendingCoverFile) { persistStoryDetails(); return; }
-        if (!window.KficsBookTools) { publishAfterSave = false; savingDraft = false; if (saveButton) saveButton.disabled = false; notice("Image uploads are unavailable right now.", "error"); return; }
+        if (!window.KficsBookTools) { publishAfterSave = false; savingDraft = false; if (saveButton) saveButton.disabled = false; updateChapterUi(); notice("Image uploads are unavailable right now.", "error"); return; }
         window.KficsBookTools.uploadImage(pendingCoverFile, "covers").then(function (path) {
           coverPath = path; metadata.cover_image_path = path; pendingCoverFile = null; previousCoverPath = previousCoverPath || "";
           if (coverObjectUrl) { window.URL.revokeObjectURL(coverObjectUrl); coverObjectUrl = ""; }
           if (coverStatus) coverStatus.textContent = "Photo uploaded. Saving your book…";
           renderCoverPreview(); persistStoryDetails();
-        }).catch(function (error) { publishAfterSave = false; savingDraft = false; if (saveButton) saveButton.disabled = false; notice(error.message, "error"); });
+        }).catch(function (error) { publishAfterSave = false; savingDraft = false; if (saveButton) saveButton.disabled = false; updateChapterUi(); notice(error.message, "error"); });
       }
       if (!metadata.title || !metadata.summary || !form.elements.content.value.trim()) { publishAfterSave = false; notice("Add a title, summary and chapter text before saving.", "error"); return; }
       var chapterWords = countChapterWords(form.elements.content.value), chapterWordLimit = READER_LIMITS.wordsPerPage * READER_LIMITS.maxPagesPerChapter;
@@ -1122,14 +1143,15 @@
     loadWriterStories(); updateChapterUi(); updateWordCount();
   }
   function filterCards(raw) {
-    var text = String(raw || "").toLowerCase().replace(/^\s+|\s+$/g, ""), cards = $$("[data-story-card]"), j, shown = 0, status = $("[data-search-status]");
-    for (j = 0; j < cards.length; j++) { var hit = !text || cards[j].getAttribute("data-search").indexOf(text) >= 0; cards[j].style.display = hit ? "" : "none"; if (hit) shown++; }
-    if (status) status.textContent = text && cards.length ? (shown ? "Showing " + shown + " of " + cards.length + " stories." : "No stories match “" + raw + "”.") : "";
+    var text = String(raw || "").toLowerCase().replace(/^\s+|\s+$/g, ""), cards = $$("[data-story-card]"), chip = $(".genre-chip.selected"), genre = chip ? (chip.getAttribute("data-genre") || "all") : "all", j, shown = 0, status = $("[data-search-status]");
+    for (j = 0; j < cards.length; j++) { var textHit = !text || (cards[j].getAttribute("data-search") || "").indexOf(text) >= 0, genreHit = genre === "all" || String(cards[j].getAttribute("data-genre") || "").toLowerCase() === genre, hit = textHit && genreHit; cards[j].style.display = hit ? "" : "none"; if (hit) shown++; }
+    if (status) status.textContent = (text || genre !== "all") && cards.length ? (shown ? "Showing " + shown + " of " + cards.length + " stories." : "No stories match the selected search and genre.") : "";
   }
   function reapplyFilter() { var input = $(".browse-search input"); if (input) filterCards(input.value); }
   function wireSearch() {
-    var forms = $$(".top-search-wrap, .browse-search"), i, input = $(".browse-search input"), q = param("q").replace(/\+/g, " ");
+    var forms = $$(".top-search-wrap, .browse-search"), chips = $$(".genre-chip"), i, input = $(".browse-search input"), q = param("q").replace(/\+/g, " ");
     for (i = 0; i < forms.length; i++) forms[i].onsubmit = function (event) { event.preventDefault(); var field = this.querySelector("input"), value = field ? field.value : ""; if (field && value === "XGASTER" && isDiscoverView()) { try { window.sessionStorage.setItem("kfics.soul.entry", "xgaster"); } catch (ignoreStorage) {} window.location.href = "/soul"; return; } filterCards(value); };
+    for (i = 0; i < chips.length; i++) chips[i].onclick = function (event) { if (event && event.preventDefault) event.preventDefault(); var all = $$(".genre-chip"), j; for (j = 0; j < all.length; j++) { all[j].className = all[j].className.replace(/\s*selected\b/g, ""); all[j].removeAttribute("aria-current"); } this.className += " selected"; this.setAttribute("aria-current", "true"); filterCards(input ? input.value : ""); };
     if (input && q) input.value = q;
   }
   /* The landing page has two views on one URL: "/" (welcome) and "/#discover" (browse + search). */
@@ -1261,7 +1283,7 @@
             return false;
           }
           function openReset() {
-            if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll(access.is_overwriter === true);
+            if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll(access.is_overwriter === true || access.is_creator === true);
             else notice("The reset control did not load. Please reload and try again.", "error");
           }
           if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) openReset();

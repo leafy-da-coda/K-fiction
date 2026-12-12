@@ -174,9 +174,9 @@
         var html = "", i, p, level;
         rows = rows || [];
         for (i = 0; i < rows.length; i++) {
-          p = rows[i]; level = Math.floor((Number(p.xp) || 0) / 100) + 1;
+          p = rows[i]; level = window.KficsXpUtils.level(p.xp);
           html += '<div class="admin-row"><strong>' + avatarMarkup(p.id, p.display_name) + K.esc(p.display_name) + '</strong>' + (p.is_creator ? ' <span class="tag">creator</span>' : "") +
-            '<small>' + (p.username ? "@" + K.esc(p.username) + " · " : "") + 'Level ' + level + ' · ' + (Number(p.xp) || 0) + ' XP</small>' +
+            '<small>' + (p.username ? "@" + K.esc(p.username) + " · " : "") + 'Level ' + level + ' · ' + K.esc(window.KficsXpUtils.decimal(p.xp)) + ' XP</small>' +
             '<label class="field-label">XP AMOUNT<input type="text" inputmode="numeric" pattern="[0-9]+" value="10" data-owner-xp-amount="' + K.esc(p.id) + '" aria-label="XP adjustment amount for ' + K.esc(p.display_name) + '"></label>' +
             '<button type="button" class="button button-coral" data-owner-xp-action="grant" data-owner-xp-user="' + K.esc(p.id) + '">Grant XP</button> ' +
             '<button type="button" class="button button-outline danger-button" data-owner-xp-action="remove" data-owner-xp-user="' + K.esc(p.id) + '">Remove XP</button></div>';

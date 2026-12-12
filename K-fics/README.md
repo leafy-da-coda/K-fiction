@@ -1,6 +1,6 @@
 # K-fics
 
-A story-reading and publishing site built with React and Vite. Supabase Auth handles accounts; Supabase Postgres and its Data API store shared stories, chapters, and library entries. Row Level Security (RLS) protects author drafts and reader libraries.
+A story-reading and publishing site built as a vanilla-JavaScript multipage app with Vite. Supabase Auth handles accounts; Supabase Postgres and its Data API store shared stories, chapters, and library entries. Row Level Security (RLS) protects author drafts and reader libraries.
 
 ## Before using the site
 
@@ -15,19 +15,19 @@ After the role and Overwrite migrations are installed, apply `supabase/xp.sql` t
 ## Development and deployment
 
 - `pnpm dev`: start the Manus Preview development server on port 3000.
-- `pnpm build:static`: build the static Vite site to `dist/public` for Cloudflare Pages.
-- Cloudflare Pages build command: `pnpm build:static`.
+- `pnpm build`: build the static Vite site to `dist/public` for Cloudflare Pages.
+- Cloudflare Pages build command: `pnpm build`.
 - Cloudflare Pages output directory: `dist/public`.
-- `pnpm check`: run TypeScript checks.
+- `pnpm check`: run a JavaScript syntax sweep and the Vitest regression suite.
 - `pnpm test`: run the existing test suite.
 
 The Cloudflare deployment is static; Supabase provides sign-in and shared data. The user connects GitHub and deploys to Cloudflare themselves. This project is set up to launch empty and does not seed stories or chapters.
 
 ## Kobo-friendly client
 
-The client is intentionally built from semantic HTML, the existing CSS system, and a small vanilla JavaScript module at `client/src/kfics.js`. It does not use React or TypeScript. The module talks directly to Supabase Auth and the PostgREST API using the browser-safe publishable key.
+The client is intentionally built from semantic HTML, the existing CSS system, and Kobo-conscious vanilla JavaScript in `client/public/`. It does not use React or TypeScript. The client talks directly to Supabase Auth and the PostgREST API using the browser-safe publishable key.
 
-Set these build variables before running `pnpm build:static`:
+Set these build variables before running `pnpm build`:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`

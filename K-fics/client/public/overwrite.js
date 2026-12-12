@@ -173,7 +173,7 @@
     });
   }
 
-  function xpLevel(value) { return Math.floor(Math.max(0, Number(value) || 0) / 100) + 1; }
+  function xpLevel(value) { return window.KficsXpUtils.level(value); }
   function validXpDelta(value, negative) {
     var digits = String(value || "").replace(/^0+/, "") || "0";
     var max = negative ? "9223372036854775808" : "9223372036854775807";

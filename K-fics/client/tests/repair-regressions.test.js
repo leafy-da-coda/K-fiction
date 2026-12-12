@@ -1,6 +1,49 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { onRequestPost as helperRequest } from "../../functions/api/overwrite-helper.js";
 import { onRequestPost as cubeDashRequest } from "../../functions/api/cubedash-link.js";
+
+describe("exact XP labels", () => {
+  const window = {};
+  runInNewContext(readFileSync(new URL("../public/kfics-xp-utils.js", import.meta.url), "utf8"), { window });
+
+  it.each([["0", "1"], ["99", "1"], ["100", "2"], ["5000000", "50001"], ["9007199254740993", "90071992547410"], ["9223372036854775807", "92233720368547759"]])(
+    "calculates the level for %s XP without floating-point rounding", (xp, expected) => {
+      expect(window.KficsXpUtils.level(xp)).toBe(expected);
+    }
+  );
+  it("normalizes decimal XP display without converting to Number", () => {
+    expect(window.KficsXpUtils.decimal("0009007199254740993")).toBe("9007199254740993");
+    expect(window.KficsXpUtils.decimal("not-xp")).toBe("0");
+  });
+});
+
+describe("Kobo upgrade page compatibility", () => {
+  it("loads and purchases with callback RPC when Promise and fetch are unavailable", () => {
+    function node() {
+      const value = { children: [], textContent: "", disabled: false, appendChild(child) { this.children.push(child); return child; }, removeChild(child) { this.children.splice(this.children.indexOf(child), 1); } };
+      Object.defineProperty(value, "firstChild", { get() { return this.children[0] || null; } });
+      return value;
+    }
+    const status = node(), balance = node(), list = node(), root = { querySelector(selector) { return selector === "[data-upgrades-status]" ? status : selector === "[data-upgrades-xp]" ? balance : list; } };
+    const calls = [], upgradeData = { xp: "9007199254740993", upgrades: [{ key: "font_colors", name: "Font colors", description: "Safe colors", price: 50, owned: false }] };
+    const window = {
+      KFICS: { request(path, method, args, extra, done) { calls.push(path); done(null, path.endsWith("kfics_get_upgrades") ? upgradeData : { xp: "9007199254740943" }); } },
+      fetch() { throw new Error("fetch must not be used by Kobo upgrade page"); },
+      confirm() { return true; }, dispatchEvent() {}
+    };
+    const document = { querySelector() { return root; }, createElement() { return node(); } };
+    const source = readFileSync(new URL("../public/kfics-upgrades.js", import.meta.url), "utf8");
+    runInNewContext(source, { window, document, Promise: undefined });
+    expect(balance.textContent).toBe("9,007,199,254,740,993");
+    const purchaseButton = list.children[0].children[3];
+    expect(purchaseButton.disabled).toBe(false);
+    purchaseButton.onclick();
+    expect(calls).toEqual(["/rest/v1/rpc/kfics_get_upgrades", "/rest/v1/rpc/kfics_purchase_upgrade", "/rest/v1/rpc/kfics_get_upgrades"]);
+    expect(status.textContent).toContain("Font colors unlocked");
+  });
+});
 
 const origin = "https://k-fiction.pages.dev";
 const targetId = "22222222-2222-4222-8222-222222222222";
