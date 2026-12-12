@@ -20,9 +20,9 @@ describe("exact XP labels", () => {
 });
 
 describe("Kobo upgrade page compatibility", () => {
-  it("loads and purchases with callback RPC when Promise and fetch are unavailable", () => {
+  it("confirms and cancels purchases without native confirm, Promise, or fetch", () => {
     function node() {
-      const value = { children: [], textContent: "", disabled: false, appendChild(child) { this.children.push(child); return child; }, removeChild(child) { this.children.splice(this.children.indexOf(child), 1); } };
+      const value = { children: [], textContent: "", disabled: false, style: {}, attributes: {}, setAttribute(key, attributeValue) { this.attributes[key] = attributeValue; }, appendChild(child) { this.children.push(child); return child; }, removeChild(child) { this.children.splice(this.children.indexOf(child), 1); } };
       Object.defineProperty(value, "firstChild", { get() { return this.children[0] || null; } });
       return value;
     }
@@ -31,7 +31,7 @@ describe("Kobo upgrade page compatibility", () => {
     const window = {
       KFICS: { request(path, method, args, extra, done) { calls.push(path); done(null, path.endsWith("kfics_get_upgrades") ? upgradeData : { xp: "9007199254740943" }); } },
       fetch() { throw new Error("fetch must not be used by Kobo upgrade page"); },
-      confirm() { return true; }, dispatchEvent() {}
+      confirm() { throw new Error("native confirm is unavailable on Kobo"); }, dispatchEvent() {}
     };
     const document = { querySelector() { return root; }, createElement() { return node(); } };
     const source = readFileSync(new URL("../public/kfics-upgrades.js", import.meta.url), "utf8");
@@ -40,8 +40,25 @@ describe("Kobo upgrade page compatibility", () => {
     const purchaseButton = list.children[0].children[3];
     expect(purchaseButton.disabled).toBe(false);
     purchaseButton.onclick();
+    let confirmation = list.children[0].children[4];
+    expect(confirmation.children[0].textContent).toContain("This purchase cannot be undone");
+    expect(confirmation.attributes.role).toBe("group");
+    expect(calls).toEqual(["/rest/v1/rpc/kfics_get_upgrades"]);
+    confirmation.children[2].onclick();
+    expect(purchaseButton.disabled).toBe(false);
+    expect(status.textContent).toBe("Purchase cancelled.");
+
+    purchaseButton.onclick();
+    confirmation = list.children[0].children[4];
+    confirmation.children[1].onclick();
     expect(calls).toEqual(["/rest/v1/rpc/kfics_get_upgrades", "/rest/v1/rpc/kfics_purchase_upgrade", "/rest/v1/rpc/kfics_get_upgrades"]);
     expect(status.textContent).toContain("Font colors unlocked");
+  });
+
+  it("cache-busts the Kobo-safe confirmation client", () => {
+    const html = readFileSync(new URL("../upgrades.html", import.meta.url), "utf8");
+    expect(html).toContain("kfics-upgrades.js?v=20261212-inline-confirm-v1");
+    expect(html).not.toContain("kfics-upgrades.js?v=20261212-kobo-xhr-v1");
   });
 });
 

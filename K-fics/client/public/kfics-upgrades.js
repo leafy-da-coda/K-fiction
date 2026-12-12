@@ -57,7 +57,8 @@
           button.textContent = item.owned ? "Owned ✓" : "Unlock for " + item.price + " XP";
           button.disabled = !!item.owned || !canAfford(data.xp, item.price);
         }
-        if (!item.owned && (!ownerOnly || item.can_unlock)) (function (upgrade, actionButton) {
+        if (!item.owned && (!ownerOnly || item.can_unlock)) (function (upgrade, actionButton, upgradeCard) {
+          var confirmation = null, confirmButton = null, cancelButton = null;
           actionButton.onclick = function () {
             actionButton.disabled = true;
             if (upgrade.owner_only) {
@@ -69,14 +70,55 @@
               });
               return;
             }
-            if (!window.confirm("Spend " + upgrade.price + " XP to unlock “" + upgrade.name + "”? This purchase cannot be undone.")) { actionButton.disabled = false; return; }
-            actionButton.textContent = "Purchasing…";
-            rpc("kfics_purchase_upgrade", { p_upgrade_key: upgrade.key }, function (purchaseError, result) {
-              if (purchaseError) { actionButton.disabled = false; actionButton.textContent = "Unlock for " + upgrade.price + " XP"; status.textContent = purchaseError.message || "Purchase failed."; return; }
-              load(upgrade.name + " unlocked. You now have " + formatXp(result && result.xp) + " XP.");
-            });
+            if (!confirmation) {
+              confirmation = document.createElement("div");
+              confirmation.className = "upgrade-confirmation";
+              confirmation.setAttribute("role", "group");
+              confirmation.style.cssText = "margin-top:12px;padding:12px;border:2px solid #d9ad57;border-radius:12px;background:#fff8e8;";
+              var question = document.createElement("p");
+              question.className = "profile-meta";
+              question.textContent = "Spend " + upgrade.price + " XP to unlock “" + upgrade.name + "”? This purchase cannot be undone.";
+              confirmButton = document.createElement("button");
+              confirmButton.type = "button";
+              confirmButton.className = "button button-coral";
+              confirmButton.textContent = "Confirm purchase";
+              cancelButton = document.createElement("button");
+              cancelButton.type = "button";
+              cancelButton.className = "button button-quiet";
+              cancelButton.textContent = "Cancel";
+              cancelButton.onclick = function () {
+                confirmation.style.display = "none";
+                actionButton.disabled = false;
+                status.textContent = "Purchase cancelled.";
+              };
+              confirmButton.onclick = function () {
+                confirmButton.disabled = true;
+                cancelButton.disabled = true;
+                actionButton.textContent = "Purchasing…";
+                rpc("kfics_purchase_upgrade", { p_upgrade_key: upgrade.key }, function (purchaseError, result) {
+                  if (purchaseError) {
+                    confirmation.style.display = "none";
+                    confirmButton.disabled = false;
+                    cancelButton.disabled = false;
+                    actionButton.disabled = false;
+                    actionButton.textContent = "Unlock for " + upgrade.price + " XP";
+                    status.textContent = purchaseError.message || "Purchase failed.";
+                    return;
+                  }
+                  load(upgrade.name + " unlocked. You now have " + formatXp(result && result.xp) + " XP.");
+                });
+              };
+              confirmation.appendChild(question);
+              confirmation.appendChild(confirmButton);
+              confirmation.appendChild(cancelButton);
+              upgradeCard.appendChild(confirmation);
+            }
+            confirmation.style.display = "block";
+            confirmButton.disabled = false;
+            cancelButton.disabled = false;
+            status.textContent = "Confirm your XP purchase below.";
           };
-        }(item, button));
+        }(item, button, card));
         card.appendChild(title); card.appendChild(desc); card.appendChild(price); card.appendChild(button); list.appendChild(card);
       }
       if (!upgrades.length) status.textContent = "No upgrades are available right now.";
