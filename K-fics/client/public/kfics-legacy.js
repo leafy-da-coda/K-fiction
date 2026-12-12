@@ -370,11 +370,12 @@
     var type = story.content_type || "book", kind = type === "quiz" ? "Quiz" : (type === "poll" ? "Poll" : "Book");
     slot.innerHTML = '<div class="story-of-day-card"><a class="story-of-day-main" href="/story?id=' + encodeURIComponent(story.id) + '">' + cover(story, false) + '<div class="story-of-day-copy"><span class="eyebrow">' + kind + ' · ' + esc(story.genre || "Other") + '</span><h3>' + esc(story.title || "Untitled " + kind.toLowerCase()) + '</h3><p>' + esc(story.summary || "A new item from the K-fics community.") + '</p><span class="story-of-day-read">' + (type === "quiz" ? "Take this quiz" : (type === "poll" ? "Vote in this poll" : "Read this book")) + ' <b aria-hidden="true">→</b></span></div></a>' + (author ? '<a class="story-of-day-author-link" href="/profile?id=' + encodeURIComponent(authorId) + '"><span class="story-of-day-author-avatar" aria-hidden="true"></span><span class="story-of-day-author">By ' + esc(author) + '</span></a>' : '') + '</div>';
     if (author && authorId && window.KficsAvatar) window.KficsAvatar.render($(".story-of-day-author-avatar", slot), story.profiles || {}, author);
+    if (author && story.profiles && window.KficsNameColors) window.KficsNameColors.apply($(".story-of-day-author", slot), story.profiles.name_color);
   }
   function loadHome(done) {
     var section = $("#discover"), shelf, grid;
     if (!section || !configured()) { if (section) renderStoryOfDay(null, new Error("The story shelf is not available.")); if (done) done(new Error("The story shelf is not available.")); return; }
-    request("/rest/v1/stories?select=*,profiles!stories_author_id_fkey(id,display_name,avatar_path,avatar_emoji,avatar_design,avatar_animation)&status=eq.published&age_label=neq.R18&order=id.desc", "GET", null, null, function (error, stories) {
+    request("/rest/v1/stories?select=*,profiles!stories_author_id_fkey(id,display_name,name_color,avatar_path,avatar_emoji,avatar_design,avatar_animation)&status=eq.published&age_label=neq.R18&order=id.desc", "GET", null, null, function (error, stories) {
       if (error) { renderStoryOfDay(null, error); if (done) done(error); return; }
       stories = stories || [];
       renderStoryOfDay(stories);
@@ -400,6 +401,8 @@
       else { grid = document.createElement("div"); grid.className = "story-grid"; grid.innerHTML = html; if (shelf) shelf.parentNode.replaceChild(grid, shelf); }
       var avatarNodes = $$("[data-story-author-index]", grid), avatarIndex;
       for (i = 0; i < avatarNodes.length; i++) { avatarIndex = Number(avatarNodes[i].getAttribute("data-story-author-index")); story = stories[avatarIndex]; if (story && story.profiles && window.KficsAvatar) window.KficsAvatar.render(avatarNodes[i], story.profiles, story.profiles.display_name); }
+      var colorNodes = $$("[data-story-author-name-index]", grid), colorIndex, colorStory;
+      for (i = 0; i < colorNodes.length; i++) { colorIndex = Number(colorNodes[i].getAttribute("data-story-author-name-index")); colorStory = stories[colorIndex]; if (colorStory && colorStory.profiles && window.KficsNameColors) window.KficsNameColors.apply(colorNodes[i], colorStory.profiles.name_color); }
       reapplyFilter();
       if (done) done(null, stories);
     });
@@ -459,7 +462,7 @@
     if (!id) { showStoryFailure("No story selected", "Choose a published story from the discovery shelf.", "message"); return; }
     if (!configured()) { showStoryFailure("Stories unavailable", "Stories are unavailable right now."); return; }
     function loadStoryDetails() {
-    request("/rest/v1/stories?select=*,profiles!stories_author_id_fkey(id,display_name,avatar_path,avatar_emoji,avatar_design,avatar_animation)&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
+    request("/rest/v1/stories?select=*,profiles!stories_author_id_fkey(id,display_name,name_color,avatar_path,avatar_emoji,avatar_design,avatar_animation)&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
       if (error || !rows || !rows[0]) { showStoryFailure(error ? "Could not load story" : "Story not found", error ? error.message : "This story could not be found."); return; }
       var story = rows[0], author = story.profiles && story.profiles.display_name ? story.profiles.display_name : "";
       wireBookmarkLink(story.id);
@@ -482,6 +485,7 @@
       var byline = $("[data-story-byline]", root);
       if (author) {
         root.querySelector("[data-story-author]").textContent = author;
+        if (window.KficsNameColors && story.profiles) window.KficsNameColors.apply(root.querySelector("[data-story-author]"), story.profiles.name_color);
         if (byline) {
           var authorAvatar = story.profiles ? document.createElement("span") : null;
           if (authorAvatar) { var authorLink = document.createElement("a"); authorAvatar.className = "inline-author-avatar"; authorAvatar.setAttribute("aria-hidden", "true"); authorLink.className = "inline-author-link"; authorLink.href = "/profile?id=" + encodeURIComponent(story.author_id); if (window.KficsAvatar) window.KficsAvatar.render(authorAvatar, story.profiles, author); else if (story.profiles.avatar_path) { var authorPhoto = document.createElement("img"); authorPhoto.className = "profile-avatar-photo"; authorPhoto.src = imageUrl(story.profiles.avatar_path); authorPhoto.alt = ""; authorAvatar.appendChild(authorPhoto); } authorLink.appendChild(authorAvatar); authorLink.appendChild(root.querySelector("[data-story-author]")); byline.appendChild(authorLink); }
@@ -525,7 +529,7 @@
     var storyId = param("storyId"), chapterId = param("chapterId");
     if (!storyId) { showReaderFailure("Choose a chapter from a published story."); return; }
     if (!configured()) { showReaderFailure("Stories are unavailable right now."); return; }
-    var chapterFields = "select=*,stories!chapters_story_id_fkey(id,title,author_id,age_label,profiles!stories_author_id_fkey(id,display_name,avatar_path,avatar_emoji,avatar_design,avatar_animation))";
+    var chapterFields = "select=*,stories!chapters_story_id_fkey(id,title,author_id,age_label,profiles!stories_author_id_fkey(id,display_name,name_color,avatar_path,avatar_emoji,avatar_design,avatar_animation))";
     var query = "/rest/v1/chapters?" + chapterFields + "&story_id=eq." + encodeURIComponent(storyId) + (chapterId ? "&id=eq." + encodeURIComponent(chapterId) : "") + "&order=chapter_order.asc&limit=1";
     function resolveChapter(error, rows) {
       if ((!error && rows && rows[0]) || !chapterId) { finishReader(error, rows); return; }
@@ -552,7 +556,7 @@
       document.title = (chapter.title || "Chapter") + " — " + (story.title || "K-fics");
       var byline = $("[data-reader-byline]", root), ageBadge = $("[data-reader-age-label]", root);
       if (ageBadge && story.age_label && story.age_label !== "R18") { ageBadge.textContent = "Age label: " + story.age_label; ageBadge.hidden = false; ageBadge.style.display = ""; }
-      if (author) { var authorNode = root.querySelector("[data-reader-author]"); authorNode.textContent = author; if (byline) { if (story.profiles) { var authorLink = document.createElement("a"), avatar = document.createElement("span"); authorLink.className = "inline-author-link"; authorLink.href = "/profile?id=" + encodeURIComponent(story.author_id); avatar.className = "inline-author-avatar"; avatar.setAttribute("aria-hidden", "true"); if (window.KficsAvatar) window.KficsAvatar.render(avatar, story.profiles, author); authorLink.appendChild(avatar); authorLink.appendChild(authorNode); byline.appendChild(authorLink); } byline.hidden = false; byline.style.display = ""; } }
+      if (author) { var authorNode = root.querySelector("[data-reader-author]"); authorNode.textContent = author; if (window.KficsNameColors && story.profiles) window.KficsNameColors.apply(authorNode, story.profiles.name_color); if (byline) { if (story.profiles) { var authorLink = document.createElement("a"), avatar = document.createElement("span"); authorLink.className = "inline-author-link"; authorLink.href = "/profile?id=" + encodeURIComponent(story.author_id); avatar.className = "inline-author-avatar"; avatar.setAttribute("aria-hidden", "true"); if (window.KficsAvatar) window.KficsAvatar.render(avatar, story.profiles, author); authorLink.appendChild(avatar); authorLink.appendChild(authorNode); byline.appendChild(authorLink); } byline.hidden = false; byline.style.display = ""; } }
       var storyLinks = $$("[data-reader-story-link]", root), i;
       for (i = 0; i < storyLinks.length; i++) { storyLinks[i].href = "/story?id=" + encodeURIComponent(story.id || storyId); storyLinks[i].hidden = false; storyLinks[i].style.display = ""; }
       loadReaderLimits(function (settingsError, limits) {

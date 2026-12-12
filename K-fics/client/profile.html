@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbf8f2">
 <title>Profile — K-fics</title>
 <link rel="stylesheet" href="/src/index.css">
-<link rel="stylesheet" href="/kfics-orbitchat.css?v=20261212-owner-global-v1"></head>
+<link rel="stylesheet" href="/kfics-orbitchat.css?v=20261212-owner-global-v1"><link rel="stylesheet" href="/kfics-reader-upgrades.css?v=20261212-reader-upgrades-v1"></head>
 <body class="static-page"><div class="app-frame">
 <header class="topbar"><a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a><nav class="top-actions" aria-label="Account actions"><a class="button button-quiet" href="/account">Sign in</a><a class="button button-coral top-write" href="/desk">My desk</a></nav></header>
 <nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/desk" data-nav="desk">Desk</a><a href="/profile" data-nav="profile" class="current" aria-current="page">Profile</a><a href="/upgrades" data-nav="upgrades">Upgrades</a><a href="https://orbit-chat.therealandyfromtoystory.workers.dev/" data-nav="chat">Chat</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a></nav>
@@ -41,6 +41,7 @@
   <h2>Edit your profile</h2>
   <form class="stack-form" data-profile-edit-form action="#" method="post">
     <label class="field-label">USERNAME<input type="text" name="display_name" maxlength="40" autocomplete="nickname" required></label>
+    <label class="field-label" data-name-color-wrap hidden>NAME COLOR<select data-name-color-select aria-label="Choose a display name color"><option value="#8b3f31">Clay</option><option value="#315d78">Ocean</option><option value="#42664a">Moss</option><option value="#694477">Plum</option><option value="#8a5a17">Amber</option><option value="#8a4261">Berry</option><option value="#3e5960">Slate</option><option value="#333333">Ink</option></select><small data-name-color-status aria-live="polite">Choose a color for your name across K-fics.</small></label>
     <label class="field-label">PROFILE PICTURE<input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" data-avatar-file><small>JPG, PNG or WebP · up to 5 MB. Your picture is public on your profile.</small></label>
     <p class="profile-avatar-actions"><button class="button button-outline button-small" type="button" data-avatar-remove hidden>Remove profile picture</button><span data-avatar-status role="status"></span></p>
     <div data-avatar-maker></div>
@@ -59,7 +60,7 @@
 <footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
 </div>
 <script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
-<script src="/kfics-book-tools.js?v=20261212-upgrades-v1"></script><script src="/kfics-avatar.js"></script><script src="/kfics-avatar-draw.js"></script><script src="/kfics-legacy.js?v=20261212-upgrades-v1"></script>
+<script src="/kfics-book-tools.js?v=20261212-upgrades-v1"></script><script src="/kfics-avatar.js"></script><script src="/kfics-avatar-draw.js"></script><script src="/kfics-name-colors.js?v=20261212-reader-upgrades-v1"></script><script src="/kfics-legacy.js?v=20261212-upgrades-v1"></script>
 <script src="/kfics-profile.js?v=20261212-admin-xp-v1"></script>
-<script src="/kfics-orbitchat.js?v=20261212-owner-global-v1"></script></body>
+<script src="/kfics-orbitchat.js?v=20261212-owner-global-v1"></script><script src="/kfics-clock.js?v=20261212-reader-upgrades-v1"></script></body>
 </html>

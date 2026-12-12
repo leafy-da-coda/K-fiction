@@ -5,6 +5,7 @@
   var $ = function (s) { return document.querySelector(s); };
   function show(el, on) { if (el) el.style.display = on ? "" : "none"; }
   function text(sel, value) { var el = $(sel); if (el) el.textContent = value; }
+  function applyNameColor(el, color) { if (window.KficsNameColors) window.KficsNameColors.apply(el, color); }
   function setAvatar(name, profile) {
     var el = $("[data-profile-avatar]");
     if (!el) return;
@@ -27,6 +28,7 @@
     show($("[data-profile-card]"), true);
     var name = profile.display_name || "K-fics reader";
     text("[data-profile-name]", name);
+    applyNameColor($("[data-profile-name]"), profile.name_color);
     setAvatar(name, profile);
     text("[data-profile-kicker]", own ? "YOUR PROFILE" : "WRITER PROFILE");
     var role = profile.is_owner ? " · Owner" : (profile.is_admin ? " · Admin" : "");
@@ -55,7 +57,29 @@
         if (!error) text("[data-library-count]", String((rows || []).length));
       });
       wireEdit(profile, session);
+      wireNameColor(profile);
     }
+  }
+  function wireNameColor(profile) {
+    var field = $("[data-name-color-wrap]"), select = $("[data-name-color-select]"), status = $("[data-name-color-status]"), tools = window.KficsBookTools;
+    if (!field || !select || !tools) return;
+    tools.rpc("kfics_has_upgrade", { p_upgrade_key: "name_colors" }).then(function (owned) {
+      if (!owned) return;
+      field.hidden = false;
+      select.value = profile.name_color || "#333333";
+      select.addEventListener("change", function () {
+        select.disabled = true;
+        status.textContent = "Saving name color…";
+        tools.rpc("kfics_set_name_color", { p_color: select.value }).then(function (color) {
+          profile.name_color = color;
+          applyNameColor($("[data-profile-name]"), color);
+          status.textContent = "Your name color is saved and will be shown to readers.";
+        }).catch(function (error) {
+          select.value = profile.name_color || "#333333";
+          status.textContent = error.message || "Could not save that name color.";
+        }).then(function () { select.disabled = false; });
+      });
+    }).catch(function () {});
   }
   function wireAdminXp(profile) {
     var panel = $("[data-admin-xp-panel]"), amount = $("[data-admin-xp-amount]"), status = $("[data-admin-xp-status]"), buttons = panel ? panel.querySelectorAll("[data-admin-xp-action]") : [];
@@ -159,7 +183,7 @@
   var viewingOwn = !wanted || (session && session.user && wanted === session.user.id);
   if (viewingOwn && !(session && session.user)) { show($("[data-profile-signin]"), true); return; }
   var id = viewingOwn ? session.user.id : wanted;
-  K.request("/rest/v1/profiles?select=id,display_name,bio,created_at,is_admin,is_owner,xp,avatar_path,avatar_emoji,avatar_design,avatar_animation&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
+  K.request("/rest/v1/profiles?select=id,display_name,name_color,bio,created_at,is_admin,is_owner,xp,avatar_path,avatar_emoji,avatar_design,avatar_animation&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
     if (error) { K.notice(error.message, "error"); return; }
     if (!rows || !rows[0]) { K.notice("That profile could not be found.", "error"); return; }
     render(rows[0], viewingOwn, session);
