@@ -140,6 +140,21 @@ describe("Cube Dash account link proxy", () => {
     expect(polled.body.notifications[0].text).toBe("hello @testplayer");
   });
 
+  it("matches CubeDash autocomplete mentions when a display name contains spaces", async () => {
+    const upstream = vi.fn(async () => Response.json([
+      { message_id: "mock-spaced", created_at: "2026-12-12T15:35:00Z", payload: { text: "Hey @Test Player, check this!", name: "Sender" } }
+    ]));
+    vi.stubGlobal("fetch", upstream);
+
+    const result = await post({
+      action: "poll", display_name: "Test Player", session_token: "mock-session", after: "2026-12-12T15:00:00Z"
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.body.notifications).toHaveLength(1);
+    expect(result.body.notifications[0].text).toBe("Hey @Test Player, check this!");
+  });
+
   it("keeps the original password when forwarding a legacy bcrypt verifier", async () => {
     const legacyHash = "$2b$12$" + ".".repeat(53);
     const upstream = vi.fn(async () => Response.json([{ ok: true, session_token: "mock-session", display_name: "TestPlayer" }]));

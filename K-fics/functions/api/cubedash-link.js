@@ -29,7 +29,11 @@ async function rpc(name, args) {
 }
 
 function rowOf(data) { return Array.isArray(data) ? data[0] : data; }
-function normalizedName(value) { return String(value || "").toLowerCase().replace(/\s+/g, "").slice(0, 24); }
+function mentionPattern(value) {
+  const name = String(value || "").trim().slice(0, 24);
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*");
+  return new RegExp("(^|[^A-Za-z0-9_])@" + escaped + "(?![A-Za-z0-9_])", "i");
+}
 
 export async function onRequestPost({ request }) {
   const origin = request.headers.get("Origin");
@@ -65,7 +69,7 @@ export async function onRequestPost({ request }) {
     if (!token || token.length > 2000 || !displayName || !after) return json(400, { error: "Invalid poll request." });
     const result = await rpc("cd_chat_since", { p_session_token: token, p_room_id: "group", p_after: after });
     if (!result.ok || !Array.isArray(result.data)) return json(result.status === 401 ? 401 : 502, { error: "Could not check Cube Dash pings." });
-    const mention = new RegExp("(^|[^A-Za-z0-9_])@" + normalizedName(displayName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?=$|[^A-Za-z0-9_.-])", "i");
+    const mention = mentionPattern(displayName);
     const notifications = [];
     let last_seen = after;
     for (const item of result.data.slice(0, 150)) {
