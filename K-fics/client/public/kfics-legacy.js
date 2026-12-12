@@ -660,10 +660,24 @@
           story = rows[j]; badge = isPublished ? "Published" : "Draft";
           var type = story.content_type || "book", kind = type === "quiz" ? "Quiz" : (type === "poll" ? "Poll" : "Book");
           editHref = type === "quiz" ? "/quiz-write?story=" + encodeURIComponent(story.id) : (type === "poll" ? "/poll-write?story=" + encodeURIComponent(story.id) : "/write?story=" + encodeURIComponent(story.id) + "&amp;edit=1&amp;v=bc23d1d");
-          html += '<article class="desk-book"><div class="desk-book-cover" aria-hidden="true">' + cover(story, true) + '</div><div class="desk-book-copy"><span class="desk-book-status' + (isPublished ? ' published' : '') + '">' + badge + ' · ' + kind + '</span><h3 class="desk-book-title">' + esc(story.title || "Untitled " + kind.toLowerCase()) + '</h3><p class="desk-book-summary">' + esc(story.summary || "No summary yet.") + '</p></div><div class="desk-book-actions"><a class="button button-outline" href="' + editHref + '" title="Edit this ' + kind.toLowerCase() + '">Edit ' + kind + '</a></div></article>';
+          html += '<article class="desk-book"><div class="desk-book-cover" aria-hidden="true">' + cover(story, true) + '</div><div class="desk-book-copy"><span class="desk-book-status' + (isPublished ? ' published' : '') + '">' + badge + ' · ' + kind + '</span><h3 class="desk-book-title">' + esc(story.title || "Untitled " + kind.toLowerCase()) + '</h3><p class="desk-book-summary">' + esc(story.summary || "No summary yet.") + '</p></div><div class="desk-book-actions"><a class="button button-outline" href="' + editHref + '" title="Edit this ' + kind.toLowerCase() + '">Edit ' + kind + '</a><button class="button button-outline desk-book-delete" type="button" data-delete-book="' + esc(story.id) + '">Delete ' + kind + '</button><div class="desk-delete-confirm" data-delete-confirm="' + esc(story.id) + '" hidden><p>Delete “' + esc(story.title || "Untitled " + kind.toLowerCase()) + '” and all its chapters and related data? This cannot be undone.</p><button class="button button-outline" type="button" data-delete-cancel>Keep it</button><button class="button button-coral" type="button" data-delete-confirmed>Delete permanently</button><p class="desk-delete-status" data-delete-status role="status"></p></div></div></article>';
         }
         if (!html) html = isPublished ? '<div class="desk-empty">No published creations yet.</div>' : '<div class="desk-empty">No drafts yet. <a class="text-link" href="/create">Create something →</a></div>';
         slot.innerHTML = html;
+        var deleteButtons = $$('[data-delete-book]', slot), deleteIndex;
+        for (deleteIndex = 0; deleteIndex < deleteButtons.length; deleteIndex++) (function (deleteButton) {
+          var storyId = deleteButton.getAttribute("data-delete-book"), confirmBox = $('[data-delete-confirm="' + storyId + '"]', slot), cancelButton = confirmBox && $("[data-delete-cancel]", confirmBox), confirmButton = confirmBox && $("[data-delete-confirmed]", confirmBox), deleteStatus = confirmBox && $("[data-delete-status]", confirmBox);
+          deleteButton.onclick = function () { if (confirmBox) { confirmBox.hidden = false; deleteStatus.textContent = "Review the warning, then choose Delete permanently or Keep it."; } };
+          if (cancelButton) cancelButton.onclick = function () { confirmBox.hidden = true; deleteStatus.textContent = "Deletion cancelled."; };
+          if (confirmButton) confirmButton.onclick = function () {
+            confirmButton.disabled = true; deleteStatus.textContent = "Deleting…";
+            request("/rest/v1/stories?id=eq." + encodeURIComponent(storyId) + "&author_id=eq." + encodeURIComponent(session.user.id), "DELETE", null, { Prefer: "return=representation" }, function (deleteError, deleted) {
+              if (deleteError) { deleteStatus.textContent = "Could not delete this item: " + deleteError.message; confirmButton.disabled = false; return; }
+              if (!deleted || !deleted.length) { deleteStatus.textContent = "It was not deleted. Refresh your Desk and try again."; confirmButton.disabled = false; return; }
+              notice("“" + (deleted[0].title || "Your item") + "” was deleted.", "message"); loadDesk();
+            });
+          };
+        }(deleteButtons[deleteIndex]));
       }
       renderBooks(draftsSlot, drafts, false); renderBooks(publishedSlot, published, true);
       var draftCount = $("[data-desk-draft-count]", root), publishedCount = $("[data-desk-published-count]", root);

@@ -309,6 +309,7 @@ describe("Cube Dash Kobo compatibility", () => {
 describe("RESET and Kobo draft save regressions", () => {
   const legacy = readFileSync(new URL("../public/kfics-legacy.js", import.meta.url), "utf8");
   const social = readFileSync(new URL("../public/kfics-social.js", import.meta.url), "utf8");
+  const schema = readFileSync(new URL("../../supabase/schema.sql", import.meta.url), "utf8");
   const account = readFileSync(new URL("../account.html", import.meta.url), "utf8");
   const visual = readFileSync(new URL("../public/kfics-overwrite-visual.js", import.meta.url), "utf8");
   const upgradeSql = readFileSync(new URL("../../supabase/upgrades_shop.sql", import.meta.url), "utf8");
@@ -317,13 +318,22 @@ describe("RESET and Kobo draft save regressions", () => {
   const repairSql = readFileSync(new URL("../../supabase/20261212032843_kfics_overwrite_xp_reversal_constraint.sql", import.meta.url), "utf8");
   const profileGrantSql = readFileSync(new URL("../../supabase/20261212034500_profiles_self_service_update_grants.sql", import.meta.url), "utf8");
   const version = "20261212-reset-draft-v1";
-  const legacyVersion = "20261212-creator-reset-visible-v1";
+  const legacyVersion = "20261212-owner-delete-v1";
 
   it("uses linked CubeDash search for cover images rather than the narrow Wikimedia-only query", () => {
     expect(legacy).toContain("window.KficsCubeDash.imageSearchMany(term, function (data)");
     expect(legacy).toContain("distinct result");
     expect(legacy).not.toContain("commons.wikimedia.org/w/api.php");
     expect(legacy).toContain("Check the original source and usage rights before publishing");
+  });
+
+  it("lets authors delete their own books from the Desk after an explicit confirmation", () => {
+    expect(legacy).toContain('data-delete-book="');
+    expect(legacy).toContain("data-delete-confirmed");
+    expect(legacy).toContain('"DELETE", null, { Prefer: "return=representation" }');
+    expect(legacy).toContain('&author_id=eq." + encodeURIComponent(session.user.id)');
+    expect(schema).toContain('create policy "Authors delete their own stories"');
+    expect(schema).toContain('for delete to authenticated using (author_id = (select auth.uid()))');
   });
 
   it("requires the current RESET visual API instead of reusing an outdated loaded script", () => {
