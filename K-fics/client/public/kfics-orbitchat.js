@@ -104,15 +104,22 @@
 
   window.addEventListener("kfics-orbitchat-enabled", activate);
   if (!base || !key || base.indexOf("%VITE_") === 0 || key.indexOf("%VITE_") === 0) return;
-  fetch(base + "/rest/v1/rpc/kfics_orbitchat_enabled", {
-    method: "POST",
-    cache: "no-store",
-    headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: "{}"
-  }).then(function (response) {
-    if (!response.ok) throw new Error("OrbitChat state unavailable");
-    return response.json();
-  }).then(function (enabled) {
-    if (enabled === true) activate();
-  }).catch(function () { /* Fail closed: the global panel stays hidden if state cannot be verified. */ });
+  try {
+    var xhr = new XMLHttpRequest(), finished = false;
+    xhr.open("POST", base + "/rest/v1/rpc/kfics_orbitchat_enabled", true);
+    xhr.setRequestHeader("apikey", key);
+    xhr.setRequestHeader("Authorization", "Bearer " + key);
+    xhr.setRequestHeader("Content-Type", "application/json");
+    try { xhr.timeout = 25000; } catch (ignoreTimeout) {}
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4 || finished) return;
+      finished = true;
+      if (xhr.status < 200 || xhr.status >= 300) return;
+      var enabled = false;
+      try { enabled = JSON.parse(xhr.responseText); } catch (ignoreJson) {}
+      if (enabled === true) activate();
+    };
+    xhr.onerror = xhr.ontimeout = xhr.onabort = function () { finished = true; };
+    xhr.send("{}");
+  } catch (ignoreRequest) { /* Fail closed if the global state cannot be verified. */ }
 })();

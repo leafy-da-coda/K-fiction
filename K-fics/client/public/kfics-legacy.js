@@ -372,6 +372,13 @@
     if (author && authorId && window.KficsAvatar) window.KficsAvatar.render($(".story-of-day-author-avatar", slot), story.profiles || {}, author);
     if (author && story.profiles && window.KficsNameColors) window.KficsNameColors.apply($(".story-of-day-author", slot), story.profiles.name_color);
   }
+  function bookCounts(story) {
+    if ((story.content_type || "book") !== "book") return "";
+    return '<span class="kfics-book-counts" data-book-stat-id="' + esc(story.id) + '">Loading counts…</span>';
+  }
+  function updateBookCounts(storyId) {
+    if (window.KficsSocial) window.KficsSocial.refreshStats(storyId);
+  }
   function loadHome(done) {
     var section = $("#discover"), shelf, grid;
     if (!section || !configured()) { if (section) renderStoryOfDay(null, new Error("The story shelf is not available.")); if (done) done(new Error("The story shelf is not available.")); return; }
@@ -395,7 +402,7 @@
         authorName = story.profiles && story.profiles.display_name ? story.profiles.display_name : "K-fics reader";
         searchText = (story.title + " " + story.summary + " " + story.genre + " " + authorName).toLowerCase();
         var kind = story.content_type === "quiz" ? "Quiz" : (story.content_type === "poll" ? "Poll" : "Book");
-        html += '<article class="story-card" data-story-card data-genre="' + esc(String(story.genre || "").toLowerCase()) + '" data-search="' + esc(searchText) + '"><a class="story-card-main" href="/story?id=' + encodeURIComponent(story.id) + '">' + cover(story, false) + '<div class="story-card-copy"><span class="eyebrow">' + kind + ' · ' + esc(story.genre || "Other") + '</span><h3>' + esc(story.title) + '</h3><p>' + esc(story.summary || "A new item from the K-fics community.") + '</p><div class="story-meta"><span>' + (story.content_type === "quiz" ? "Take quiz" : (story.content_type === "poll" ? "Vote" : "Read")) + '</span><span>Open →</span></div></div></a><a class="story-card-author" href="/profile?id=' + encodeURIComponent(story.author_id) + '"><span class="story-card-author-avatar" data-story-author-index="' + i + '" aria-hidden="true"></span><span>By ' + esc(authorName) + '</span></a></article>';
+        html += '<article class="story-card" data-story-card data-genre="' + esc(String(story.genre || "").toLowerCase()) + '" data-search="' + esc(searchText) + '"><a class="story-card-main" href="/story?id=' + encodeURIComponent(story.id) + '">' + cover(story, false) + '<div class="story-card-copy"><span class="eyebrow">' + kind + ' · ' + esc(story.genre || "Other") + '</span><h3>' + esc(story.title) + '</h3><p>' + esc(story.summary || "A new item from the K-fics community.") + '</p>' + bookCounts(story) + '<div class="story-meta"><span>' + (story.content_type === "quiz" ? "Take quiz" : (story.content_type === "poll" ? "Vote" : "Read")) + '</span><span>Open →</span></div></div></a><a class="story-card-author" href="/profile?id=' + encodeURIComponent(story.author_id) + '"><span class="story-card-author-avatar" data-story-author-index="' + i + '" aria-hidden="true"></span><span>By ' + esc(authorName) + '</span></a></article>';
       }
       if (grid) grid.innerHTML = html;
       else { grid = document.createElement("div"); grid.className = "story-grid"; grid.innerHTML = html; if (shelf) shelf.parentNode.replaceChild(grid, shelf); }
@@ -403,6 +410,7 @@
       for (i = 0; i < avatarNodes.length; i++) { avatarIndex = Number(avatarNodes[i].getAttribute("data-story-author-index")); story = stories[avatarIndex]; if (story && story.profiles && window.KficsAvatar) window.KficsAvatar.render(avatarNodes[i], story.profiles, story.profiles.display_name); }
       var colorNodes = $$("[data-story-author-name-index]", grid), colorIndex, colorStory;
       for (i = 0; i < colorNodes.length; i++) { colorIndex = Number(colorNodes[i].getAttribute("data-story-author-name-index")); colorStory = stories[colorIndex]; if (colorStory && colorStory.profiles && window.KficsNameColors) window.KficsNameColors.apply(colorNodes[i], colorStory.profiles.name_color); }
+      updateBookCounts();
       reapplyFilter();
       if (done) done(null, stories);
     });
@@ -502,6 +510,11 @@
       var chapterSection = $(".chapter-list-section", root), detailStats = $(".detail-stats", root);
       if (chapterSection) chapterSection.hidden = story.content_type !== "book";
       if (detailStats && story.content_type !== "book") detailStats.hidden = true;
+      if (detailStats && (story.content_type || "book") === "book") {
+        var counts = document.createElement("span"); counts.className = "kfics-book-counts";
+        counts.setAttribute("data-book-stat-id", String(story.id)); counts.textContent = "Loading counts…";
+        detailStats.appendChild(counts); updateBookCounts(story.id);
+      }
       request("/rest/v1/chapters?select=id,title,chapter_order&story_id=eq." + encodeURIComponent(story.id) + "&order=chapter_order.asc", "GET", null, null, function (chapterError, chapters) {
         if (story.content_type !== "book") return;
         var list = root.querySelector(".chapter-list"), html = "", j, count = chapters ? chapters.length : 0;
@@ -566,6 +579,9 @@
         }
         READER_LIMITS = limits;
         var pages = paginateStoryContent(chapter.content || "", root.querySelector("[data-reader-copy]"), limits.wordsPerPage);
+        request("/rest/v1/rpc/kfics_record_story_read", "POST", { p_story_id: Number(story.id || storyId), p_chapter_id: Number(chapter.id), p_reader_token: clientDeviceToken }, null, function (readError) {
+          if (readError && window.console && window.console.warn) window.console.warn("Read count could not be recorded.");
+        });
         if (pages.length > limits.maxPagesPerChapter) notice("This chapter exceeds the current page cap. Its full text is still shown; ask an admin to increase the cap or split the chapter.", "error");
         request("/rest/v1/chapters?select=id,title,chapter_order&story_id=eq." + encodeURIComponent(story.id || storyId) + "&order=chapter_order.asc", "GET", null, null, function (chapterError, chapters) {
           if (chapterError || !chapters) {
@@ -621,7 +637,7 @@
         for (j = 0; j < rows.length; j++) {
           entry = rows[j]; story = entry.stories || {}; storyUrl = "/story?id=" + encodeURIComponent(entry.story_id);
           continueHref = entry.progress_chapter_id == null ? "" : "/read?storyId=" + encodeURIComponent(entry.story_id) + "&chapterId=" + encodeURIComponent(entry.progress_chapter_id);
-          html += '<article class="library-card">' + cover(story, true) + '<a class="library-card-copy" href="' + storyUrl + '"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title || "Saved story") + '</h3><p>' + esc(story.summary || "") + '</p><div class="library-meta">' + (isHistory ? "Reading progress saved" : "Saved to your bookmarks") + '</div></a>';
+          html += '<article class="library-card">' + cover(story, true) + '<a class="library-card-copy" href="' + storyUrl + '"><span class="eyebrow">' + esc(story.genre || "Story") + '</span><h3>' + esc(story.title || "Saved story") + '</h3><p>' + esc(story.summary || "") + '</p>' + bookCounts(story) + '<div class="library-meta">' + (isHistory ? "Reading progress saved" : "Saved to your bookmarks") + '</div></a>';
           if (continueHref) html += '<a class="button button-coral" href="' + continueHref + '">Continue reading</a>';
           html += '<a class="button button-outline" href="' + storyUrl + '">Book details</a></article>';
         }
@@ -631,6 +647,7 @@
       addGroup("Bookmarked books", bookmarks, false);
       var empty = root.querySelector(".empty-shelf");
       if (empty && empty.parentNode) empty.parentNode.replaceChild(groups, empty); else root.appendChild(groups);
+      updateBookCounts();
     }
     loadPage();
   }
@@ -660,7 +677,7 @@
           story = rows[j]; badge = isPublished ? "Published" : "Draft";
           var type = story.content_type || "book", kind = type === "quiz" ? "Quiz" : (type === "poll" ? "Poll" : "Book");
           editHref = type === "quiz" ? "/quiz-write?story=" + encodeURIComponent(story.id) : (type === "poll" ? "/poll-write?story=" + encodeURIComponent(story.id) : "/write?story=" + encodeURIComponent(story.id) + "&amp;edit=1&amp;v=bc23d1d");
-          html += '<article class="desk-book"><div class="desk-book-cover" aria-hidden="true">' + cover(story, true) + '</div><div class="desk-book-copy"><span class="desk-book-status' + (isPublished ? ' published' : '') + '">' + badge + ' · ' + kind + '</span><h3 class="desk-book-title">' + esc(story.title || "Untitled " + kind.toLowerCase()) + '</h3><p class="desk-book-summary">' + esc(story.summary || "No summary yet.") + '</p></div><div class="desk-book-actions"><a class="button button-outline" href="' + editHref + '" title="Edit this ' + kind.toLowerCase() + '">Edit ' + kind + '</a><button class="button button-outline desk-book-delete" type="button" data-delete-book="' + esc(story.id) + '">Delete ' + kind + '</button><div class="desk-delete-confirm" data-delete-confirm="' + esc(story.id) + '" hidden><p>Delete “' + esc(story.title || "Untitled " + kind.toLowerCase()) + '” and all its chapters and related data? This cannot be undone.</p><button class="button button-outline" type="button" data-delete-cancel>Keep it</button><button class="button button-coral" type="button" data-delete-confirmed>Delete permanently</button><p class="desk-delete-status" data-delete-status role="status"></p></div></div></article>';
+          html += '<article class="desk-book"><div class="desk-book-cover" aria-hidden="true">' + cover(story, true) + '</div><div class="desk-book-copy"><span class="desk-book-status' + (isPublished ? ' published' : '') + '">' + badge + ' · ' + kind + '</span><h3 class="desk-book-title">' + esc(story.title || "Untitled " + kind.toLowerCase()) + '</h3><p class="desk-book-summary">' + esc(story.summary || "No summary yet.") + '</p>' + bookCounts(story) + '</div><div class="desk-book-actions"><a class="button button-outline" href="' + editHref + '" title="Edit this ' + kind.toLowerCase() + '">Edit ' + kind + '</a><button class="button button-outline desk-book-delete" type="button" data-delete-book="' + esc(story.id) + '">Delete ' + kind + '</button><div class="desk-delete-confirm" data-delete-confirm="' + esc(story.id) + '" hidden><p>Delete “' + esc(story.title || "Untitled " + kind.toLowerCase()) + '” and all its chapters and related data? This cannot be undone.</p><button class="button button-outline" type="button" data-delete-cancel>Keep it</button><button class="button button-coral" type="button" data-delete-confirmed>Delete permanently</button><p class="desk-delete-status" data-delete-status role="status"></p></div></div></article>';
         }
         if (!html) html = isPublished ? '<div class="desk-empty">No published creations yet.</div>' : '<div class="desk-empty">No drafts yet. <a class="text-link" href="/create">Create something →</a></div>';
         slot.innerHTML = html;
@@ -680,6 +697,7 @@
         }(deleteButtons[deleteIndex]));
       }
       renderBooks(draftsSlot, drafts, false); renderBooks(publishedSlot, published, true);
+      updateBookCounts();
       var draftCount = $("[data-desk-draft-count]", root), publishedCount = $("[data-desk-published-count]", root);
       if (draftCount) draftCount.textContent = String(drafts.length);
       if (publishedCount) publishedCount.textContent = String(published.length);
@@ -1184,37 +1202,15 @@
     var links = $$('a[href="#discover"], a[href="/#discover"]'), i;
     for (i = 0; i < links.length; i++) links[i].onclick = function () { window.setTimeout(routeHome, 0); };
   }
-  function wireMoreMenu() {
-    var menus = $$('details[data-nav-more]'), i, menu, summary;
-    for (i = 0; i < menus.length; i++) {
-      menu = menus[i];
-      if ("open" in menu) continue;
-      summary = $("summary", menu);
-      if (!summary) continue;
-      summary.setAttribute("tabindex", "0");
-      summary.setAttribute("role", "button");
-      summary.setAttribute("aria-expanded", "false");
-      summary.onclick = function (event) {
-        var owner = this.parentNode, opened = owner.getAttribute("data-menu-open") === "true";
-        if (event && event.preventDefault) event.preventDefault();
-        owner.setAttribute("data-menu-open", opened ? "false" : "true");
-        this.setAttribute("aria-expanded", opened ? "false" : "true");
-      };
-      summary.onkeydown = function (event) {
-        var code = event && (event.keyCode || event.which);
-        if (code === 13 || code === 32) { if (event.preventDefault) event.preventDefault(); this.onclick(event); }
-      };
-    }
-  }
   function markNav(name) {
-    var links = $$("[data-site-nav] a"), i, more = $("[data-nav-more]"), moreActive = false;
+    var links = $$("[data-site-nav] a"), i, more = $("[data-nav-more]"), panel = $("[data-nav-more-panel]"), moreActive = false;
     for (i = 0; i < links.length; i++) {
       var on = links[i].getAttribute("data-nav") === name;
       links[i].className = on ? "current" : "";
       if (on) links[i].setAttribute("aria-current", "page"); else links[i].removeAttribute("aria-current");
-      if (on && more) { var parent = links[i].parentNode; while (parent && parent !== more) parent = parent.parentNode; if (parent === more) moreActive = true; }
+      if (on && panel) { var parent = links[i].parentNode; while (parent && parent !== panel) parent = parent.parentNode; if (parent === panel) moreActive = true; }
     }
-    if (more) more.className = "nav-more" + (moreActive ? " has-current" : "");
+    if (more) more.className = "nav-more-toggle" + (moreActive ? " has-current" : "");
   }
   /* Profile (cached per page) — also tells the nav whether to show the Admin link. */
   var profileState = { loaded: false, loading: false, value: null, waiting: [] };
@@ -1406,16 +1402,18 @@
     });
   }
   function ensureLyricsNav() {
-    var navs = $$("[data-site-nav]"), i, nav, link, before;
+    var navs = $$("[data-site-nav]"), i, nav, panel, link, before;
     for (i = 0; i < navs.length; i++) {
       nav = navs[i];
       if (nav.querySelector('[data-nav="lyrics"]')) continue;
+      panel = nav.querySelector("[data-nav-more-panel]");
+      if (!panel) continue;
       link = document.createElement("a");
       link.href = "/lyrics";
       link.setAttribute("data-nav", "lyrics");
       link.textContent = "Lyrics";
-      before = nav.querySelector("[data-nav-admin]");
-      if (before) nav.insertBefore(link, before); else nav.appendChild(link);
+      before = panel.querySelector("[data-nav-admin]");
+      if (before && before.parentNode === panel) panel.insertBefore(link, before); else panel.appendChild(link);
     }
     if (/^\/lyrics(?:-write)?\/?$/.test(window.location.pathname)) markNav("lyrics");
   }
@@ -1455,7 +1453,7 @@
   }
   function init() {
     enableKoboNativeSelects();
-    wireMoreMenu(); authUi(); accountUi(); wireRouting(); routeHome();
+    authUi(); accountUi(); wireRouting(); routeHome();
     ensureLyricsNav();
     if (!configured()) { loadDesk(); return; }
     showAdminLink(); showOverwriteMenu(); heartbeat(); window.setInterval(heartbeat, 120000); loadHome(); loadStory(); loadReader(); loadLibrary(); loadDesk(); wireSearch(); wireRefresh(); showAnnouncements();

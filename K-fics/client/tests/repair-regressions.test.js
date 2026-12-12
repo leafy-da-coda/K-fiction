@@ -318,7 +318,7 @@ describe("RESET and Kobo draft save regressions", () => {
   const repairSql = readFileSync(new URL("../../supabase/20261212032843_kfics_overwrite_xp_reversal_constraint.sql", import.meta.url), "utf8");
   const profileGrantSql = readFileSync(new URL("../../supabase/20261212034500_profiles_self_service_update_grants.sql", import.meta.url), "utf8");
   const version = "20261212-reset-draft-v1";
-  const legacyVersion = "20261212-owner-delete-v1";
+  const legacyVersion = "20261212-menu-social-v1";
 
   it("uses linked CubeDash search for cover images rather than the narrow Wikimedia-only query", () => {
     expect(legacy).toContain("window.KficsCubeDash.imageSearchMany(term, function (data)");

@@ -36,42 +36,85 @@
       });
   }
   function compatRequest(path, method, body, prefer, done) {
-    function send(retried) {
-      var auth = session(), xhr = new XMLHttpRequest();
-      xhr.open(method || "GET", baseUrl + path, true);
-      xhr.setRequestHeader("apikey", apiKey);
-      xhr.setRequestHeader("Authorization", "Bearer " + (auth && auth.access_token ? auth.access_token : apiKey));
-      xhr.setRequestHeader("Content-Type", "application/json");
-      xhr.setRequestHeader("Accept", "application/json");
-      if (prefer) xhr.setRequestHeader("Prefer", prefer);
+    var completed = false, active = null;
+    function finish(error, data) {
+      if (completed) return;
+      completed = true; active = null;
+      done(error, data);
+    }
+    function transport(url, verb, payload, auth, preference, callback) {
+      var xhr, settled = false;
+      function settle(error, data, code) {
+        if (settled || completed) return;
+        settled = true;
+        callback(error, data, code);
+      }
+      try {
+        xhr = new XMLHttpRequest(); active = xhr;
+        xhr.open(verb, baseUrl + url, true);
+        xhr.timeout = 25000;
+        xhr.setRequestHeader("apikey", apiKey);
+        if (auth) xhr.setRequestHeader("Authorization", "Bearer " + (auth.access_token || apiKey));
+        xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.setRequestHeader("Accept", "application/json");
+        if (preference) xhr.setRequestHeader("Prefer", preference);
+      } catch (error) { settle(error); return; }
       xhr.onreadystatechange = function () {
-        if (xhr.readyState !== 4) return;
+        // Status zero precedes timeout/error/abort events in some browsers.
+        if (xhr.readyState !== 4 || xhr.status === 0 || settled || completed) return;
         var data = null;
         try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (ignore) { data = xhr.responseText; }
-        if (xhr.status >= 200 && xhr.status < 300) { done(null, data); return; }
-        if (xhr.status === 401 && !retried && auth && auth.refresh_token) {
-          var refresh = new XMLHttpRequest();
-          refresh.open("POST", baseUrl + "/auth/v1/token?grant_type=refresh_token", true);
-          refresh.setRequestHeader("apikey", apiKey); refresh.setRequestHeader("Content-Type", "application/json");
-          refresh.onreadystatechange = function () {
-            if (refresh.readyState !== 4) return;
-            var value = null;
-            try { value = refresh.responseText ? JSON.parse(refresh.responseText) : null; } catch (ignoreRefresh) {}
-            if (refresh.status >= 200 && refresh.status < 300 && value && value.access_token) {
-              try { window.localStorage.setItem(SESSION_KEY, JSON.stringify(value)); } catch (ignoreStorage) {}
-              send(true);
-            } else done(new Error(value && (value.message || value.error_description) || "Your sign-in expired."));
-          };
-          refresh.send(JSON.stringify({ refresh_token: auth.refresh_token })); return;
-        }
-        done(new Error(data && (data.message || data.details || data.hint) || "The K-fics service returned an error."));
+        if (xhr.status >= 200 && xhr.status < 300) { settle(null, data, xhr.status); return; }
+        settle(new Error(data && (data.message || data.details || data.hint || data.error_description) || "The K-fics service returned an error."), data, xhr.status);
       };
-      xhr.send(body == null ? null : JSON.stringify(body));
+      xhr.onerror = function () { settle(new Error("Could not reach K-fics. Check your connection and try again.")); };
+      xhr.ontimeout = function () { settle(new Error("The K-fics request timed out. Please try again.")); };
+      xhr.onabort = function () { settle(new Error("The K-fics request was cancelled. Please try again.")); };
+      try { xhr.send(payload == null ? null : JSON.stringify(payload)); } catch (errorSend) { settle(errorSend); }
     }
-    try { send(false); } catch (error) { done(error); }
+    function send(retried, refreshedAuth) {
+      var auth = refreshedAuth || session() || { access_token: apiKey };
+      transport(path, method || "GET", body, auth, prefer, function (error, data, code) {
+        if (code === 401 && !retried && auth.refresh_token) {
+          transport("/auth/v1/token?grant_type=refresh_token", "POST", { refresh_token: auth.refresh_token }, null, null, function (refreshError, value) {
+            if (refreshError) { finish(refreshError); return; }
+            if (!value || !value.access_token) { finish(new Error("Your sign-in expired. Please sign in again.")); return; }
+            if (!value.user) value.user = auth.user;
+            if (!value.refresh_token) value.refresh_token = auth.refresh_token;
+            try { window.localStorage.setItem(SESSION_KEY, JSON.stringify(value)); } catch (ignoreStorage) {}
+            send(true, value);
+          });
+          return;
+        }
+        finish(error, data);
+      });
+    }
+    try { send(false); } catch (error) { finish(error); }
+    return { abort: function () {
+      if (completed) return;
+      var xhr = active;
+      finish(new Error("The K-fics request was cancelled. Please try again."));
+      if (xhr && xhr.abort) xhr.abort();
+    } };
   }
   function query(value) { return encodeURIComponent(String(value)); }
   function esc(value) { return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]; }); }
+  function numericId(value) {
+    if (typeof value === "number" && (!isFinite(value) || Math.floor(value) !== value || value > 9007199254740991)) throw new Error("Invalid comment or book id.");
+    var id = String(value == null ? "" : value).replace(/^0+/, "");
+    if (!/^[1-9][0-9]*$/.test(id) || id.length > 19 || (id.length === 19 && id > "9223372036854775807")) throw new Error("Invalid comment or book id.");
+    return id;
+  }
+  function bookId(value) {
+    var id = Number(numericId(value));
+    if (id > 2147483647) throw new Error("Invalid book id.");
+    return id;
+  }
+  function exactCount(value) {
+    if (typeof value === "number" && (!isFinite(value) || Math.floor(value) !== value || value > 9007199254740991)) return null;
+    var count = String(value == null ? "" : value);
+    return /^[0-9]+$/.test(count) ? count.replace(/^0+(?=[0-9])/, "") : null;
+  }
   function requireReady() {
     if (!baseUrl || !apiKey || baseUrl.indexOf("%VITE_") === 0 || apiKey.indexOf("%VITE_") === 0) throw new Error("K-fics is not configured.");
     if (!signedInUser()) throw new Error("Sign in to use this feature.");
@@ -151,103 +194,275 @@
     return progressQueue;
   }
 
-  function commentsPath(storyId) {
-    return "/rest/v1/story_comments?select=id,story_id,author_id,username,body,created_at,profiles!story_comments_author_id_fkey(id,display_name,name_color,avatar_path,avatar_emoji,avatar_design,avatar_animation)&story_id=eq." + query(storyId) + "&order=created_at.asc,id.asc&limit=100";
+  function commentsArgs(storyId, offset) {
+    return { p_story_id: bookId(storyId), p_limit: 50, p_offset: Math.max(0, Math.floor(Number(offset) || 0)) };
   }
-  function listComments(storyId) {
-    return request(commentsPath(storyId), "GET");
+  function listComments(storyId, offset) {
+    return request("/rest/v1/rpc/kfics_list_story_comments", "POST", commentsArgs(storyId, offset));
   }
-  function postComment(storyId, text) {
+  function postComment(storyId, text, parentId) {
     requireReady();
     var body = String(text || "").trim();
     if (body.length < 1 || body.length > 2000) return Promise.reject(new Error("Comments must be between 1 and 2,000 characters."));
-    return request("/rest/v1/story_comments", "POST", { story_id: Number(storyId), author_id: signedInUser().id, body: body }, "return=representation");
+    var payload = { story_id: bookId(storyId), author_id: signedInUser().id, body: body };
+    if (parentId != null) payload.parent_id = numericId(parentId);
+    return request("/rest/v1/story_comments", "POST", payload, "return=representation");
   }
   function deleteComment(commentId) {
     requireReady();
-    return request("/rest/v1/story_comments?id=eq." + query(commentId), "DELETE", null, "return=minimal");
+    return request("/rest/v1/story_comments?id=eq." + query(numericId(commentId)), "DELETE", null, "return=minimal");
   }
 
   /* Inject book-scoped comments + bookmark controls into any container; no legacy-page dependencies. */
   function mountBookTools(container, story, options) {
     options = options || {};
     if (!container || !story || story.id == null) throw new Error("Provide a container and a story with an id.");
-    var storyId = story.id, user = signedInUser(), wrap = document.createElement("section"), status = document.createElement("p");
+    var storyId = bookId(story.id), user = signedInUser(), published = story.status === "published", wrap = document.createElement("section");
+    var rows = [], offset = 0, hasMore = false, loading = false, loadVersion = 0, reply = null, posting = false, pendingLikes = {}, focusedTarget = "";
+    var linkedTarget = "", targetAutoPages = 0, maxTargetAutoPages = 10, likeVersion = 0, likeResults = {};
+    var initialTarget = /^#comment-([0-9]+)$/.exec(window.location && window.location.hash || "");
+    if (initialTarget) { try { linkedTarget = numericId(initialTarget[1]); } catch (ignoreInitialTarget) {} }
     wrap.className = "kfics-book-tools";
     wrap.innerHTML = '<div class="kfics-tools-bookmark"><button type="button" data-kfics-bookmark></button><span data-kfics-bookmark-status role="status"></span></div>' +
       '<section class="kfics-comments" aria-label="Book comments"><h2>Book comments</h2><div data-kfics-comment-list aria-live="polite"></div>' +
-      '<form data-kfics-comment-form><label>Leave a comment<textarea name="body" maxlength="2000" required rows="4"></textarea></label><div><span data-kfics-comment-count>0 / 2000</span><button type="submit">Post comment</button></div></form><p data-kfics-comment-status role="status"></p></section>';
+      '<div class="kfics-comments-pager"><span data-kfics-comments-loaded role="status">Loading comments…</span><button type="button" data-kfics-comments-more style="display:none">Load more</button><button type="button" data-kfics-comments-refresh>Refresh</button></div>' +
+      '<p data-kfics-comment-target-status role="status" style="display:none"></p>' +
+      '<form data-kfics-comment-form novalidate><div class="kfics-reply-target" data-kfics-reply-target style="display:none"><span data-kfics-reply-label></span><blockquote data-kfics-reply-quote></blockquote><button type="button" data-kfics-cancel-reply>Cancel reply</button></div>' +
+      '<label>Leave a comment<textarea name="body" maxlength="2000" required rows="4"></textarea></label><div><span data-kfics-comment-count>0 / 2000</span><button type="submit">Post comment</button></div></form><p data-kfics-comment-status role="status"></p></section>';
     container.appendChild(wrap);
     var bookmark = wrap.querySelector("[data-kfics-bookmark]"), bookmarkStatus = wrap.querySelector("[data-kfics-bookmark-status]"), list = wrap.querySelector("[data-kfics-comment-list]"), form = wrap.querySelector("[data-kfics-comment-form]"), commentStatus = wrap.querySelector("[data-kfics-comment-status]"), textarea = form.elements.body;
-    status.hidden = true;
+    var more = wrap.querySelector("[data-kfics-comments-more]"), refreshButton = wrap.querySelector("[data-kfics-comments-refresh]"), loaded = wrap.querySelector("[data-kfics-comments-loaded]"), submit = form.querySelector("button[type=submit]");
+    var replyTarget = wrap.querySelector("[data-kfics-reply-target]"), replyLabel = wrap.querySelector("[data-kfics-reply-label]"), replyQuote = wrap.querySelector("[data-kfics-reply-quote]"), cancelReply = wrap.querySelector("[data-kfics-cancel-reply]");
+    var targetStatus = wrap.querySelector("[data-kfics-comment-target-status]");
+    form.setAttribute("novalidate", "novalidate");
     bookmark.textContent = user ? "♡ Save book" : "Sign in to save this book";
-    bookmark.disabled = !user;
-    if (story.status !== "published") { bookmark.hidden = true; form.hidden = true; commentStatus.textContent = "Comments and bookmarks are available on published books."; }
-    if (!user) { form.hidden = true; commentStatus.textContent = "Sign in to leave a comment."; }
+    bookmark.disabled = true;
+    if (!user) { form.style.display = "none"; commentStatus.textContent = "Sign in to leave a comment, like, or reply."; }
+    if (!published) {
+      bookmark.style.display = "none"; form.style.display = "none";
+      wrap.querySelector(".kfics-comments-pager").style.display = "none";
+      commentStatus.textContent = "Comments and bookmarks are available on published books.";
+    }
 
-    function renderComments(rows) {
-      var html = "", viewer = signedInUser(), isOwner = viewer && String(story.author_id) === String(viewer.id), i, row, canDelete;
+    function findRow(id) {
+      for (var i = 0; i < rows.length; i++) if (rows[i].id === String(id)) return rows[i];
+      return null;
+    }
+    function profileFor(row) { return row.profiles && (Array.isArray(row.profiles) ? row.profiles[0] : row.profiles); }
+    function likeLabel(row) { return (row.liked_by_me ? "Unlike" : "Like") + " (" + row.like_count + ")"; }
+    function setLikeButton(button, row) {
+      button.textContent = likeLabel(row);
+      button.setAttribute("aria-pressed", row.liked_by_me ? "true" : "false");
+      button.setAttribute("aria-label", likeLabel(row) + " — " + row.like_count + (row.like_count === "1" ? " like" : " likes"));
+    }
+    function refreshBadgesAndStats() {
+      try { if (window.KficsNotifications && typeof window.KficsNotifications.refresh === "function") window.KficsNotifications.refresh(); } catch (ignoreNotifications) {}
+      try { if (window.KficsSocial && typeof window.KficsSocial.refreshStats === "function") window.KficsSocial.refreshStats(storyId); } catch (ignoreStats) {}
+    }
+    function updateReply() {
+      replyTarget.style.display = reply ? "" : "none";
+      replyLabel.textContent = reply ? "Reply to " + reply.username + " · Comment #" + reply.id : "";
+      replyQuote.textContent = reply ? reply.body : "";
+      submit.textContent = reply ? "Post reply" : "Post comment";
+    }
+    function setPosting(value) {
+      posting = value; submit.disabled = value; textarea.disabled = value; cancelReply.disabled = value;
+      Array.prototype.forEach.call(list.querySelectorAll("[data-kfics-reply]"), function (button) { button.disabled = value; });
+    }
+    function focusHashTarget() {
+      var hash = window.location && window.location.hash || "", match = /^#comment-([0-9]+)$/.exec(hash), id, target;
+      if (!match) return;
+      try { id = numericId(match[1]); } catch (ignoreId) { return; }
+      target = list.querySelector("#comment-" + id);
+      if (!target) return;
+      target.className += " kfics-comment-target";
+      if (focusedTarget === id || document.activeElement === textarea) return;
+      focusedTarget = id;
+      if (target.focus) target.focus();
+      if (target.scrollIntoView) target.scrollIntoView(false);
+    }
+    function renderComments() {
+      var html = "", viewer = signedInUser(), isOwner = viewer && String(story.author_id) === String(viewer.id), i, row, canDelete, parent;
       for (i = 0; i < rows.length; i++) {
         row = rows[i]; canDelete = viewer && (String(row.author_id) === String(viewer.id) || isOwner);
-        html += '<article class="kfics-comment"><header><span class="kfics-comment-author"><span class="inline-author-avatar comment-author-avatar" data-comment-avatar="' + esc(row.id) + '" aria-hidden="true"></span><strong data-comment-name="' + esc(row.id) + '">' + esc(row.username) + '</strong></span><time datetime="' + esc(row.created_at) + '">' + esc(new Date(row.created_at).toLocaleString()) + '</time></header><p>' + esc(row.body) + '</p>' + (canDelete ? '<button type="button" data-kfics-delete="' + esc(row.id) + '">Remove</button>' : '') + '</article>';
+        parent = row.parent_id ? findRow(row.parent_id) : null;
+        html += '<article id="comment-' + esc(row.id) + '" class="kfics-comment' + (row.parent_id ? ' kfics-comment-reply' : '') + '" tabindex="-1"><header><span class="kfics-comment-author"><span class="inline-author-avatar comment-author-avatar" data-comment-avatar="' + esc(row.id) + '" aria-hidden="true"></span><strong data-comment-name="' + esc(row.id) + '">' + esc(row.username) + '</strong></span><time datetime="' + esc(row.created_at) + '">' + esc(new Date(row.created_at).toLocaleString()) + '</time></header>';
+        if (row.parent_id) html += '<div class="kfics-comment-reply-context">Reply to ' + esc(row.reply_to || (parent && parent.username) || "reader") + ' · <a href="#comment-' + esc(row.parent_id) + '">Comment #' + esc(row.parent_id) + '</a>' + (parent ? '<blockquote>' + esc(String(parent.body || "").slice(0, 180)) + (String(parent.body || "").length > 180 ? '…' : '') + '</blockquote>' : '') + '</div>';
+        html += '<p>' + esc(row.body) + '</p><div class="kfics-comment-actions">';
+        if (viewer) html += '<button type="button" data-kfics-like="' + esc(row.id) + '" aria-pressed="' + (row.liked_by_me ? 'true' : 'false') + '"' + (pendingLikes[row.id] ? ' disabled' : '') + '>' + esc(likeLabel(row)) + '</button><button type="button" data-kfics-reply="' + esc(row.id) + '"' + (posting ? ' disabled' : '') + '>Reply</button>';
+        else html += '<span>' + esc(row.like_count) + (row.like_count === "1" ? ' like' : ' likes') + '</span><a href="/account">Sign in to like or reply</a>';
+        html += (canDelete ? '<button type="button" data-kfics-delete="' + esc(row.id) + '">Remove</button>' : '') + '</div></article>';
       }
       list.innerHTML = html || '<p>No comments yet. Start the conversation.</p>';
       if (window.KficsAvatar) Array.prototype.forEach.call(list.querySelectorAll("[data-comment-avatar]"), function (avatar) {
-        var comment;
-        for (var index = 0; index < rows.length; index++) if (String(rows[index].id) === avatar.getAttribute("data-comment-avatar")) { comment = rows[index]; break; }
-        if (comment) { var profile = comment.profiles && (Array.isArray(comment.profiles) ? comment.profiles[0] : comment.profiles); window.KficsAvatar.render(avatar, profile || { display_name: comment.username }, comment.username); }
+        var comment = findRow(avatar.getAttribute("data-comment-avatar"));
+        if (comment) window.KficsAvatar.render(avatar, profileFor(comment) || { display_name: comment.username }, comment.username);
       });
       if (window.KficsNameColors) Array.prototype.forEach.call(list.querySelectorAll("[data-comment-name]"), function (nameNode) {
-        for (var index = 0; index < rows.length; index++) if (String(rows[index].id) === nameNode.getAttribute("data-comment-name")) { var profile = rows[index].profiles && (Array.isArray(rows[index].profiles) ? rows[index].profiles[0] : rows[index].profiles); if (profile) window.KficsNameColors.apply(nameNode, profile.name_color); break; }
+        var comment = findRow(nameNode.getAttribute("data-comment-name")), profile = comment && profileFor(comment);
+        if (profile) window.KficsNameColors.apply(nameNode, profile.name_color);
       });
-      Array.prototype.forEach.call(list.querySelectorAll("[data-kfics-delete]"), function (button) {
+      Array.prototype.forEach.call(list.querySelectorAll("[data-kfics-like]"), function (button) {
+        var row = findRow(button.getAttribute("data-kfics-like"));
+        setLikeButton(button, row);
         button.addEventListener("click", function () {
-          button.disabled = true;
-          compatRequest("/rest/v1/story_comments?id=eq." + query(button.getAttribute("data-kfics-delete")), "DELETE", null, "return=minimal", function (error) {
-            if (error) { button.disabled = false; commentStatus.textContent = error.message; } else refresh();
+          if (pendingLikes[row.id]) return;
+          try { requireReady(); } catch (errorAuth) { commentStatus.textContent = errorAuth.message; return; }
+          pendingLikes[row.id] = true; button.disabled = true;
+          compatRequest("/rest/v1/rpc/kfics_set_comment_like", "POST", { p_comment_id: row.id, p_liked: !row.liked_by_me }, null, function (error, value) {
+            var count = value && exactCount(value.like_count), current = findRow(row.id), currentButton = list.querySelector('[data-kfics-like="' + row.id + '"]');
+            pendingLikes[row.id] = false;
+            if (!error && (!value || typeof value.liked !== "boolean" || count == null)) error = new Error("The like could not be confirmed. Please try again.");
+            if (error) commentStatus.textContent = error.message;
+            else {
+              row.liked_by_me = value.liked; row.like_count = count;
+              likeResults[row.id] = { version: ++likeVersion, liked: value.liked, count: count };
+              if (current) { current.liked_by_me = value.liked; current.like_count = count; }
+              commentStatus.textContent = value.liked ? "Comment liked." : "Comment like removed.";
+            }
+            button.disabled = false;
+            if (currentButton && current) { setLikeButton(currentButton, current); currentButton.disabled = false; }
           });
         });
       });
+      Array.prototype.forEach.call(list.querySelectorAll("[data-kfics-reply]"), function (button) {
+        button.addEventListener("click", function () {
+          if (posting) return;
+          var row = findRow(button.getAttribute("data-kfics-reply"));
+          if (!row) return;
+          reply = { id: row.id, username: String(row.username || "reader"), body: String(row.body || "") };
+          updateReply();
+          commentStatus.textContent = "Replying to " + reply.username + ".";
+          if (textarea.focus) textarea.focus();
+        });
+      });
+      Array.prototype.forEach.call(list.querySelectorAll("[data-kfics-delete]"), function (button) {
+        button.addEventListener("click", function () {
+          if (button.disabled) return;
+          try { requireReady(); } catch (errorAuth) { commentStatus.textContent = errorAuth.message; return; }
+          button.disabled = true;
+          compatRequest("/rest/v1/story_comments?id=eq." + query(button.getAttribute("data-kfics-delete")), "DELETE", null, "return=minimal", function (error) {
+            button.disabled = false;
+            if (error) commentStatus.textContent = error.message;
+            else { refresh(); commentStatus.textContent = "Comment removed."; refreshBadgesAndStats(); }
+          });
+        });
+      });
+      focusHashTarget();
     }
-    function refresh() {
-      compatRequest(commentsPath(storyId), "GET", null, null, function (error, rows) {
-        if (error) list.textContent = error.message;
-        else renderComments(rows || []);
+    function updatePager() {
+      refreshButton.disabled = loading;
+      more.disabled = loading || !hasMore;
+      more.style.display = hasMore ? "" : "none";
+    }
+    function seekLinkedTarget() {
+      if (!linkedTarget) return;
+      if (findRow(linkedTarget)) { targetStatus.style.display = "none"; targetStatus.textContent = ""; return; }
+      targetStatus.style.display = "";
+      if (!hasMore) { targetStatus.textContent = "The linked comment #" + linkedTarget + " is unavailable. It may have been removed."; return; }
+      if (targetAutoPages >= maxTargetAutoPages) { targetStatus.textContent = "The linked comment is further down. Choose Load more to find comment #" + linkedTarget + "."; return; }
+      targetAutoPages++;
+      targetStatus.textContent = "Looking for linked comment #" + linkedTarget + "…";
+      loadComments(true);
+    }
+    function loadComments(append) {
+      if (!published || (append && (loading || !hasMore))) return;
+      var version = ++loadVersion, start = append ? offset : 0, startedLikeVersion = likeVersion;
+      if (!append) targetAutoPages = 0;
+      loading = true; updatePager();
+      compatRequest("/rest/v1/rpc/kfics_list_story_comments", "POST", commentsArgs(storyId, start), null, function (error, incoming) {
+        if (version !== loadVersion) return;
+        loading = false;
+        if (!error && !Array.isArray(incoming)) error = new Error("Comments could not be loaded. Please try again.");
+        if (error) {
+          commentStatus.textContent = error.message;
+          if (!rows.length) loaded.textContent = "Comments unavailable.";
+          if (linkedTarget && !findRow(linkedTarget)) {
+            targetStatus.style.display = "";
+            targetStatus.textContent = "Could not find linked comment #" + linkedTarget + ". Use Refresh or Load more to try again.";
+          }
+          updatePager(); return;
+        }
+        if (!append) rows = [];
+        var previousLength = rows.length;
+        for (var i = 0; i < incoming.length; i++) {
+          var row = incoming[i], id, parentId = null, count = row && exactCount(row.like_count);
+          if (!row || count == null || Number(row.story_id) !== storyId) continue;
+          try { id = numericId(row.id); if (row.parent_id != null) parentId = numericId(row.parent_id); } catch (ignoreRow) { continue; }
+          row.id = id; row.parent_id = parentId; row.like_count = count; row.liked_by_me = row.liked_by_me === true;
+          // A refresh begun before a completed like must not undo its confirmed result.
+          if (likeResults[id] && likeResults[id].version > startedLikeVersion) {
+            row.liked_by_me = likeResults[id].liked; row.like_count = likeResults[id].count;
+          }
+          if (!findRow(id)) rows.push(row);
+        }
+        offset = start + incoming.length; hasMore = incoming.length === 50 && (!append || rows.length > previousLength);
+        loaded.textContent = rows.length + (rows.length === 1 ? " comment loaded." : " comments loaded.");
+        renderComments(); updatePager();
+        seekLinkedTarget();
       });
     }
-    refresh();
-    if (user) {
-      try { getLibraryEntry(storyId).then(function (rows) {
-        var saved = rows && rows.length > 0 && rows[0].is_bookmarked === true;
+    function refresh() { loadComments(false); }
+    more.addEventListener("click", function () { loadComments(true); });
+    refreshButton.addEventListener("click", refresh);
+    cancelReply.addEventListener("click", function () {
+      if (posting) return;
+      reply = null; updateReply(); commentStatus.textContent = "Reply cancelled. You can leave a new comment.";
+    });
+    if (published) refresh();
+    if (user && published) {
+      var saved = null;
+      function paintBookmark() {
         bookmark.textContent = saved ? "✓ Saved to library" : "♡ Save book";
         bookmark.setAttribute("aria-pressed", saved ? "true" : "false");
-        bookmark.onclick = function () {
-          bookmark.disabled = true;
-          (saved ? removeBookmark(storyId) : saveBookmark(storyId)).then(function () {
-            saved = !saved; bookmark.textContent = saved ? "✓ Saved to library" : "♡ Save book";
-            bookmark.setAttribute("aria-pressed", saved ? "true" : "false"); bookmarkStatus.textContent = saved ? "Book saved." : "Book removed from your library.";
-          }).catch(function (error) { bookmarkStatus.textContent = error.message; }).then(function () { bookmark.disabled = false; });
-        };
-      }).catch(function (error) { bookmarkStatus.textContent = error.message; }); } catch (bookmarkError) { bookmarkStatus.textContent = "Library controls are unavailable in this browser."; }
+      }
+      function loadBookmark() {
+        bookmark.disabled = true;
+        compatRequest("/rest/v1/library_entries?select=story_id,is_bookmarked&user_id=eq." + query(user.id) + "&story_id=eq." + query(storyId) + "&limit=1", "GET", null, null, function (error, entries) {
+          if (!error && !Array.isArray(entries)) error = new Error("Your library could not be checked. Please try again.");
+          if (error) { bookmarkStatus.textContent = error.message; bookmark.textContent = "Retry library check"; }
+          else { saved = entries.length > 0 && entries[0].is_bookmarked === true; paintBookmark(); bookmarkStatus.textContent = ""; }
+          bookmark.disabled = false;
+        });
+      }
+      bookmark.onclick = function () {
+        if (bookmark.disabled) return;
+        if (saved == null) { loadBookmark(); return; }
+        try { requireReady(); } catch (errorAuth) { bookmarkStatus.textContent = errorAuth.message; return; }
+        bookmark.disabled = true;
+        var desired = !saved, viewer = signedInUser();
+        var path = desired ? "/rest/v1/library_entries?on_conflict=user_id%2Cstory_id" : "/rest/v1/library_entries?user_id=eq." + query(viewer.id) + "&story_id=eq." + query(storyId);
+        var payload = desired ? { user_id: viewer.id, story_id: storyId, is_bookmarked: true } : { is_bookmarked: false };
+        compatRequest(path, desired ? "POST" : "PATCH", payload, desired ? "resolution=merge-duplicates,return=representation" : "return=minimal", function (error) {
+          if (error) bookmarkStatus.textContent = error.message;
+          else { saved = desired; paintBookmark(); bookmarkStatus.textContent = saved ? "Book saved." : "Book removed from your library."; }
+          bookmark.disabled = false;
+        });
+      };
+      loadBookmark();
       textarea.addEventListener("input", function () { wrap.querySelector("[data-kfics-comment-count]").textContent = textarea.value.length + " / 2000"; });
       form.addEventListener("submit", function (event) {
         event.preventDefault();
-        var submit = form.querySelector("button[type=submit]"), body = String(textarea.value || "").trim();
-        submit.disabled = true;
+        if (posting) return;
+        var body = String(textarea.value || "").trim(), viewer;
         if (!body || body.length > 2000) {
           commentStatus.textContent = "Comments must be between 1 and 2,000 characters.";
-          submit.disabled = false;
           return;
         }
-        compatRequest("/rest/v1/story_comments", "POST", { story_id: Number(storyId), author_id: user.id, body: body }, "return=representation", function (error) {
+        try { requireReady(); viewer = signedInUser(); } catch (errorAuth) { commentStatus.textContent = errorAuth.message; return; }
+        var payload = { story_id: storyId, author_id: viewer.id, body: body }, wasReply = !!reply;
+        if (reply) payload.parent_id = numericId(reply.id);
+        setPosting(true); commentStatus.textContent = wasReply ? "Posting reply…" : "Posting comment…";
+        compatRequest("/rest/v1/story_comments", "POST", payload, "return=representation", function (error) {
+          setPosting(false);
           if (error) commentStatus.textContent = error.message;
           else {
-            textarea.value = "";
+            textarea.value = ""; reply = null; updateReply();
             wrap.querySelector("[data-kfics-comment-count]").textContent = "0 / 2000";
-            commentStatus.textContent = "Comment posted.";
             refresh();
+            commentStatus.textContent = wasReply ? "Reply posted." : "Comment posted.";
+            refreshBadgesAndStats();
           }
-          submit.disabled = false;
         });
       });
     }

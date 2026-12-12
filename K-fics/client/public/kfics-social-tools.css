@@ -1,0 +1,39 @@
+/* Simple controls and normal document flow, without a modern layout dependency. */
+.kfics-book-counts { display:block; margin:8px 0; color:#292624; font:14px/1.5 Arial,Helvetica,sans-serif; }
+.kfics-comment-actions, .kfics-comments-pager, .kfics-notification-actions, .kfics-notifications-controls { display:block; margin:10px 0; }
+.kfics-book-tools button, .kfics-comments button, .kfics-comments-pager button, .kfics-notifications-page button, .kfics-notifications-page a.button {
+  display:inline-block; min-height:44px; padding:10px 14px; margin:4px 6px 4px 0; border:1px solid #333; border-radius:6px;
+  background:#fff; color:#111; -webkit-text-fill-color:currentColor; font:600 15px/1.4 Arial,Helvetica,sans-serif;
+  text-align:center; vertical-align:middle; cursor:pointer; -webkit-appearance:none; appearance:none;
+  transition:none; animation:none; transform:none; box-shadow:none;
+}
+.kfics-comments button[aria-pressed="true"] { background:#111; color:#fff; }
+.kfics-book-tools button:disabled, .kfics-notifications-page button:disabled { background:#eee; color:#555; cursor:default; }
+.kfics-comments textarea { display:block; width:100%; min-height:100px; padding:10px; margin:8px 0; border:1px solid #333; border-radius:5px; color:#111; background:#fff; font:16px/1.5 Arial,Helvetica,sans-serif; }
+.kfics-comment { display:block; margin:12px 0; padding:14px; border:1px solid #999; border-radius:7px; background:#fff; color:#111; }
+.kfics-comment header { display:block; }
+.kfics-comment time { display:block; margin:6px 0; font-size:13px; color:#444; }
+.kfics-comment p { white-space:pre-wrap; word-wrap:break-word; overflow-wrap:break-word; }
+.kfics-comment-reply { margin-left:16px; border-left:3px solid #333; }
+.kfics-reply-target { display:block; margin:8px 0; padding:10px; border-left:3px solid #111; color:#111; background:#eee; }
+.kfics-notifications-page { max-width:850px; padding:0 16px; }
+.kfics-notification { display:block; margin:12px 0; padding:16px; border:1px solid #999; border-radius:8px; background:#fff; color:#111; }
+.kfics-notification.unread { border-left:4px solid #111; }
+.kfics-notification strong { display:block; font-size:17px; }
+.kfics-notification time { display:block; color:#444; font-size:13px; }
+.kfics-notification-body { white-space:pre-wrap; word-wrap:break-word; }
+.kfics-notification-read { display:inline-block; margin:6px; font-weight:700; }
+.kfics-book-tools button:focus, .kfics-notifications-page button:focus, .kfics-notifications-page a:focus { outline:2px solid #111; outline-offset:2px; }
+@media (max-width:520px) {
+  .kfics-notifications-page { padding:0 10px; }
+  .kfics-comment { padding:10px; }
+  .kfics-comment-reply { margin-left:8px; }
+}
+
+.kfics-comment-target { border:2px solid #111; }
+.kfics-comment-reply-context { display:block; font-size:14px; line-height:1.5; margin:8px 0; color:#333; }
+.kfics-comment-reply-context blockquote { margin:8px 0; padding-left:10px; border-left:2px solid #999; }
+.kfics-read-count-note { font-size:13px; line-height:1.5; color:#333; }
+.static-page .top-actions [data-overwrite-menu][hidden],
+.static-page .top-actions [data-overwrite-reset-menu][hidden],
+.static-page .top-actions [data-overwrite-helper-menu][hidden] { display:none !important; }

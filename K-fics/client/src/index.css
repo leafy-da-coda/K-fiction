@@ -949,64 +949,88 @@ button, input, textarea, select { border-radius: 5px; }
 .chapter-format-tools [data-format-unlock][hidden]{display:none!important}.chapter-format-tools{margin:14px 0;padding:14px;border:1px solid #d8cfc3;border-radius:12px;background:#fff}
 
 
-/* One consistent, Kobo-friendly menu: four common destinations plus grouped secondary pages. */
-.site-nav { padding: 6px 3vw; }
+/* Kobo-friendly menu: native controls, solid colors, and secondary links in document flow. */
+.site-nav {
+  display: block;
+  padding: 6px 12px;
+  text-align: center;
+  background: #f6f2e9;
+  border-bottom: 1px solid #cfc6b7;
+}
 .site-nav > a,
-.site-nav > .nav-more > summary {
+.site-nav > .nav-more-toggle {
   display: inline-block;
+  box-sizing: border-box;
+  min-width: 44px;
   min-height: 44px;
-  line-height: 44px;
-  padding: 0 15px;
+  max-width: 100%;
+  line-height: 24px;
+  padding: 10px 12px;
   margin: 2px;
+  background: #f6f2e9;
   color: #514b42;
   font-size: 16px;
   font-weight: 600;
   text-decoration: none;
   vertical-align: top;
+  text-align: center;
+  white-space: normal;
   border: 0;
-  border-bottom: 3px solid transparent;
+  border-bottom: 3px solid #f6f2e9;
   cursor: pointer;
 }
-.site-nav > .nav-more { display: inline-block; position: relative; vertical-align: top; }
-.site-nav > .nav-more > summary { list-style: none; }
-.site-nav > .nav-more > summary::-webkit-details-marker { display: none; }
-.site-nav > .nav-more > summary:after { content: " ▾"; font-size: 12px; }
+.site-nav > .nav-more-toggle {
+  border: 1px solid #cfc6b7;
+  border-bottom: 3px solid #cfc6b7;
+  border-radius: 4px;
+}
 .site-nav > a.current,
-.site-nav > .nav-more.has-current > summary { border-bottom-color: #b45f49; font-weight: 800; }
-.site-nav .nav-more-panel { display: none; }
-.site-nav > .nav-more[open] > .nav-more-panel,
-.site-nav > .nav-more[data-menu-open="true"] > .nav-more-panel {
+.site-nav > .nav-more-toggle.has-current { border-bottom-color: #292624; color: #302e29; font-weight: 800; }
+.site-nav > .nav-more-panel {
   display: block;
-  position: absolute;
-  z-index: 40;
-  top: 100%;
-  right: 0;
-  min-width: 190px;
+  margin: 6px 0 0;
   padding: 6px;
   text-align: left;
   background: #fffdf9;
   border: 1px solid #cfc6b7;
-  box-shadow: 0 8px 20px #29262422;
 }
 .site-nav .nav-more-panel a {
   display: block;
+  box-sizing: border-box;
+  min-width: 44px;
   min-height: 44px;
-  line-height: 20px;
-  padding: 12px 13px;
+  line-height: 24px;
+  padding: 10px 12px;
   margin: 0;
   border: 0;
-  font-size: 15px;
+  background: #fffdf9;
+  font-size: 16px;
   color: #514b42;
+  text-decoration: none;
   white-space: normal;
+  word-wrap: break-word;
 }
 .site-nav .nav-more-panel a.current { background: #f0eae2; color: #302e29; font-weight: 800; }
 .site-nav a:focus,
-.site-nav summary:focus,
-.site-nav .nav-more-panel a:focus { outline: 2px solid #9f4937; outline-offset: 1px; }
+.site-nav .nav-more-toggle:focus { outline: 2px solid #292624; outline-offset: 1px; }
 .site-footer { padding-left: 4.3vw; }
-@media (max-width: 900px) {
-  .site-nav { padding: 5px 8px; }
-  .site-nav > a,
-  .site-nav > .nav-more > summary { padding: 0 10px; font-size: 15px; }
-  .site-nav > .nav-more[open] > .nav-more-panel { min-width: 180px; }
+
+/* One rounded black K-fics box replaces the separate icon and period. */
+.topbar a.brand,
+.static-page .topbar a.brand {
+  display: inline-block;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 16px;
+  text-align: center;
+  vertical-align: middle;
+  background: #000;
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: 0;
+  text-decoration: none;
 }
