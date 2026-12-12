@@ -3,7 +3,7 @@ begin;
 
 alter table public.kfics_xp_ledger drop constraint if exists kfics_xp_ledger_event_type_check;
 alter table public.kfics_xp_ledger add constraint kfics_xp_ledger_event_type_check
-  check (event_type in ('book_publish','chapter_publish','overwrite_adjust','owner_adjust','admin_adjust','xp_purchase'));
+  check (event_type in ('book_publish','chapter_publish','overwrite_adjust','owner_adjust','admin_adjust','xp_purchase','overwrite_adjust_reversal'));
 
 create table if not exists public.kfics_xp_unlocks (
   user_id uuid not null references public.profiles(id) on delete cascade,

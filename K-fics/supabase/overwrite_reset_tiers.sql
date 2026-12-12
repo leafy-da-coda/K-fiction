@@ -14,7 +14,7 @@ create unique index if not exists kfics_xp_ledger_reversal_once_idx
   on public.kfics_xp_ledger(reversal_of) where reversal_of is not null;
 alter table public.kfics_xp_ledger drop constraint if exists kfics_xp_ledger_event_type_check;
 alter table public.kfics_xp_ledger add constraint kfics_xp_ledger_event_type_check
-  check (event_type in ('book_publish', 'chapter_publish', 'overwrite_adjust', 'owner_adjust', 'overwrite_adjust_reversal'));
+  check (event_type in ('book_publish', 'chapter_publish', 'overwrite_adjust', 'owner_adjust', 'admin_adjust', 'xp_purchase', 'overwrite_adjust_reversal'));
 
 -- RESET belongs to the one active, non-Creator claimant. Creator's separate
 -- testing access can use Overwrite editing but cannot reset data or XP.

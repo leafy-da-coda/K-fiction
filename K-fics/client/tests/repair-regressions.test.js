@@ -144,6 +144,9 @@ describe("Cube Dash account link proxy", () => {
 describe("RESET and Kobo draft save regressions", () => {
   const legacy = readFileSync(new URL("../public/kfics-legacy.js", import.meta.url), "utf8");
   const visual = readFileSync(new URL("../public/kfics-overwrite-visual.js", import.meta.url), "utf8");
+  const upgradeSql = readFileSync(new URL("../../supabase/upgrades_shop.sql", import.meta.url), "utf8");
+  const resetSql = readFileSync(new URL("../../supabase/overwrite_reset_tiers.sql", import.meta.url), "utf8");
+  const repairSql = readFileSync(new URL("../../supabase/20261212032843_kfics_overwrite_xp_reversal_constraint.sql", import.meta.url), "utf8");
   const version = "20261212-reset-draft-v1";
 
   it("requires the current RESET visual API instead of reusing an outdated loaded script", () => {
@@ -166,6 +169,14 @@ describe("RESET and Kobo draft save regressions", () => {
     expect(legacyPages.length).toBeGreaterThan(0);
     legacyPages.forEach((file) => {
       expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-legacy.js?v=" + version);
+    });
+  });
+
+  it("keeps RESET reversal and XP upgrade event types in every ledger constraint definition", () => {
+    [upgradeSql, resetSql, repairSql].forEach((sql) => {
+      expect(sql).toContain("overwrite_adjust_reversal");
+      expect(sql).toContain("admin_adjust");
+      expect(sql).toContain("xp_purchase");
     });
   });
 });
