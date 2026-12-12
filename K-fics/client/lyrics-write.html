@@ -14,7 +14,24 @@
 <body class="static-page">
   <div class="app-frame">
     <header class="topbar"><a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a><nav class="top-actions"><a class="button button-quiet" href="/lyrics">← Back to lyrics</a></nav></header>
-    <nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/desk" data-nav="desk">Desk</a><a href="/profile" data-nav="profile">Profile</a><a href="/upgrades" data-nav="upgrades">Upgrades</a><a href="/lyrics" data-nav="lyrics" class="current" aria-current="page">Lyrics</a><a href="/community" data-nav="community">Community</a><a href="https://orbit-chat.therealandyfromtoystory.workers.dev/" data-nav="chat">Chat</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a></nav>
+    <nav class="site-nav" aria-label="Main navigation" data-site-nav>
+  <a href="/#discover" data-nav="discover">Discover</a>
+  <a href="/library" data-nav="library">Library</a>
+  <a href="/desk" data-nav="desk">My Desk</a>
+  <a href="/community" data-nav="community">Community</a>
+  <details class="nav-more has-current" data-nav-more>
+    <summary>More</summary>
+    <div class="nav-more-panel">
+      <a href="/profile" data-nav="profile">Profile</a>
+      <a href="/account" data-nav="account">Account</a>
+      <a href="/upgrades" data-nav="upgrades">Upgrades</a>
+      <a href="https://orbit-chat.therealandyfromtoystory.workers.dev/" data-nav="chat">Chat</a>
+      <a href="/suggestions" data-nav="suggest">Suggestions</a>
+      <a href="/lyrics" data-nav="lyrics" class="current" aria-current="page">Lyrics</a>
+      <a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a>
+    </div>
+  </details>
+</nav>
     <main class="lyrics-editor editor-wrap" data-lyrics-editor>
       <div class="editor-top"><div><span class="section-kicker">THE LYRICS ROOM</span><h1 data-lyrics-heading>Share a song.</h1><p>Save a draft, or publish lyrics you have the right to share.</p></div><span class="draft-status" data-lyrics-state>Draft</span></div>
       <p class="lyrics-help"><strong>Rights and credit:</strong> Crediting another artist does not replace permission. Publish other people’s copyrighted lyrics only when you have permission or a valid licence; Creative Commons works must follow their licence terms. Public-domain lyrics may be shared with appropriate credit. Don’t paste lyrics you are not authorized to publish.</p>

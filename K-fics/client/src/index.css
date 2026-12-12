@@ -947,3 +947,66 @@ button, input, textarea, select { border-radius: 5px; }
 .reading-copy img{max-width:100%;height:auto;display:block;margin:1em auto;border-radius:8px}
 
 .chapter-format-tools [data-format-unlock][hidden]{display:none!important}.chapter-format-tools{margin:14px 0;padding:14px;border:1px solid #d8cfc3;border-radius:12px;background:#fff}
+
+
+/* One consistent, Kobo-friendly menu: four common destinations plus grouped secondary pages. */
+.site-nav { padding: 6px 3vw; }
+.site-nav > a,
+.site-nav > .nav-more > summary {
+  display: inline-block;
+  min-height: 44px;
+  line-height: 44px;
+  padding: 0 15px;
+  margin: 2px;
+  color: #514b42;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  vertical-align: top;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+.site-nav > .nav-more { display: inline-block; position: relative; vertical-align: top; }
+.site-nav > .nav-more > summary { list-style: none; }
+.site-nav > .nav-more > summary::-webkit-details-marker { display: none; }
+.site-nav > .nav-more > summary:after { content: " ▾"; font-size: 12px; }
+.site-nav > a.current,
+.site-nav > .nav-more.has-current > summary { border-bottom-color: #b45f49; font-weight: 800; }
+.site-nav .nav-more-panel { display: none; }
+.site-nav > .nav-more[open] > .nav-more-panel,
+.site-nav > .nav-more[data-menu-open="true"] > .nav-more-panel {
+  display: block;
+  position: absolute;
+  z-index: 40;
+  top: 100%;
+  right: 0;
+  min-width: 190px;
+  padding: 6px;
+  text-align: left;
+  background: #fffdf9;
+  border: 1px solid #cfc6b7;
+  box-shadow: 0 8px 20px #29262422;
+}
+.site-nav .nav-more-panel a {
+  display: block;
+  min-height: 44px;
+  line-height: 20px;
+  padding: 12px 13px;
+  margin: 0;
+  border: 0;
+  font-size: 15px;
+  color: #514b42;
+  white-space: normal;
+}
+.site-nav .nav-more-panel a.current { background: #f0eae2; color: #302e29; font-weight: 800; }
+.site-nav a:focus,
+.site-nav summary:focus,
+.site-nav .nav-more-panel a:focus { outline: 2px solid #9f4937; outline-offset: 1px; }
+.site-footer { padding-left: 4.3vw; }
+@media (max-width: 900px) {
+  .site-nav { padding: 5px 8px; }
+  .site-nav > a,
+  .site-nav > .nav-more > summary { padding: 0 10px; font-size: 15px; }
+  .site-nav > .nav-more[open] > .nav-more-panel { min-width: 180px; }
+}

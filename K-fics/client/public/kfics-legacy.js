@@ -1184,13 +1184,37 @@
     var links = $$('a[href="#discover"], a[href="/#discover"]'), i;
     for (i = 0; i < links.length; i++) links[i].onclick = function () { window.setTimeout(routeHome, 0); };
   }
+  function wireMoreMenu() {
+    var menus = $$('details[data-nav-more]'), i, menu, summary;
+    for (i = 0; i < menus.length; i++) {
+      menu = menus[i];
+      if ("open" in menu) continue;
+      summary = $("summary", menu);
+      if (!summary) continue;
+      summary.setAttribute("tabindex", "0");
+      summary.setAttribute("role", "button");
+      summary.setAttribute("aria-expanded", "false");
+      summary.onclick = function (event) {
+        var owner = this.parentNode, opened = owner.getAttribute("data-menu-open") === "true";
+        if (event && event.preventDefault) event.preventDefault();
+        owner.setAttribute("data-menu-open", opened ? "false" : "true");
+        this.setAttribute("aria-expanded", opened ? "false" : "true");
+      };
+      summary.onkeydown = function (event) {
+        var code = event && (event.keyCode || event.which);
+        if (code === 13 || code === 32) { if (event.preventDefault) event.preventDefault(); this.onclick(event); }
+      };
+    }
+  }
   function markNav(name) {
-    var links = $$("[data-site-nav] a"), i;
+    var links = $$("[data-site-nav] a"), i, more = $("[data-nav-more]"), moreActive = false;
     for (i = 0; i < links.length; i++) {
       var on = links[i].getAttribute("data-nav") === name;
       links[i].className = on ? "current" : "";
       if (on) links[i].setAttribute("aria-current", "page"); else links[i].removeAttribute("aria-current");
+      if (on && more) { var parent = links[i].parentNode; while (parent && parent !== more) parent = parent.parentNode; if (parent === more) moreActive = true; }
     }
+    if (more) more.className = "nav-more" + (moreActive ? " has-current" : "");
   }
   /* Profile (cached per page) — also tells the nav whether to show the Admin link. */
   var profileState = { loaded: false, loading: false, value: null, waiting: [] };
@@ -1431,7 +1455,7 @@
   }
   function init() {
     enableKoboNativeSelects();
-    authUi(); accountUi(); wireRouting(); routeHome();
+    wireMoreMenu(); authUi(); accountUi(); wireRouting(); routeHome();
     ensureLyricsNav();
     if (!configured()) { loadDesk(); return; }
     showAdminLink(); showOverwriteMenu(); heartbeat(); window.setInterval(heartbeat, 120000); loadHome(); loadStory(); loadReader(); loadLibrary(); loadDesk(); wireSearch(); wireRefresh(); showAnnouncements();

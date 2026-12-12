@@ -3,7 +3,24 @@
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbf8f2"><title>Quiz editor — K-fics</title><link rel="stylesheet" href="/src/index.css"><link rel="stylesheet" href="/kfics-orbitchat.css?v=20261212-owner-global-v1"><link rel="stylesheet" href="/kfics-reader-upgrades.css?v=20261212-reader-upgrades-v1"></head>
 <body class="static-page"><div class="app-frame">
   <header class="topbar"><a class="brand" href="/" aria-label="K-fics home"><span class="brand-mark">K<i></i></span><span>K-fics<span class="brand-period">.</span></span></a><nav class="top-actions"><a class="button button-quiet" href="/desk">← Back to Desk</a></nav></header>
-  <nav class="site-nav" aria-label="Main navigation" data-site-nav><a href="/" data-nav="home">Home</a><a href="/#discover" data-nav="discover">Discover</a><a href="/library" data-nav="library">Library</a><a href="/desk" data-nav="desk" class="current" aria-current="page">Desk</a><a href="/profile" data-nav="profile">Profile</a><a href="/upgrades" data-nav="upgrades">Upgrades</a><a href="/community" data-nav="community">Community</a><a href="https://orbit-chat.therealandyfromtoystory.workers.dev/" data-nav="chat">Chat</a><a href="/suggestions" data-nav="suggest">Suggest</a><a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a></nav>
+  <nav class="site-nav" aria-label="Main navigation" data-site-nav>
+  <a href="/#discover" data-nav="discover">Discover</a>
+  <a href="/library" data-nav="library">Library</a>
+  <a href="/desk" data-nav="desk" class="current" aria-current="page">My Desk</a>
+  <a href="/community" data-nav="community">Community</a>
+  <details class="nav-more" data-nav-more>
+    <summary>More</summary>
+    <div class="nav-more-panel">
+      <a href="/profile" data-nav="profile">Profile</a>
+      <a href="/account" data-nav="account">Account</a>
+      <a href="/upgrades" data-nav="upgrades">Upgrades</a>
+      <a href="https://orbit-chat.therealandyfromtoystory.workers.dev/" data-nav="chat">Chat</a>
+      <a href="/suggestions" data-nav="suggest">Suggestions</a>
+      <a href="/lyrics" data-nav="lyrics">Lyrics</a>
+      <a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a>
+    </div>
+  </details>
+</nav>
   <main class="editor-wrap" data-content-editor="quiz"><div class="editor-top"><div><span class="section-kicker">QUIZ EDITOR</span><h1>Create or edit a quiz.</h1><p>A quiz is its own K-fics item, separate from a book.</p></div><span class="draft-status" data-content-status>Draft · not published</span></div>
     <section class="editor-card"><div class="editor-card-head"><span>01</span><div><strong>Quiz details</strong><small>Write a title and description for your quiz.</small></div></div><form data-content-metadata><label class="field-label">TITLE<input name="title" maxlength="160" required></label><label class="field-label">DESCRIPTION<textarea name="summary" rows="3" maxlength="3000" required></textarea></label><button class="button button-outline" type="submit" data-content-save>Save quiz details</button><span data-content-status-message role="status"></span></form></section>
     <section class="editor-card feature-card" data-kfics-quiz data-mode="author" data-story-id="" hidden></section>
