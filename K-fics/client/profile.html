@@ -49,6 +49,17 @@
     <p class="profile-meta"><span data-bio-count>0</span> / 500 characters</p>
     <button class="button button-coral account-submit" type="submit">Save profile →</button>
   </form>
+  <section class="profile-card" aria-labelledby="cube-dash-link-title" data-cubedash-link>
+    <h3 id="cube-dash-link-title">Cube Dash pings</h3>
+    <p>Link a Cube Dash account to see group-chat mentions here. Your password is used briefly to request sign-in from Cube Dash and is not stored by K-fics. Cube Dash’s sign-in can create a new account if the display name is new, so use the exact name of your existing account.</p>
+    <div data-cubedash-form>
+      <label class="field-label">CUBE DASH DISPLAY NAME<input type="text" data-cubedash-name maxlength="40" autocomplete="username" autocapitalize="off"></label>
+      <label class="field-label">CUBE DASH PASSWORD<input type="password" data-cubedash-password maxlength="200" autocomplete="current-password"></label>
+      <button class="button button-outline" type="button" data-cubedash-link-button>Link Cube Dash account</button>
+    </div>
+    <p class="profile-meta" data-cubedash-status role="status" aria-live="polite">Pings are checked every 10 seconds on this device.</p>
+    <button class="button button-quiet" type="button" data-cubedash-unlink hidden>Unlink Cube Dash account</button>
+  </section>
   <p><button class="button button-quiet" type="button" data-profile-signout>Sign out</button></p>
 </section>
 
@@ -62,5 +73,6 @@
 <script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
 <script src="/kfics-book-tools.js?v=20261212-upgrades-v1"></script><script src="/kfics-avatar.js"></script><script src="/kfics-avatar-draw.js"></script><script src="/kfics-name-colors.js?v=20261212-reader-upgrades-v1"></script><script src="/kfics-legacy.js?v=20261212-upgrades-v1"></script>
 <script src="/kfics-profile.js?v=20261212-admin-xp-v1"></script>
-<script src="/kfics-orbitchat.js?v=20261212-owner-global-v1"></script><script src="/kfics-clock.js?v=20261212-reader-upgrades-v1"></script></body>
+<script src="/kfics-orbitchat.js?v=20261212-owner-global-v1"></script><script src="/kfics-clock.js?v=20261212-reader-upgrades-v1"></script><script src="/kfics-cubedash.js?v=20261212-cubedash-v1"></script>
+</body>
 </html>

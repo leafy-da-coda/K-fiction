@@ -57,6 +57,7 @@
         if (!error) text("[data-library-count]", String((rows || []).length));
       });
       wireEdit(profile, session);
+      if (window.KficsCubeDash) window.KficsCubeDash.mountProfile();
       wireNameColor(profile);
     }
   }
