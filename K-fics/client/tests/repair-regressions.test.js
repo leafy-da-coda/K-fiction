@@ -317,7 +317,7 @@ describe("RESET and Kobo draft save regressions", () => {
   const repairSql = readFileSync(new URL("../../supabase/20261212032843_kfics_overwrite_xp_reversal_constraint.sql", import.meta.url), "utf8");
   const profileGrantSql = readFileSync(new URL("../../supabase/20261212034500_profiles_self_service_update_grants.sql", import.meta.url), "utf8");
   const version = "20261212-reset-draft-v1";
-  const legacyVersion = "20261212-cubedash-multi-result-v1";
+  const legacyVersion = "20261212-creator-reset-visible-v1";
 
   it("uses linked CubeDash search for cover images rather than the narrow Wikimedia-only query", () => {
     expect(legacy).toContain("window.KficsCubeDash.imageSearchMany(term, function (data)");
@@ -331,9 +331,8 @@ describe("RESET and Kobo draft save regressions", () => {
     expect(legacy).toContain("window.KficsOverwriteVisual.version === visualVersion");
     expect(legacy).toContain('window.KficsOverwriteVisual.version !== visualVersion');
     expect(visual).toContain('version: "' + version + '"');
-    expect(legacy).toContain("access.is_overwriter === true || access.is_creator === true");
+    expect(legacy).toMatch(/if \(access\.is_overwriter === true \|\| access\.is_creator === true\) \{\s*if \(!resetButton\)/);
     expect(legacy).toContain("window.KficsOverwriteVisual.resetAll(access.is_overwriter === true)");
-    expect(legacy).toContain("if (access.is_overwriter === true) {");
   });
 
   it("adds the Local clock as a 25-XP upgrade without dropping existing catalog entries", () => {

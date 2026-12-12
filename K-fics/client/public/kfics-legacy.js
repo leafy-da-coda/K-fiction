@@ -1276,7 +1276,6 @@
       }
       button.hidden = false; button.style.display = "";
       if (access.is_overwriter === true || access.is_creator === true) {
-        if (access.is_overwriter === true) {
         if (!resetButton) {
           resetButton = document.createElement("button");
           resetButton.type = "button";
@@ -1310,9 +1309,6 @@
             if (resetButton.onclick) resetButton.onclick(event);
           }, false);
         }
-        } else if (resetButton) {
-          resetButton.hidden = true; resetButton.style.display = "none"; resetButton.onclick = null;
-        }
         if (!helperButton) {
           helperButton = document.createElement("button");
           helperButton.type = "button";
@@ -1320,7 +1316,7 @@
           helperButton.setAttribute("data-overwrite-helper-menu", "true");
           helperButton.setAttribute("aria-label", "Open the safe AI action and code helper");
           helperButton.textContent = "[AI HELPER]";
-          var helperAnchor = access.is_overwriter === true ? resetButton : button;
+          var helperAnchor = resetButton || button;
           helperAnchor.parentNode.insertBefore(helperButton, helperAnchor.nextSibling);
         }
         helperButton.hidden = false; helperButton.style.display = "";
