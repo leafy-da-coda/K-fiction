@@ -437,3 +437,16 @@ describe("Kobo image upload compatibility", () => {
     expect(requests[0][1].headers["Content-Type"]).toBe("image/jpeg");
   });
 });
+
+describe("lyrics read counts", () => {
+  it("keeps read tracking on the existing safe RPC path and displays real counts", () => {
+    const lyrics = readFileSync(new URL("../../supabase/20261213030000_lyrics_read_counts.sql", import.meta.url), "utf8");
+    const client = readFileSync(new URL("../public/kfics-lyrics.js", import.meta.url), "utf8");
+    expect(lyrics).toContain("create table if not exists public.lyrics_read_receipts");
+    expect(lyrics).toContain("primary key (lyrics_id, reader_key)");
+    expect(lyrics).toContain("kfics_record_lyrics_read");
+    expect(client).toContain("read_count");
+    expect(client).toContain("/rest/v1/rpc/kfics_record_lyrics_read");
+    expect(client).toContain("data-read-recorded");
+  });
+});

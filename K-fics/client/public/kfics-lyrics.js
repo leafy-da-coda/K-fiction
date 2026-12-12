@@ -26,6 +26,17 @@
     if (value != null) node.textContent = value;
     return node;
   }
+  function readerToken() {
+    var key = "kfics.lyrics.reader", token = "";
+    try { token = String(window.localStorage.getItem(key) || "").toLowerCase(); } catch (ignore) {}
+    if (!/^[0-9a-f]{32}$/.test(token)) {
+      token = "";
+      while (token.length < 32) token += Math.floor(Math.random() * 16).toString(16);
+      try { window.localStorage.setItem(key, token); } catch (ignoreAgain) {}
+    }
+    return token;
+  }
+  function readCount(value) { var n = Number(value); return isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
 
   function initList() {
     var root = $ ("[data-lyrics-list-page]");
@@ -40,9 +51,10 @@
         if (query && haystack.indexOf(query) < 0) return;
         shown++;
         var card = make("article", "lyrics-card"), header = make("div", "lyrics-head"), title = make("h2", "", row.title || "Untitled song");
-        var badge = make("span", "lyrics-tag", RIGHTS[row.rights_basis] || "Lyrics"), meta = make("p", "lyrics-meta");
+        var badge = make("span", "lyrics-tag", RIGHTS[row.rights_basis] || "Lyrics"), meta = make("p", "lyrics-meta"), reads = make("span", "lyrics-read-count", " · Reads: " + readCount(row.read_count));
         header.appendChild(title); header.appendChild(badge); card.appendChild(header);
         meta.textContent = "Shared by " + submitter + (row.source_credit ? " · Songwriter / artist: " + row.source_credit : " · Original song");
+        meta.appendChild(reads);
         card.appendChild(meta);
         if (row.license_details) card.appendChild(make("p", "lyrics-meta", row.license_details));
         var toggle = make("button", "button button-outline button-small", "Read lyrics"), body = make("pre", "lyrics-content", row.lyrics || "");
@@ -52,6 +64,14 @@
           body.hidden = !open;
           toggle.setAttribute("aria-expanded", open ? "true" : "false");
           toggle.textContent = open ? "Hide lyrics" : "Read lyrics";
+          if (open && toggle.getAttribute("data-read-recorded") !== "true") {
+            toggle.setAttribute("data-read-recorded", "pending");
+            K.request("/rest/v1/rpc/kfics_record_lyrics_read", "POST", { p_lyrics_id: Number(row.id), p_reader_token: readerToken() }, null, function (readError, result) {
+              if (readError || !result) { toggle.removeAttribute("data-read-recorded"); return; }
+              toggle.setAttribute("data-read-recorded", "true");
+              reads.textContent = " · Reads: " + readCount(result.read_count);
+            });
+          }
         });
         card.appendChild(toggle); card.appendChild(body);
         var source = safeHttpUrl(row.source_url);
@@ -66,7 +86,7 @@
       else setStatus(status, "There are no published lyrics yet.");
     }
     if (search) search.addEventListener("input", render);
-    K.request("/rest/v1/lyrics?select=id,title,lyrics,rights_basis,source_credit,license_details,source_url,author_id,created_at,profiles!lyrics_author_id_fkey(display_name,username)&status=eq.published&order=updated_at.desc&limit=100", "GET", null, null, function (error, data) {
+    K.request("/rest/v1/lyrics?select=id,title,lyrics,rights_basis,source_credit,license_details,source_url,author_id,created_at,read_count,profiles!lyrics_author_id_fkey(display_name,username)&status=eq.published&order=updated_at.desc&limit=100", "GET", null, null, function (error, data) {
       if (error) { setStatus(status, "Could not load lyrics right now. Please try again later."); return; }
       rows = Array.isArray(data) ? data : [];
       render();
