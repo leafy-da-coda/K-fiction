@@ -13,7 +13,8 @@ const legacySource = read("../public/kfics-legacy.js");
 const css = read("../src/index.css");
 const menuCss = css.slice(css.indexOf("/* Kobo-friendly menu:"));
 const menuVersion = "20261212-kobo-menu-v1";
-const socialVersion = "20261212-social-v1";
+const socialVersion = "20261213-comment-spacing-v1";
+const notificationsVersion = "20261212-social-v1";
 const pages = [
   "account", "admin", "chat", "community", "create", "desk", "generated", "index", "library", "lyrics-write",
   "lyrics", "overwrite", "poll-write", "profile", "quiz-write", "read", "story", "suggestions", "upgrades", "write"
@@ -154,7 +155,7 @@ describe("Kobo menu fallback and exact navigation", () => {
     expect(html.slice(end)).toMatch(new RegExp('^\\s*<script src="/kfics-menu\\.js\\?v=' + menuVersion + '"></script>'));
     expect((html.match(/src="\/kfics-menu\.js/g) || []).length).toBe(1);
     expect(html).toContain('/kfics-social-tools.css?v=' + socialVersion);
-    expect(html).toContain('/kfics-notifications.js?v=' + socialVersion);
+    expect(html).toContain('/kfics-notifications.js?v=' + notificationsVersion);
     if (html.includes("kfics-legacy.js")) {
       expect(html).toContain('/kfics-legacy.js?v=20261212-menu-social-v1');
       expect(html.indexOf("kfics-notifications.js")).toBeGreaterThan(html.indexOf("kfics-legacy.js"));
