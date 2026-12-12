@@ -779,6 +779,6 @@
     document.addEventListener("mouseup", endPress, true); document.addEventListener("mouseleave", endPress, true);
     document.addEventListener("contextmenu", onContextMenu, true); document.addEventListener("click", onEditorClick, true);
   }
-  window.KficsOverwriteVisual = { start: start, resetAll: resetAllEdits, openHelper: openHelper };
+  window.KficsOverwriteVisual = { version: "20261212-reset-draft-v1", start: start, resetAll: resetAllEdits, openHelper: openHelper };
   applyEdits();
 }(window, document));

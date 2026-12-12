@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { onRequestPost as helperRequest } from "../../functions/api/overwrite-helper.js";
 import { onRequestPost as cubeDashRequest } from "../../functions/api/cubedash-link.js";
@@ -138,5 +138,34 @@ describe("Cube Dash account link proxy", () => {
     expect(polled.status).toBe(200);
     expect(polled.body.notifications).toHaveLength(1);
     expect(polled.body.notifications[0].text).toBe("hello @testplayer");
+  });
+});
+
+describe("RESET and Kobo draft save regressions", () => {
+  const legacy = readFileSync(new URL("../public/kfics-legacy.js", import.meta.url), "utf8");
+  const visual = readFileSync(new URL("../public/kfics-overwrite-visual.js", import.meta.url), "utf8");
+  const version = "20261212-reset-draft-v1";
+
+  it("requires the current RESET visual API instead of reusing an outdated loaded script", () => {
+    expect(legacy).toContain('var visualVersion = "' + version + '"');
+    expect(legacy).toContain("window.KficsOverwriteVisual.version === visualVersion");
+    expect(legacy).toContain('window.KficsOverwriteVisual.version !== visualVersion');
+    expect(visual).toContain('version: "' + version + '"');
+    expect(legacy).toContain("access.is_overwriter === true || access.is_creator === true");
+  });
+
+  it("routes Kobo form validation through the save handler and locks saves while chapters load", () => {
+    expect(legacy).toContain('form.setAttribute("novalidate", "novalidate")');
+    expect(legacy).toContain('saveButton.textContent = "Loading story…"');
+    expect(legacy).toContain('if (loadingStory) { publishAfterSave = false; notice("Your saved chapters are still loading. Wait a moment, then save again."');
+  });
+
+  it("uses the cache-busted legacy client on every HTML page that loads it", () => {
+    const htmlFiles = readdirSync(new URL("../", import.meta.url)).filter((file) => file.endsWith(".html"));
+    const legacyPages = htmlFiles.filter((file) => readFileSync(new URL("../" + file, import.meta.url), "utf8").includes("kfics-legacy.js"));
+    expect(legacyPages.length).toBeGreaterThan(0);
+    legacyPages.forEach((file) => {
+      expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-legacy.js?v=" + version);
+    });
   });
 });
