@@ -43,7 +43,7 @@ export async function onRequestPost({ request }) {
     const name = typeof body.display_name === "string" ? body.display_name.trim() : "";
     const password = typeof body.password === "string" ? body.password : "";
     const legacyHash = typeof body.legacy_hash === "string" ? body.legacy_hash : "";
-    if (!name || name.length > 40 || /[\u0000-\u001f]/.test(name) || (!password && !legacyHash) || password.length > 200) return json(400, { error: "Enter a valid Cube Dash display name and password." });
+    if (!name || name.length > 24 || /[\u0000-\u001f]/.test(name) || (!password && !legacyHash) || password.length > 200) return json(400, { error: "Use a Cube Dash display name of 1–24 characters and enter your password." });
     if (legacyHash && (legacyHash.length > 100 || !/^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$/.test(legacyHash))) return json(400, { error: "Invalid Cube Dash password verification." });
     const result = await rpc("cube_dash_login_or_create", legacyHash ? { p_display_name: name, p_password: "", p_legacy_hash: legacyHash } : { p_display_name: name, p_password: password });
     const row = rowOf(result.data);
@@ -51,12 +51,12 @@ export async function onRequestPost({ request }) {
     if (!result.ok || !row || row.ok !== true || typeof row.session_token !== "string" || !row.session_token || row.session_token.length > 2000) {
       return json(401, { error: row && typeof row.message === "string" ? row.message.slice(0, 180) : "Cube Dash could not sign you in. Check the name and password." });
     }
-    return json(200, { session_token: row.session_token, display_name: String(row.display_name || row.name || name).slice(0, 40), linked_at: new Date().toISOString() });
+    return json(200, { session_token: row.session_token, display_name: String(row.display_name || row.name || name).slice(0, 24), linked_at: new Date().toISOString() });
   }
 
   if (body.action === "poll") {
     const token = typeof body.session_token === "string" ? body.session_token : "";
-    const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0, 40) : "";
+    const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0, 24) : "";
     const after = typeof body.after === "string" && !Number.isNaN(Date.parse(body.after)) ? new Date(body.after).toISOString() : "";
     if (!token || token.length > 2000 || !displayName || !after) return json(400, { error: "Invalid poll request." });
     const result = await rpc("cd_chat_since", { p_session_token: token, p_room_id: "group", p_after: after });

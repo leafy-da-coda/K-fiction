@@ -33,7 +33,10 @@
         } else if (tag === "a") {
           var hrefMatch = /(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(match[2] || "");
           var href = hrefMatch ? (hrefMatch[1] || hrefMatch[2] || hrefMatch[3] || "").replace(/&amp;/gi, "&") : "";
-          result += safeHref(href) ? '<a href="' + href.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '" rel="noopener noreferrer">' : "<a>";
+          var classMatch = /(?:^|\s)class\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(match[2] || "");
+          var classValue = classMatch ? (classMatch[1] || classMatch[2] || classMatch[3] || "") : "";
+          var safeClasses = classValue.split(/\s+/).filter(function (name) { return /^(button|button-coral|button-outline|button-quiet|generated-action)$/.test(name); }).join(" ");
+          result += safeHref(href) ? '<a href="' + href.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"' + (safeClasses ? ' class="' + safeClasses + '"' : "") + ' rel="noopener noreferrer">' : "<a>";
         } else result += "<" + tag + ">";
       }
       cursor = pattern.lastIndex;

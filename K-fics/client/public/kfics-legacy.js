@@ -1192,13 +1192,19 @@
         return;
       }
       var script = $('script[src^="/kfics-overwrite-visual.js"]');
+      if (script && script.getAttribute("data-overwrite-load-failed") === "true") {
+        if (script.parentNode) script.parentNode.removeChild(script);
+        script = null;
+      }
       if (!script) {
         script = document.createElement("script");
-        script.src = "/kfics-overwrite-visual.js?v=20261212-helper-v7";
+        script.src = "/kfics-overwrite-visual.js?v=20261212-helper-v8";
         script.onerror = function () {
-          if (!startEditor) return;
+          script.setAttribute("data-overwrite-load-failed", "true");
+          if (!startEditor && !onLoaded) return;
           try { window.sessionStorage.removeItem("kfics.overwrite.inline"); } catch (ignore) {}
-          notice("The in-place editor did not load. Please reload and try again.", "error");
+          if (onLoaded) notice("The RESET dialog could not load. Check the connection and tap [RESET] to retry.", "error");
+          else notice("The in-place editor did not load. Please reload and try again.", "error");
         };
         document.body.appendChild(script);
       }
@@ -1228,7 +1234,7 @@
       actions.appendChild(button);
     }
     request("/rest/v1/rpc/kfics_overwrite_status", "POST", {}, null, function (error, result) {
-      if (error) return;
+      if (error) { notice("Could not check Overwrite/RESET access. Check your connection and reload.", "error"); return; }
       var access = result && Object.prototype.toString.call(result) === "[object Array]" ? result[0] : result;
       if (!access || access.can_open_editor !== true) {
         button.hidden = true; button.style.display = "none";
@@ -1255,7 +1261,7 @@
             return false;
           }
           function openReset() {
-            if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll(true);
+            if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll(access.is_overwriter === true);
             else notice("The reset control did not load. Please reload and try again.", "error");
           }
           if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) openReset();
