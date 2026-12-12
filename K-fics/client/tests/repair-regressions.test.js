@@ -155,7 +155,7 @@ describe("Cube Dash account link proxy", () => {
 });
 
 describe("Cube Dash Kobo compatibility", () => {
-  it("links through XMLHttpRequest when fetch and Promise are unavailable", () => {
+  it("uses XMLHttpRequest and polls while its page is hidden", () => {
     const source = readFileSync(new URL("../public/kfics-cubedash.js", import.meta.url), "utf8");
     const nodes = {};
     function element() {
@@ -179,8 +179,9 @@ describe("Cube Dash Kobo compatibility", () => {
     const sent = [];
     const requests = [];
     let linkAttempts = 0;
+    let failPoll = false;
     const document = {
-      readyState: "complete", visibilityState: "visible", body: { contains() { return false; }, appendChild() {} }, head: { appendChild() {} },
+      readyState: "complete", visibilityState: "hidden", body: { contains() { return false; }, appendChild() {} }, head: { appendChild() {} },
       querySelector(selector) { return nodes[selector] || null; },
       createElement() { return element(); },
       addEventListener() {}
@@ -191,12 +192,17 @@ describe("Cube Dash Kobo compatibility", () => {
     XMLHttpRequestMock.prototype.send = function (body) {
       const payload = JSON.parse(body);
       sent.push({ method: this.method, url: this.url, header: this.header, payload });
-      this.status = 200;
-      this.responseText = JSON.stringify(payload.action === "link"
-        ? (linkAttempts++ === 0
-          ? { needs_bcrypt: true, salt: "$2b$12$abcdefghijklmnopqrstuv" }
-          : { session_token: "mock-session", display_name: "TestPlayer", linked_at: "2026-12-12T15:00:00.000Z" })
-        : { notifications: [], after: payload.after });
+      if (payload.action === "poll" && failPoll) {
+        this.status = 502;
+        this.responseText = JSON.stringify({ error: "Could not check Cube Dash pings." });
+      } else {
+        this.status = 200;
+        this.responseText = JSON.stringify(payload.action === "link"
+          ? (linkAttempts++ === 0
+            ? { needs_bcrypt: true, salt: "$2b$12$abcdefghijklmnopqrstuv" }
+            : { session_token: "mock-session", display_name: "TestPlayer", linked_at: "2026-12-12T15:00:00.000Z" })
+          : { notifications: [], after: payload.after });
+      }
       this.readyState = 4;
       this.onreadystatechange();
     };
@@ -219,7 +225,10 @@ describe("Cube Dash Kobo compatibility", () => {
     expect(nodes["[data-cubedash-form]"].style.display).toBe("none");
     expect(JSON.parse(saved["kfics-cubedash-link-v1:mock-user"]).session_token).toBe("mock-session");
     expect(sent.some((request) => request.payload.action === "poll")).toBe(true);
-    expect(requests.length).toBe(3);
+    failPoll = true;
+    window.KficsCubeDash.poll();
+    expect(nodes["[data-cubedash-status]"].textContent).toContain("Could not check Cube Dash pings");
+    expect(requests.length).toBe(4);
     requests.forEach((request) => expect(request.timeout).toBe(25000));
     expect(source).not.toMatch(/\bfetch\b|\bPromise\b/);
   });
@@ -228,7 +237,7 @@ describe("Cube Dash Kobo compatibility", () => {
     const htmlFiles = readdirSync(new URL("../", import.meta.url)).filter((file) => file.endsWith(".html"));
     const pages = htmlFiles.filter((file) => readFileSync(new URL("../" + file, import.meta.url), "utf8").includes("kfics-cubedash.js"));
     expect(pages.length).toBeGreaterThan(0);
-    pages.forEach((file) => expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-cubedash.js?v=20261212-cubedash-legacy-pass-v2"));
+    pages.forEach((file) => expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-cubedash.js?v=20261212-cubedash-bg-poll-v3"));
   });
 });
 

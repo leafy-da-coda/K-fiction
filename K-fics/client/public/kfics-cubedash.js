@@ -116,7 +116,7 @@
     updateProfileUi();
   }
   function poll() {
-    if (busy || document.visibilityState === "hidden") return;
+    if (busy) return;
     var linked = read(); if (!linked || !linked.session_token || !linked.display_name || !linked.after) return;
     busy = true;
     post({ action: "poll", session_token: linked.session_token, display_name: linked.display_name, after: linked.after }, function (result) {
@@ -125,8 +125,11 @@
       if (result.after && Date.parse(result.after) > Date.parse(linked.after)) { linked.after = result.after; save(linked); }
       busy = false;
     }, function (error) {
+      var status = $("[data-cubedash-status]");
       if (/sign in|session|invalid|expired/i.test(error.message || "")) {
-        clear(); updateProfileUi(); var status = $("[data-cubedash-status]"); if (status) status.textContent = "Cube Dash link expired. Link the account again.";
+        clear(); updateProfileUi(); status = $("[data-cubedash-status]"); if (status) status.textContent = "Cube Dash link expired. Link the account again.";
+      } else if (status) {
+        status.textContent = "Could not check Cube Dash pings. K-fics will retry automatically.";
       }
       busy = false;
     });
