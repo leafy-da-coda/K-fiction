@@ -141,13 +141,88 @@ describe("Cube Dash account link proxy", () => {
   });
 });
 
+describe("Cube Dash Kobo compatibility", () => {
+  it("links through XMLHttpRequest when fetch and Promise are unavailable", () => {
+    const source = readFileSync(new URL("../public/kfics-cubedash.js", import.meta.url), "utf8");
+    const nodes = {};
+    function element() {
+      return {
+        value: "", textContent: "", disabled: false, hidden: false, style: {}, attributes: {},
+        setAttribute(key, value) { this.attributes[key] = value; },
+        getAttribute(key) { return this.attributes[key] || null; },
+        appendChild() {},
+        addEventListener() {}
+      };
+    }
+    nodes["[data-cubedash-form]"] = element();
+    nodes["[data-cubedash-unlink]"] = element();
+    nodes["[data-cubedash-status]"] = element();
+    nodes["[data-cubedash-link-button]"] = element();
+    nodes["[data-cubedash-name]"] = element();
+    nodes["[data-cubedash-password]"] = element();
+    nodes["[data-cubedash-name]"].value = "TestPlayer";
+    nodes["[data-cubedash-password]"].value = "mock-password";
+    const saved = {};
+    const sent = [];
+    const requests = [];
+    const document = {
+      readyState: "complete", visibilityState: "visible", body: { contains() { return false; }, appendChild() {} }, head: { appendChild() {} },
+      querySelector(selector) { return nodes[selector] || null; },
+      createElement() { return element(); },
+      addEventListener() {}
+    };
+    function XMLHttpRequestMock() { requests.push(this); }
+    XMLHttpRequestMock.prototype.open = function (method, url) { this.method = method; this.url = url; };
+    XMLHttpRequestMock.prototype.setRequestHeader = function (key, value) { this.header = [key, value]; };
+    XMLHttpRequestMock.prototype.send = function (body) {
+      const payload = JSON.parse(body);
+      sent.push({ method: this.method, url: this.url, header: this.header, payload });
+      this.status = 200;
+      this.responseText = JSON.stringify(payload.action === "link"
+        ? { session_token: "mock-session", display_name: "TestPlayer", linked_at: "2026-12-12T15:00:00.000Z" }
+        : { notifications: [], after: payload.after });
+      this.readyState = 4;
+      this.onreadystatechange();
+    };
+    const window = { KFICS: { getSession() { return { user: { id: "mock-user" } }; } }, setInterval() {}, setTimeout() { return 1; }, clearTimeout() {} };
+    runInNewContext(source, {
+      window, document, XMLHttpRequest: XMLHttpRequestMock, Promise: undefined, fetch: undefined,
+      localStorage: { getItem(key) { return saved[key] || null; }, setItem(key, value) { saved[key] = value; }, removeItem(key) { delete saved[key]; } },
+      JSON, Date, Error
+    });
+    nodes["[data-cubedash-link-button]"].onclick();
+    expect(sent[0].url).toBe("/api/cubedash-link");
+    expect(sent[0].payload).toEqual({ action: "link", display_name: "TestPlayer", password: "mock-password" });
+    expect(nodes["[data-cubedash-status]"].textContent).toContain("Linked as TestPlayer");
+    expect(nodes["[data-cubedash-password]"].value).toBe("");
+    expect(nodes["[data-cubedash-form]"].style.display).toBe("none");
+    expect(JSON.parse(saved["kfics-cubedash-link-v1:mock-user"]).session_token).toBe("mock-session");
+    expect(sent.some((request) => request.payload.action === "poll")).toBe(true);
+    expect(requests.length).toBe(2);
+    requests.forEach((request) => expect(request.timeout).toBe(25000));
+    expect(source).not.toMatch(/\bfetch\b|\bPromise\b/);
+  });
+
+  it("cache-busts the XMLHttpRequest-compatible client on every CubeDash page", () => {
+    const htmlFiles = readdirSync(new URL("../", import.meta.url)).filter((file) => file.endsWith(".html"));
+    const pages = htmlFiles.filter((file) => readFileSync(new URL("../" + file, import.meta.url), "utf8").includes("kfics-cubedash.js"));
+    expect(pages.length).toBeGreaterThan(0);
+    pages.forEach((file) => expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-cubedash.js?v=20261212-cubedash-xhr-v1"));
+  });
+});
+
 describe("RESET and Kobo draft save regressions", () => {
   const legacy = readFileSync(new URL("../public/kfics-legacy.js", import.meta.url), "utf8");
+  const social = readFileSync(new URL("../public/kfics-social.js", import.meta.url), "utf8");
+  const account = readFileSync(new URL("../account.html", import.meta.url), "utf8");
   const visual = readFileSync(new URL("../public/kfics-overwrite-visual.js", import.meta.url), "utf8");
   const upgradeSql = readFileSync(new URL("../../supabase/upgrades_shop.sql", import.meta.url), "utf8");
+  const clockSql = readFileSync(new URL("../../supabase/20261212035200_kfics_clock_upgrade.sql", import.meta.url), "utf8");
   const resetSql = readFileSync(new URL("../../supabase/overwrite_reset_tiers.sql", import.meta.url), "utf8");
   const repairSql = readFileSync(new URL("../../supabase/20261212032843_kfics_overwrite_xp_reversal_constraint.sql", import.meta.url), "utf8");
+  const profileGrantSql = readFileSync(new URL("../../supabase/20261212034500_profiles_self_service_update_grants.sql", import.meta.url), "utf8");
   const version = "20261212-reset-draft-v1";
+  const legacyVersion = "20261212-audit-fix-v2";
 
   it("requires the current RESET visual API instead of reusing an outdated loaded script", () => {
     expect(legacy).toContain('var visualVersion = "' + version + '"');
@@ -155,6 +230,18 @@ describe("RESET and Kobo draft save regressions", () => {
     expect(legacy).toContain('window.KficsOverwriteVisual.version !== visualVersion');
     expect(visual).toContain('version: "' + version + '"');
     expect(legacy).toContain("access.is_overwriter === true || access.is_creator === true");
+    expect(legacy).toContain("window.KficsOverwriteVisual.resetAll(access.is_overwriter === true)");
+    expect(legacy).toContain("if (access.is_overwriter === true) {");
+  });
+
+  it("adds the Local clock as a 25-XP upgrade without dropping existing catalog entries", () => {
+    expect(upgradeSql).toContain("'clock'");
+    expect(clockSql).toContain("'orbitchat_dropdown','reader_themes','reader_spacing','name_colors','clock'");
+    expect(clockSql).toContain("('clock',25,'Local clock')");
+  });
+
+  it("does not mark Profile as the current page on the Account sign-in page", () => {
+    expect(account).not.toContain('data-nav="profile" class="current" aria-current="page"');
   });
 
   it("routes Kobo form validation through the save handler and locks saves while chapters load", () => {
@@ -163,12 +250,28 @@ describe("RESET and Kobo draft save regressions", () => {
     expect(legacy).toContain('if (loadingStory) { publishAfterSave = false; notice("Your saved chapters are still loading. Wait a moment, then save again."');
   });
 
+  it("ignores chapter responses that arrive after the selected story changes", () => {
+    expect(legacy).toContain("var chapterLoadToken = storyLoadToken;");
+    expect(legacy).toContain("if (chapterLoadToken !== storyLoadToken || String(id) !== String(storyId)) return;");
+  });
+
+  it("renders shared-draft chapters from the authorized list RPC response", () => {
+    expect(social).toContain("Array.isArray(story.chapters) ? story.chapters : []");
+    expect(social).not.toContain("social_get_shared_draft_chapters");
+  });
+
+  it("restores only safe self-service profile fields, never role or XP columns", () => {
+    expect(profileGrantSql).toContain("grant update (display_name, bio, username, avatar_path, avatar_emoji, avatar_design, avatar_animation)");
+    expect(profileGrantSql).toContain("revoke all privileges on table public.profiles from anon, authenticated");
+    expect(profileGrantSql).not.toMatch(/grant update[^;]*(is_admin|is_owner|is_creator|xp)/i);
+  });
+
   it("uses the cache-busted legacy client on every HTML page that loads it", () => {
     const htmlFiles = readdirSync(new URL("../", import.meta.url)).filter((file) => file.endsWith(".html"));
     const legacyPages = htmlFiles.filter((file) => readFileSync(new URL("../" + file, import.meta.url), "utf8").includes("kfics-legacy.js"));
     expect(legacyPages.length).toBeGreaterThan(0);
     legacyPages.forEach((file) => {
-      expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-legacy.js?v=" + version);
+      expect(readFileSync(new URL("../" + file, import.meta.url), "utf8"), file).toContain("kfics-legacy.js?v=" + legacyVersion);
     });
   });
 
@@ -178,5 +281,30 @@ describe("RESET and Kobo draft save regressions", () => {
       expect(sql).toContain("admin_adjust");
       expect(sql).toContain("xp_purchase");
     });
+  });
+});
+
+describe("purchased local clock", () => {
+  it("checks the clock unlock before mounting and schedules another update every minute", () => {
+    const source = readFileSync(new URL("../public/kfics-clock.js", import.meta.url), "utf8");
+    const timers = [], mounted = [], calls = [];
+    const document = {
+      body: { appendChild(node) { mounted.push(node); } },
+      createElement(tag) { return { tag, children: [], setAttribute(key, value) { this[key] = value; }, appendChild(node) { this.children.push(node); } }; }
+    };
+    const window = {
+      KFICS: { request(path, method, body, extra, done) { calls.push([path, method, body]); done(null, true); } },
+      setTimeout(callback, delay) { timers.push({ callback, delay }); return timers.length; }
+    };
+    runInNewContext(source, { window, document, Date, Intl });
+    expect(calls).toEqual([["/rest/v1/rpc/kfics_has_upgrade", "POST", { p_upgrade_key: "clock" }]]);
+    expect(mounted).toHaveLength(1);
+    expect(mounted[0].id).toBe("kfics-local-clock");
+    expect(mounted[0].children[1].textContent).toBeTruthy();
+    expect(timers).toHaveLength(1);
+    expect(timers[0].delay).toBe(60000);
+    timers[0].callback();
+    expect(timers).toHaveLength(2);
+    expect(timers[1].delay).toBe(60000);
   });
 });

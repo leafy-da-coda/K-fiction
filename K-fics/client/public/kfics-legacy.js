@@ -960,6 +960,7 @@
     };
     if (cancelChapterButton) cancelChapterButton.onclick = clearChapterEditor;
     function loadStory(id, story) {
+      var chapterLoadToken = storyLoadToken;
       loadingStory = true; if (saveButton) { saveButton.disabled = true; saveButton.textContent = "Loading story…"; }
       editorDirty = false;
       storyId = id; storyOwnerId = String(story.author_id || ""); isStoryOwner = !!(session && session.user && storyOwnerId === String(session.user.id)); selectedStatus = story.status || "draft"; editingChapterId = "";
@@ -978,6 +979,7 @@
       mountCollaborators(id);
       if (authorQuiz) { authorQuiz.hidden = false; authorQuiz.setAttribute("data-story-id", String(id)); authorQuiz.removeAttribute("data-kfics-quiz-mounted"); if (window.KFICSQuizzes) window.KFICSQuizzes.mount(authorQuiz); }
       request("/rest/v1/chapters?select=id,title,content,chapter_order&story_id=eq." + encodeURIComponent(id) + "&order=chapter_order.asc", "GET", null, null, function (error, chapters) {
+        if (chapterLoadToken !== storyLoadToken || String(id) !== String(storyId)) return;
         loadingStory = false; if (saveButton) saveButton.disabled = false;
         if (error) { updateChapterUi(); notice(error.message, "error"); return; }
         showChapters(chapters || []);
@@ -1285,6 +1287,7 @@
       }
       button.hidden = false; button.style.display = "";
       if (access.is_overwriter === true || access.is_creator === true) {
+        if (access.is_overwriter === true) {
         if (!resetButton) {
           resetButton = document.createElement("button");
           resetButton.type = "button";
@@ -1302,7 +1305,7 @@
             return false;
           }
           function openReset() {
-            if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll(access.is_overwriter === true || access.is_creator === true);
+            if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) window.KficsOverwriteVisual.resetAll(access.is_overwriter === true);
             else notice("The reset control did not load. Please reload and try again.", "error");
           }
           if (window.KficsOverwriteVisual && window.KficsOverwriteVisual.resetAll) openReset();
@@ -1318,6 +1321,9 @@
             if (resetButton.onclick) resetButton.onclick(event);
           }, false);
         }
+        } else if (resetButton) {
+          resetButton.hidden = true; resetButton.style.display = "none"; resetButton.onclick = null;
+        }
         if (!helperButton) {
           helperButton = document.createElement("button");
           helperButton.type = "button";
@@ -1325,7 +1331,8 @@
           helperButton.setAttribute("data-overwrite-helper-menu", "true");
           helperButton.setAttribute("aria-label", "Open the safe AI action and code helper");
           helperButton.textContent = "[AI HELPER]";
-          resetButton.parentNode.insertBefore(helperButton, resetButton.nextSibling);
+          var helperAnchor = access.is_overwriter === true ? resetButton : button;
+          helperAnchor.parentNode.insertBefore(helperButton, helperAnchor.nextSibling);
         }
         helperButton.hidden = false; helperButton.style.display = "";
         helperButton.onclick = function (event) {

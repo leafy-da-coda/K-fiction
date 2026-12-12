@@ -5,7 +5,7 @@ alter table public.kfics_xp_unlocks
   drop constraint if exists kfics_xp_unlocks_upgrade_key_check;
 alter table public.kfics_xp_unlocks
   add constraint kfics_xp_unlocks_upgrade_key_check
-  check (upgrade_key in ('chapter_images','font_colors','extra_fonts','text_effects','orbitchat_dropdown'));
+  check (upgrade_key in ('chapter_images','font_colors','extra_fonts','text_effects','orbitchat_dropdown','reader_themes','reader_spacing','name_colors','clock'));
 
 -- Publicly expose only the enabled/disabled bit; never expose the unlock inventory.
 create or replace function public.kfics_orbitchat_enabled()
@@ -58,7 +58,11 @@ begin
     ('font_colors','Font colors', 'Unlock text color choices in the chapter editor.', 50, 2, false),
     ('extra_fonts','Extra fonts', 'Unlock additional reader-safe font choices for chapter text.', 75, 3, false),
     ('text_effects','Text effects', 'Unlock extra safe text formatting options for your chapters.', 100, 4, false),
-    ('orbitchat_dropdown','OrbitChat dropdown', 'Enable a floating OrbitChat iframe panel site-wide. OrbitChat must allow K-fics to frame it.', 0, 5, true)
+    ('orbitchat_dropdown','OrbitChat dropdown', 'Enable a floating OrbitChat iframe panel site-wide. OrbitChat must allow K-fics to frame it.', 0, 5, true),
+    ('clock','Local clock', 'Show your local time in a small clock across K-fics pages.', 25, 6, false),
+    ('reader_themes','Reader backgrounds', 'Choose a paper, sepia, or night background for your own reader.', 50, 7, false),
+    ('reader_spacing','Reader spacing', 'Choose roomier line spacing or larger chapter text while you read.', 40, 8, false),
+    ('name_colors','Name colors', 'Choose a safe color for your name on your public profile, story pages, and comments.', 35, 9, false)
   ) as c(key,name,description,price,sort_order,owner_only);
   return result;
 end; $$;
@@ -73,7 +77,9 @@ begin
   if uid is null then raise exception 'Sign in before buying an upgrade.' using errcode='42501'; end if;
   select price, name into cost, label from (values
     ('chapter_images',100,'Chapter pictures'), ('font_colors',50,'Font colors'),
-    ('extra_fonts',75,'Extra fonts'), ('text_effects',100,'Text effects')
+    ('extra_fonts',75,'Extra fonts'), ('text_effects',100,'Text effects'),
+    ('clock',25,'Local clock'), ('reader_themes',50,'Reader backgrounds'),
+    ('reader_spacing',40,'Reader spacing'), ('name_colors',35,'Name colors')
   ) as c(key,price,name) where key=p_upgrade_key;
   if cost is null then raise exception 'That upgrade is not available for purchase.' using errcode='22023'; end if;
   if exists(select 1 from public.kfics_xp_unlocks where user_id=uid and upgrade_key=p_upgrade_key) then raise exception 'You already own this upgrade.' using errcode='23505'; end if;

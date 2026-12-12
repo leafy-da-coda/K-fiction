@@ -7,7 +7,7 @@ alter table public.kfics_xp_ledger add constraint kfics_xp_ledger_event_type_che
 
 create table if not exists public.kfics_xp_unlocks (
   user_id uuid not null references public.profiles(id) on delete cascade,
-  upgrade_key text not null check (upgrade_key in ('chapter_images','font_colors','extra_fonts','text_effects')),
+  upgrade_key text not null check (upgrade_key in ('chapter_images','font_colors','extra_fonts','text_effects','clock')),
   purchased_at timestamptz not null default now(),
   primary key (user_id, upgrade_key)
 );
@@ -29,7 +29,8 @@ begin
     ('chapter_images','Chapter pictures', 'Upload JPG, PNG, or WebP images from your files into book chapters.', 100, 1),
     ('font_colors','Font colors', 'Unlock text color choices in the chapter editor.', 50, 2),
     ('extra_fonts','Extra fonts', 'Unlock additional reader-safe font choices for chapter text.', 75, 3),
-    ('text_effects','Text effects', 'Unlock extra safe text formatting options for your chapters.', 100, 4)
+    ('text_effects','Text effects', 'Unlock extra safe text formatting options for your chapters.', 100, 4),
+    ('clock','Local clock', 'Show your local time in a small clock across K-fics pages.', 25, 5)
   ) as c(key,name,description,price,sort_order);
   return result;
 end; $$;
@@ -41,7 +42,7 @@ begin
   if uid is null then raise exception 'Sign in before buying an upgrade.' using errcode='42501'; end if;
   select price, name into cost, label from (values
     ('chapter_images',100,'Chapter pictures'), ('font_colors',50,'Font colors'),
-    ('extra_fonts',75,'Extra fonts'), ('text_effects',100,'Text effects')
+    ('extra_fonts',75,'Extra fonts'), ('text_effects',100,'Text effects'), ('clock',25,'Local clock')
   ) as c(key,price,name) where key=p_upgrade_key;
   if cost is null then raise exception 'That upgrade is not available.' using errcode='22023'; end if;
   if exists(select 1 from public.kfics_xp_unlocks where user_id=uid and upgrade_key=p_upgrade_key) then raise exception 'You already own this upgrade.' using errcode='23505'; end if;

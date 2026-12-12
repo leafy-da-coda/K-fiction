@@ -12,22 +12,50 @@
   function read() { try { var key = storageKey(); return key ? JSON.parse(localStorage.getItem(key) || "null") : null; } catch (ignore) { return null; } }
   function save(value) { try { var key = storageKey(); if (!key) return false; localStorage.setItem(key, JSON.stringify(value)); return true; } catch (ignore) { return false; } }
   function clear() { try { var key = storageKey(); if (key) localStorage.removeItem(key); } catch (ignore) {} }
-  function post(payload) {
-    return fetch(API, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).then(function (response) {
-      return response.json().catch(function () { return {}; }).then(function (data) { if (!response.ok) throw new Error(data.error || "Cube Dash request failed."); return data; });
-    });
+  function post(payload, success, failure) {
+    var request;
+    var completed = false;
+    var timer = null;
+    function clearTimer() { if (timer !== null) { window.clearTimeout(timer); timer = null; } }
+    function fail(error) {
+      if (completed) return;
+      completed = true;
+      clearTimer();
+      failure(error instanceof Error ? error : new Error("Cube Dash request failed."));
+    }
+    try {
+      request = new XMLHttpRequest();
+      request.open("POST", API, true);
+      request.setRequestHeader("Content-Type", "application/json");
+      request.onreadystatechange = function () {
+        if (request.readyState !== 4 || completed) return;
+        var data = {};
+        try { data = JSON.parse(request.responseText || "{}"); } catch (ignore) {}
+        if (request.status < 200 || request.status >= 300) { fail(new Error(data.error || "Cube Dash request failed.")); return; }
+        completed = true;
+        clearTimer();
+        success(data);
+      };
+      request.onerror = function () { fail(new Error("Could not connect to Cube Dash. Check your connection and try again.")); };
+      request.ontimeout = function () { fail(new Error("Cube Dash took too long to respond. Try again.")); };
+      try { request.timeout = 25000; } catch (ignoreTimeout) {}
+      timer = window.setTimeout(function () {
+        if (completed) return;
+        fail(new Error("Cube Dash took too long to respond. Try again."));
+        try { request.abort(); } catch (ignoreAbort) {}
+      }, 25000);
+      request.send(JSON.stringify(payload));
+    } catch (error) { fail(error); }
   }
-  function legacyHash(password, salt) {
-    return new Promise(function (resolve, reject) {
-      function hash() {
-        try { window.dcodeIO.bcrypt.hash(password, salt, function (error, value) { if (error || !value) reject(error || new Error("Could not verify this Cube Dash password.")); else resolve(value); }); }
-        catch (error) { reject(error); }
-      }
-      if (window.dcodeIO && window.dcodeIO.bcrypt) { hash(); return; }
-      var script = document.createElement("script"); script.src = "https://cubedahs.pages.dev/bcrypt.min.js";
-      script.onload = hash; script.onerror = function () { reject(new Error("Could not load Cube Dash's password verifier.")); };
-      document.head.appendChild(script);
-    });
+  function legacyHash(password, salt, success, failure) {
+    function hash() {
+      try { window.dcodeIO.bcrypt.hash(password, salt, function (error, value) { if (error || !value) failure(error || new Error("Could not verify this Cube Dash password.")); else success(value); }); }
+      catch (error) { failure(error); }
+    }
+    if (window.dcodeIO && window.dcodeIO.bcrypt) { hash(); return; }
+    var script = document.createElement("script"); script.src = "https://cubedahs.pages.dev/bcrypt.min.js";
+    script.onload = hash; script.onerror = function () { failure(new Error("Could not load Cube Dash's password verifier.")); };
+    document.head.appendChild(script);
   }
   function getNoticeBox() {
     if (noticeBox && document.body.contains(noticeBox)) return noticeBox;
@@ -63,18 +91,26 @@
       if (!name.value.trim() || !password.value) { status.textContent = "Enter your Cube Dash display name and password."; return; }
       button.disabled = true; status.textContent = "Signing in to Cube Dash…";
       var accountName = name.value.trim(), enteredPassword = password.value;
-      post({ action: "link", display_name: accountName, password: enteredPassword }).then(function (data) {
-        if (data.needs_bcrypt && data.salt) {
-          status.textContent = "Verifying existing Cube Dash account…";
-          return legacyHash(enteredPassword, data.salt).then(function (hash) { password.value = ""; return post({ action: "link", display_name: accountName, legacy_hash: hash }); });
-        }
-        return data;
-      }).then(function (data) {
+      function failed(error) { status.textContent = error && error.message ? error.message : "Could not link that Cube Dash account."; button.disabled = false; }
+      function linked(data) {
         password.value = "";
-        var linked = { session_token: data.session_token, display_name: data.display_name, linked_at: data.linked_at, after: data.linked_at };
-        if (!save(linked)) throw new Error("This browser could not save the link. Check its storage settings and try again.");
-        status.textContent = "Linked as " + data.display_name + ". Pings are checked every 10 seconds on this device."; updateProfileUi(); poll();
-      }).catch(function (error) { status.textContent = error.message || "Could not link that Cube Dash account."; }).then(function () { button.disabled = false; });
+        var accountLink = { session_token: data.session_token, display_name: data.display_name, linked_at: data.linked_at, after: data.linked_at };
+        if (!save(accountLink)) { failed(new Error("This browser could not save the link. Check its storage settings and try again.")); return; }
+        status.textContent = "Linked as " + data.display_name + ". Pings are checked every 10 seconds on this device."; updateProfileUi(); poll(); button.disabled = false;
+      }
+      function requestLink(hash) {
+        var payload = { action: "link", display_name: accountName };
+        if (hash) payload.legacy_hash = hash; else payload.password = enteredPassword;
+        post(payload, function (data) {
+          if (data.needs_bcrypt && data.salt && !hash) {
+            status.textContent = "Verifying existing Cube Dash account…";
+            legacyHash(enteredPassword, data.salt, function (value) { password.value = ""; requestLink(value); }, failed);
+            return;
+          }
+          linked(data);
+        }, failed);
+      }
+      requestLink("");
     };
     if (unlink) unlink.onclick = function () { clear(); status.textContent = "Cube Dash account unlinked from this browser."; updateProfileUi(); };
     updateProfileUi();
@@ -83,15 +119,17 @@
     if (busy || document.visibilityState === "hidden") return;
     var linked = read(); if (!linked || !linked.session_token || !linked.display_name || !linked.after) return;
     busy = true;
-    post({ action: "poll", session_token: linked.session_token, display_name: linked.display_name, after: linked.after }).then(function (result) {
+    post({ action: "poll", session_token: linked.session_token, display_name: linked.display_name, after: linked.after }, function (result) {
       var items = Array.isArray(result.notifications) ? result.notifications : [];
       items.forEach(function (item) { if (item.created_at && Date.parse(item.created_at) > Date.parse(linked.after)) announce(item); });
       if (result.after && Date.parse(result.after) > Date.parse(linked.after)) { linked.after = result.after; save(linked); }
-    }).catch(function (error) {
+      busy = false;
+    }, function (error) {
       if (/sign in|session|invalid|expired/i.test(error.message || "")) {
         clear(); updateProfileUi(); var status = $("[data-cubedash-status]"); if (status) status.textContent = "Cube Dash link expired. Link the account again.";
       }
-    }).then(function () { busy = false; });
+      busy = false;
+    });
   }
   window.KficsCubeDash = { mountProfile: mountProfile, poll: poll };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { mountProfile(); poll(); }); else { mountProfile(); poll(); }

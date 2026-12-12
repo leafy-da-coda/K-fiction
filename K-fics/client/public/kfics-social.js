@@ -124,12 +124,11 @@
             details.addEventListener("toggle", function () {
               if (!details.open || details.getAttribute("data-loaded") === "true" || details.getAttribute("aria-busy") === "true") return;
               details.setAttribute("aria-busy", "true");
-              rpc("social_get_shared_draft_chapters", { p_story_id: story.story_id }).then(function (chapters) {
-                chapters = chapters || [];
-                if (!chapters.length) details.appendChild(el("p", "This draft has no chapters yet.", "social-muted"));
-                chapters.forEach(function (chapter) { var section = el("section"), heading = el("h3", chapter.title || ("Chapter " + chapter.chapter_order)), content = el("div", chapter.content || "", "social-content"); section.appendChild(heading); section.appendChild(content); details.appendChild(section); });
-                details.setAttribute("data-loaded", "true");
-              }).catch(function (error) { details.appendChild(el("p", error.message || "Could not load this draft.", "social-muted")); }).then(function () { details.removeAttribute("aria-busy"); });
+              var chapters = Array.isArray(story.chapters) ? story.chapters : [];
+              if (!chapters.length) details.appendChild(el("p", "This draft has no chapters yet.", "social-muted"));
+              chapters.forEach(function (chapter) { var section = el("section"), heading = el("h3", chapter.title || ("Chapter " + chapter.chapter_order)), content = el("div", chapter.content || "", "social-content"); section.appendChild(heading); section.appendChild(content); details.appendChild(section); });
+              details.setAttribute("data-loaded", "true");
+              details.removeAttribute("aria-busy");
             });
           card.appendChild(details);
           sharedBox.appendChild(card);
