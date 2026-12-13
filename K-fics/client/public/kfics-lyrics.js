@@ -38,6 +38,69 @@
   }
   function readCount(value) { var n = Number(value); return isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
 
+
+  /* Likes and comments on songs. */
+  var songStats = {};
+  function signedIn() { var s = K.getSession && K.getSession(); return s && s.user ? s.user : null; }
+  function songSocial(row) {
+    var wrap = make("div", "lyrics-social"), stats = songStats[String(row.id)] || { like_count: 0, liked_by_me: false, comment_count: 0 };
+    var like = make("button", "button button-small " + (stats.liked_by_me ? "button-coral" : "button-outline"), ""), talk = make("button", "button button-outline button-small", "");
+    var panel = make("div", "lyrics-comments"), listNode = make("div", "lyrics-comment-list"), form = document.createElement("form"), box = document.createElement("textarea"), send = make("button", "button button-coral button-small", "Post comment"), note = make("p", "lyrics-comment-status");
+    like.type = "button"; talk.type = "button"; send.type = "submit"; panel.hidden = true;
+    function drawLike() { like.textContent = (stats.liked_by_me ? "♥ Liked" : "♡ Like") + " · " + (Number(stats.like_count) || 0); like.className = "button button-small " + (stats.liked_by_me ? "button-coral" : "button-outline"); like.setAttribute("aria-pressed", stats.liked_by_me ? "true" : "false"); }
+    function drawTalk() { talk.textContent = (panel.hidden ? "Comments" : "Hide comments") + " · " + (Number(stats.comment_count) || 0); talk.setAttribute("aria-expanded", panel.hidden ? "false" : "true"); }
+    drawLike(); drawTalk();
+    like.onclick = function () {
+      if (!signedIn()) { window.location.href = "/account"; return; }
+      like.disabled = true;
+      K.request("/rest/v1/rpc/kfics_set_post_like", "POST", { p_type: "lyrics", p_id: Number(row.id), p_liked: !stats.liked_by_me }, null, function (error, result) {
+        like.disabled = false;
+        if (error || !result) { note.textContent = error ? error.message : "Your like was not saved."; panel.hidden = false; drawTalk(); return; }
+        stats.liked_by_me = !!result.liked; stats.like_count = Number(result.like_count) || 0; songStats[String(row.id)] = stats; drawLike();
+      });
+    };
+    function loadComments() {
+      listNode.textContent = "Loading comments…";
+      K.request("/rest/v1/rpc/kfics_list_lyrics_comments", "POST", { p_lyrics_id: Number(row.id), p_limit: 100, p_offset: 0 }, null, function (error, comments) {
+        if (error) { listNode.textContent = error.message; return; }
+        while (listNode.firstChild) listNode.removeChild(listNode.firstChild);
+        comments = comments || []; stats.comment_count = comments.length; drawTalk();
+        if (!comments.length) { listNode.appendChild(make("p", "lyrics-comment-empty", "No comments yet. Say something nice.")); return; }
+        for (var i = 0; i < comments.length; i++) (function (c) {
+          var item = make("article", "lyrics-comment"), who = make("a", "lyrics-comment-author", (c.profile && (c.profile.display_name || c.profile.username)) || "K-fics member");
+          who.href = "/profile?id=" + encodeURIComponent(c.author_id);
+          if (c.profile && c.profile.name_color && window.KficsNameColors) { try { window.KficsNameColors.apply(who, c.profile.name_color); } catch (ignoreColor) {} }
+          item.appendChild(who); item.appendChild(make("p", "", c.body));
+          if (c.can_delete) { var del = make("button", "button button-quiet button-small", "Delete"); del.type = "button"; del.onclick = function () {
+            if (!window.confirm("Delete this comment?")) return;
+            del.disabled = true;
+            K.request("/rest/v1/rpc/kfics_delete_lyrics_comment", "POST", { p_comment_id: Number(c.id) }, null, function (delError) { if (delError) { del.disabled = false; note.textContent = delError.message; return; } loadComments(); });
+          }; item.appendChild(del); }
+          listNode.appendChild(item);
+        }(comments[i]));
+      });
+    }
+    talk.onclick = function () { panel.hidden = !panel.hidden; drawTalk(); if (!panel.hidden) loadComments(); };
+    box.name = "body"; box.rows = 3; box.maxLength = 2000; box.setAttribute("aria-label", "Write a comment about this song");
+    form.noValidate = true; form.appendChild(box); form.appendChild(send);
+    form.onsubmit = function (event) {
+      if (event && event.preventDefault) event.preventDefault();
+      if (!signedIn()) { window.location.href = "/account"; return false; }
+      var body = String(box.value || "").replace(/^\s+|\s+$/g, "");
+      if (!body) { note.textContent = "Write a comment first."; return false; }
+      send.disabled = true; note.textContent = "Posting…";
+      K.request("/rest/v1/rpc/kfics_post_lyrics_comment", "POST", { p_lyrics_id: Number(row.id), p_body: body }, null, function (error) {
+        send.disabled = false;
+        if (error) { note.textContent = error.message; return; }
+        box.value = ""; note.textContent = "Comment posted."; loadComments();
+      });
+      return false;
+    };
+    if (!signedIn()) { form.style.display = "none"; note.textContent = "Sign in to like or comment."; }
+    panel.appendChild(listNode); panel.appendChild(form); panel.appendChild(note);
+    wrap.appendChild(like); wrap.appendChild(talk); wrap.appendChild(panel);
+    return wrap;
+  }
   function initList() {
     var root = $ ("[data-lyrics-list-page]");
     if (!root) return;
@@ -74,6 +137,7 @@
           }
         });
         card.appendChild(toggle); card.appendChild(body);
+        card.appendChild(songSocial(row));
         var source = safeHttpUrl(row.source_url);
         if (source) {
           var sourceLine = make("p", "lyrics-source"), link = make("a", "", "Open source / licence details");
@@ -93,6 +157,12 @@
       if (error) { setStatus(status, "Could not load lyrics right now. Please try again later."); return; }
       rows = Array.isArray(data) ? data : [];
       render();
+      var ids = []; for (var r = 0; r < rows.length; r++) if (rows[r] && rows[r].id != null) ids.push(Number(rows[r].id));
+      if (ids.length) K.request("/rest/v1/rpc/kfics_lyrics_social_stats", "POST", { p_ids: ids }, null, function (statsError, statRows) {
+        if (statsError || !statRows) return;
+        for (var j = 0; j < statRows.length; j++) songStats[String(statRows[j].lyrics_id)] = statRows[j];
+        render();
+      });
     });
     var session = K.getSession();
     if (session && session.user && session.user.id) {
