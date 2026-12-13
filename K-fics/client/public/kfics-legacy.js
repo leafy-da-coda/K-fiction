@@ -574,6 +574,8 @@
       if (author) { var authorNode = root.querySelector("[data-reader-author]"); authorNode.textContent = author; if (window.KficsNameColors && story.profiles) window.KficsNameColors.apply(authorNode, story.profiles.name_color); if (byline) { if (story.profiles) { var authorLink = document.createElement("a"), avatar = document.createElement("span"); authorLink.className = "inline-author-link"; authorLink.href = "/profile?id=" + encodeURIComponent(story.author_id); avatar.className = "inline-author-avatar"; avatar.setAttribute("aria-hidden", "true"); if (window.KficsAvatar) window.KficsAvatar.render(avatar, story.profiles, author); authorLink.appendChild(avatar); authorLink.appendChild(authorNode); byline.appendChild(authorLink); } byline.hidden = false; byline.style.display = ""; } }
       var storyLinks = $$("[data-reader-story-link]", root), i;
       for (i = 0; i < storyLinks.length; i++) { storyLinks[i].href = "/story?id=" + encodeURIComponent(story.id || storyId); storyLinks[i].hidden = false; storyLinks[i].style.display = ""; }
+      var commentLinks = $$("[data-reader-comments-link]", root);
+      for (i = 0; i < commentLinks.length; i++) { commentLinks[i].href = "/story?id=" + encodeURIComponent(story.id || storyId) + "#book-comments"; commentLinks[i].hidden = false; commentLinks[i].style.display = ""; }
       loadReaderLimits(function (settingsError, limits) {
         if (settingsError) {
           limits = { wordsPerPage: DEFAULT_READER_LIMITS.wordsPerPage, maxPagesPerChapter: DEFAULT_READER_LIMITS.maxPagesPerChapter };
