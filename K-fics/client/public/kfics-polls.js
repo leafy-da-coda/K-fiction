@@ -41,7 +41,7 @@
       event.preventDefault();
       var vals = [], inputs = optionsBox.querySelectorAll("input"), i, clean;
       for (i = 0; i < inputs.length; i++) { clean = String(inputs[i].value || "").replace(/^\s+|\s+$/g, ""); if (!clean) { message.textContent = "Fill in every choice before saving."; return; } vals.push(clean); }
-      if (vals.length < 2 || vals.length > 8 || vals.some(function (v, n) { return vals.indexOf(v.toLowerCase()) !== n; })) { message.textContent = "Use 2–8 unique choices."; return; }
+      if (vals.length < 2 || vals.length > 8 || vals.some(function (v, n) { var lower = v.toLowerCase(); for (var m = 0; m < n; m++) if (vals[m].toLowerCase() === lower) return true; return false; })) { message.textContent = "Use 2–8 unique choices."; return; }
       save.disabled = true; publish.disabled = true; message.textContent = "Saving poll…";
       rpc("kfics_save_poll", { p_story_id: storyId ? Number(storyId) : null, p_title: String(form.elements.title.value).trim(), p_summary: String(form.elements.summary.value).trim(), p_question: String(form.elements.question.value).trim(), p_options: vals }, function (error, result) {
         save.disabled = false;
@@ -53,7 +53,7 @@
     };
     publish.onclick = function () {
       if (!storyId || !saved) { message.textContent = "Save your poll before publishing."; return; }
-      publish.disabled = true;
+      publish.disabled = true; message.textContent = "Publishing poll…";
       rpc("kfics_publish_poll", { p_story_id: Number(storyId) }, function (error, result) {
         publish.disabled = false;
         if (error || !result || String(result.status || "").toLowerCase() !== "published") { message.textContent = error ? error.message : "The poll was not confirmed as published. Try again."; return; }
