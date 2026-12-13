@@ -327,6 +327,7 @@
       if (onAllowed) onAllowed();
     });
   }
+  var pageNotice = function (message, kind) { notice(message, kind); };
   function notice(message, kind) { var box = $("[data-notice]"); if (!box) { box = document.createElement("div"); box.setAttribute("data-notice", ""); var main = $("main"); if (main) main.insertBefore(box, main.firstChild); } box.className = "account-" + (kind || "message"); box.textContent = message; }
   function authUi() {
     var navs = $$(".top-actions"), i, nav, signIn, primary, out;
@@ -777,6 +778,14 @@
     var formatStatus = $("[data-format-status]"), formatApply = $("[data-format-apply]"), formatColor = $("[data-format-color]"), formatFont = $("[data-format-font]"), formatEffect = $("[data-format-effect]"), formatKind = $("[data-format-kind]");
     /* Kobo WebKit can block submit events on required fields before our handler runs. */
     form.noValidate = true; if (form.setAttribute) form.setAttribute("novalidate", "novalidate");
+    /* Messages used to appear only at the top of the page, far above the Save/Publish buttons, so a failed publish looked like "nothing happened". Mirror them beside the buttons. */
+    var publishBar = $(".publish-bar", form), publishStatus = publishBar && $("[data-publish-status]", publishBar);
+    if (publishBar && !publishStatus) { publishStatus = document.createElement("p"); publishStatus.setAttribute("data-publish-status", ""); publishStatus.setAttribute("role", "status"); publishStatus.setAttribute("aria-live", "polite"); publishStatus.style.flexBasis = "100%"; publishStatus.style.margin = "8px 0 0"; publishStatus.hidden = true; publishBar.appendChild(publishStatus); }
+    function notice(message, kind) {
+      pageNotice(message, kind);
+      if (!publishStatus) return;
+      publishStatus.hidden = false; publishStatus.className = "account-" + (kind || "message"); publishStatus.textContent = message;
+    }
     function markEditorDirty(event) { var changed = event && (event.target || event.srcElement); if (changed !== picker) editorDirty = true; }
     if (form.addEventListener) { form.addEventListener("input", markEditorDirty); form.addEventListener("change", markEditorDirty); }
     if (window.KficsBookTools && $$('[data-format-unlock]').length) window.KficsBookTools.rpc("kfics_get_upgrades", {}).then(function (data) {
@@ -1069,25 +1078,35 @@
     function publishBook() {
       if (!session || !session.user) { publishAfterSave = false; notice("Sign in before publishing a story.", "error"); return; }
       if (!isStoryOwner || !storyId || !chapterCount) { publishAfterSave = false; notice("Save the story and at least one chapter first. Only its owner can publish it.", "error"); return; }
-      request("/rest/v1/stories?id=eq." + encodeURIComponent(storyId) + "&author_id=eq." + encodeURIComponent(session.user.id), "PATCH", { status: "published" }, { Prefer: "return=representation" }, function (error) {
+      if (publish) { publish.disabled = true; publish.textContent = "Publishing…"; }
+      notice("Publishing…", "message");
+      request("/rest/v1/stories?id=eq." + encodeURIComponent(storyId) + "&author_id=eq." + encodeURIComponent(session.user.id), "PATCH", { status: "published" }, { Prefer: "return=representation" }, function (error, rows) {
         publishAfterSave = false;
-        if (error) { notice("Publishing failed: " + error.message, "error"); return; }
+        if (!error && (!rows || !rows.length || rows[0].status !== "published")) error = { message: "K-fics could not confirm the book was published. Refresh the page and try again." };
+        if (error) { updateChapterUi(); notice("Publishing failed: " + error.message, "error"); return; }
         selectedStatus = "published"; updateChapterUi(); notice("Published. Everyone can now read this story.", "message");
       });
     }
     if (publish) publish.onclick = function () {
+      try { startPublish(); }
+      catch (publishError) { publishAfterSave = false; savingDraft = false; if (saveButton) saveButton.disabled = false; updateChapterUi(); notice("Publishing stopped unexpectedly: " + (publishError && publishError.message ? publishError.message : publishError) + ". Your text is still in the editor.", "error"); }
+    };
+    function startPublish() {
       if (!session || !session.user) { notice("Sign in before publishing a story.", "error"); return; }
       if (storyId && !isStoryOwner) { notice("Only the book owner can publish this story.", "error"); return; }
       if (savingDraft) { notice("Your chapter is still saving. Wait for the save confirmation before publishing.", "message"); return; }
-      if (!storyId || !chapterCount || String(form.elements.content.value || "").trim() || editingChapterId) {
+      var hasEditorText = !!String(form.elements.content.value || "").trim();
+      /* Opening a book from the Desk loads chapter 1 into the editor. If nothing was changed, publish straight away instead of forcing a re-save. */
+      if (!storyId || !chapterCount || (editorDirty && (hasEditorText || editingChapterId)) || (!editingChapterId && hasEditorText)) {
         if (!String(form.elements.title.value || "").trim() || !String(form.elements.summary.value || "").trim() || !String(form.elements.content.value || "").trim()) { notice("Add a title, summary, and chapter text before publishing.", "error"); return; }
         publishAfterSave = true;
+        notice("Saving your chapter, then publishing…", "message");
         if (form.onsubmit) form.onsubmit({ preventDefault: function () {} });
         else { publishAfterSave = false; notice("Save the draft first, then publish it.", "error"); }
         return;
       }
       publishBook();
-    };
+    }
     form.onsubmit = function (event) {
       event.preventDefault();
       if (loadingStory) { publishAfterSave = false; notice("Your saved chapters are still loading. Wait a moment, then save again.", "message"); return; }
