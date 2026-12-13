@@ -1034,3 +1034,46 @@ button, input, textarea, select { border-radius: 5px; }
   letter-spacing: 0;
   text-decoration: none;
 }
+
+/* Artist of the Week */
+.artist-week-card{padding:14px;border:1px solid #eee5da;border-radius:18px;background:#fffdf9;box-shadow:0 5px 16px rgba(61,45,31,.06)}
+.artist-week-artist{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none}
+.artist-week-avatar{display:inline-block;width:52px;height:52px;flex:none;border-radius:50%;overflow:hidden}
+.artist-week-name{display:block;font:400 22px/1.2 var(--serif)}
+.artist-week-count{display:block;color:#92877d;font-size:11px;margin-top:2px}
+.artist-week-bio{color:#756b61;font-size:12px;line-height:1.6;margin:11px 0 0}
+.artist-week-works{list-style:none;margin:13px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:9px}
+.artist-week-works a{display:block;height:100%;padding:10px 12px;border:1px solid #eee0d4;border-radius:13px;background:#f8f2e9;color:inherit;text-decoration:none}
+.artist-week-works strong{display:block;font:400 16px/1.25 var(--serif);margin:3px 0}
+.artist-week-works small{display:block;color:#857a70;font-size:11px;line-height:1.5}
+.artist-week-admin{margin:12px 0 0}
+
+/* Followers, likes and song comments */
+.follow-wide{grid-column:1/-1}
+.follow-list,.follow-feed{list-style:none;margin:8px 0 0;padding:0}
+.follow-person{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #eee5da}
+.follow-person:first-child{border-top:0}
+.follow-person-link{display:flex;align-items:center;gap:10px;min-width:0;color:inherit;text-decoration:none}
+.follow-person-link strong{display:block}
+.follow-person-link small{display:block;color:#92877d;font-size:11px}
+.follow-avatar{display:inline-block;width:38px;height:38px;flex:none;border-radius:50%;overflow:hidden}
+.follow-feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:9px}
+.follow-feed a{display:block;height:100%;padding:10px 12px;border:1px solid #eee0d4;border-radius:13px;background:#f8f2e9;color:inherit;text-decoration:none}
+.follow-feed strong{display:block;font:400 16px/1.25 var(--serif);margin:3px 0}
+.follow-feed small{display:block;color:#857a70;font-size:11px;line-height:1.5}
+.social-friends-details{margin-top:22px}
+.social-friends-details summary{cursor:pointer;font-weight:700;padding:10px 0}
+.profile-follow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 4px}
+.profile-follow-counts{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}
+.profile-follow-counts a{color:inherit;text-decoration:none}
+.profile-follows-you{padding:2px 8px;border-radius:99px;background:#f1e6da;font-size:11px}
+.kfics-like-slot{display:inline-block}
+.kfics-activity-reads{margin-left:10px}
+.lyrics-social{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.lyrics-comments{flex-basis:100%;margin-top:4px;padding:10px 12px;border:1px solid #eee0d4;border-radius:13px;background:#fffdf9}
+.lyrics-comment{padding:7px 0;border-top:1px solid #eee5da}
+.lyrics-comment:first-child{border-top:0}
+.lyrics-comment-author{font-weight:700;font-size:12px;color:inherit}
+.lyrics-comment p{margin:3px 0;font-size:13px;line-height:1.5;white-space:pre-wrap}
+.lyrics-comments textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0 6px}
+.lyrics-comment-status{margin:6px 0 0;font-size:12px;color:#786f66}
