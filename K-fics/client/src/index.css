@@ -1077,3 +1077,5 @@ button, input, textarea, select { border-radius: 5px; }
 .lyrics-comment p{margin:3px 0;font-size:13px;line-height:1.5;white-space:pre-wrap}
 .lyrics-comments textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0 6px}
 .lyrics-comment-status{margin:6px 0 0;font-size:12px;color:#786f66}
+
+.library-actions{display:block;margin:0 0 18px}.library-actions [data-clear-library-status]{font-size:12px;line-height:1.5}

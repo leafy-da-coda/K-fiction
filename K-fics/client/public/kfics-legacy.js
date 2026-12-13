@@ -612,7 +612,29 @@
   }
   function loadLibrary() {
     var root = $("[data-library-page]");
-    if (!root || !session || !configured()) return;
+    var clearButton = root && $("[data-clear-library]", root), clearStatus = root && $("[data-clear-library-status]", root);
+    if (!root || !session || !configured()) {
+      if (clearButton) clearButton.disabled = true;
+      if (clearStatus && !session) clearStatus.textContent = "Sign in to manage your library.";
+      return;
+    }
+    if (clearButton) {
+      clearButton.disabled = false;
+      clearButton.onclick = function () {
+        if (!window.confirm || !window.confirm("Clear every saved book and reading-progress entry from your library? This cannot be undone.")) return;
+        clearButton.disabled = true;
+        if (clearStatus) clearStatus.textContent = "Clearing your library…";
+        request("/rest/v1/library_entries?user_id=eq." + encodeURIComponent(session.user.id), "DELETE", null, "return=minimal", function (error) {
+          if (error) {
+            clearButton.disabled = false;
+            if (clearStatus) clearStatus.textContent = "Could not clear your library: " + error.message;
+            return;
+          }
+          if (clearStatus) clearStatus.textContent = "Your library was cleared.";
+          window.location.reload();
+        });
+      };
+    }
     var libraryEntries = [], offset = 0, pageSize = 500;
     function loadPage() {
       request("/rest/v1/library_entries?select=story_id,is_bookmarked,progress_chapter_id,progress_position,stories(*)&user_id=eq." + encodeURIComponent(session.user.id) + "&order=updated_at.desc,story_id.desc&limit=" + pageSize + "&offset=" + offset, "GET", null, null, function (error, page) {

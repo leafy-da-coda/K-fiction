@@ -157,7 +157,7 @@ describe("Kobo menu fallback and exact navigation", () => {
     expect(html).toContain('/kfics-social-tools.css?v=' + socialVersion);
     expect(html).toContain('/kfics-notifications.js?v=' + notificationsVersion);
     if (html.includes("kfics-legacy.js")) {
-      expect(html).toContain('/kfics-legacy.js?v=20261212-menu-social-v1');
+      expect(html).toContain('/kfics-legacy.js?v=20261214-library-clear-v1');
       expect(html.indexOf("kfics-notifications.js")).toBeGreaterThan(html.indexOf("kfics-legacy.js"));
     }
   });
