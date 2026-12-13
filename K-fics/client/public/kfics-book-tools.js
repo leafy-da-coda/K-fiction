@@ -52,7 +52,9 @@
       try {
         xhr = new XMLHttpRequest(); active = xhr;
         xhr.open(verb, baseUrl + url, true);
-        xhr.timeout = 25000;
+        /* Older Kobo browsers throw when xhr.timeout is set, which used to cancel every comment request before it was sent. */
+        try { xhr.timeout = 25000; } catch (ignoreTimeout) {}
+        window.setTimeout(function () { if (!settled && !completed) { settle(new Error("The K-fics request timed out. Please try again.")); try { xhr.abort(); } catch (ignoreAbort) {} } }, 30000);
         xhr.setRequestHeader("apikey", apiKey);
         if (auth) xhr.setRequestHeader("Authorization", "Bearer " + (auth.access_token || apiKey));
         xhr.setRequestHeader("Content-Type", "application/json");
