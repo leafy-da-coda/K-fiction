@@ -666,7 +666,7 @@
       return;
     }
     if (status) status.textContent = "Loading your books…";
-    request("/rest/v1/stories?select=id,title,summary,genre,status,age_label,content_type&author_id=eq." + encodeURIComponent(session.user.id) + "&order=updated_at.desc", "GET", null, null, function (error, stories) {
+    request("/rest/v1/stories?select=id,title,summary,genre,status,age_label,content_type,cover_style,cover_font,cover_image_path&author_id=eq." + encodeURIComponent(session.user.id) + "&order=updated_at.desc", "GET", null, null, function (error, stories) {
       if (error) { if (status) status.textContent = "Could not load your desk. Please try again."; notice(error.message, "error"); return; }
       stories = stories || [];
       var drafts = [], published = [], i;
@@ -1098,6 +1098,13 @@
       if (storyId && !isStoryOwner) { notice("Only the book owner can publish this story.", "error"); return; }
       if (savingDraft) { notice("Your chapter is still saving. Wait for the save confirmation before publishing.", "message"); return; }
       var hasEditorText = !!String(form.elements.content.value || "").trim();
+      /* A new cover (or other book details) changed while the editor is empty: save those details first, then publish. */
+      if (storyId && chapterCount && !hasEditorText && !editingChapterId && (pendingCoverFile || coverPath !== previousCoverPath || editorDirty)) {
+        publishAfterSave = true;
+        notice("Saving your book details, then publishing…", "message");
+        if (form.onsubmit) form.onsubmit({ preventDefault: function () {} });
+        return;
+      }
       /* Opening a book from the Desk loads chapter 1 into the editor. If nothing was changed, publish straight away instead of forcing a re-save. */
       if (!storyId || !chapterCount || (editorDirty && (hasEditorText || editingChapterId)) || (!editingChapterId && hasEditorText)) {
         if (!String(form.elements.title.value || "").trim() || !String(form.elements.summary.value || "").trim() || !String(form.elements.content.value || "").trim()) { notice("Add a title, summary, and chapter text before publishing.", "error"); return; }
@@ -1161,19 +1168,38 @@
           });
         });
       }
+      /* Existing book with an empty editor: save just the title/summary/cover so a new cover isn't blocked by "add chapter text". */
+      var detailsOnly = !!storyId && !editingChapterId && !form.elements.content.value.trim();
+      function persistDetailsOnly() {
+        var payload = { title: metadata.title, summary: metadata.summary, genre: metadata.genre, cover_style: metadata.cover_style, cover_font: metadata.cover_font, cover_image_path: metadata.cover_image_path };
+        if (metadata.age_label) payload.age_label = metadata.age_label;
+        request("/rest/v1/stories?id=eq." + encodeURIComponent(storyId), "PATCH", payload, { Prefer: "return=representation" }, function (error, rows) {
+          savingDraft = false; if (saveButton) saveButton.disabled = false;
+          if (error) publishAfterSave = false;
+          if (!error && (!rows || !rows.length)) { publishAfterSave = false; error = { message: "K-fics could not confirm the book details were saved. Refresh and try again." }; }
+          if (error) { updateChapterUi(); notice(error.message, "error"); return; }
+          var oldCoverPath = previousCoverPath;
+          previousCoverPath = metadata.cover_image_path || ""; coverPath = previousCoverPath; editorDirty = false;
+          if (oldCoverPath && oldCoverPath !== previousCoverPath && !/^https:\/\//i.test(oldCoverPath) && window.KficsBookTools) window.KficsBookTools.deleteImage(oldCoverPath).catch(function () {});
+          if (coverStatus) coverStatus.textContent = previousCoverPath ? "Cover saved." : "Cover removed.";
+          updateChapterUi(); notice("Book details and cover saved.", "message");
+          if (publishAfterSave) publishBook();
+        });
+      }
       function saveStoryDetails() {
         if (savingDraft) return;
         savingDraft = true; if (saveButton) { saveButton.disabled = true; saveButton.textContent = "Saving draft…"; }
-        if (!pendingCoverFile) { persistStoryDetails(); return; }
+        var persist = detailsOnly ? persistDetailsOnly : persistStoryDetails;
+        if (!pendingCoverFile) { persist(); return; }
         if (!window.KficsBookTools) { publishAfterSave = false; savingDraft = false; if (saveButton) saveButton.disabled = false; updateChapterUi(); notice("Image uploads are unavailable right now.", "error"); return; }
         window.KficsBookTools.uploadImage(pendingCoverFile, "covers").then(function (path) {
           coverPath = path; metadata.cover_image_path = path; pendingCoverFile = null; previousCoverPath = previousCoverPath || "";
           if (coverObjectUrl) { window.URL.revokeObjectURL(coverObjectUrl); coverObjectUrl = ""; }
           if (coverStatus) coverStatus.textContent = "Photo uploaded. Saving your book…";
-          renderCoverPreview(); persistStoryDetails();
+          renderCoverPreview(); persist();
         }).catch(function (error) { publishAfterSave = false; savingDraft = false; if (saveButton) saveButton.disabled = false; updateChapterUi(); notice(error.message, "error"); });
       }
-      if (!metadata.title || !metadata.summary || !form.elements.content.value.trim()) { publishAfterSave = false; notice("Add a title, summary and chapter text before saving.", "error"); return; }
+      if (!metadata.title || !metadata.summary || (!detailsOnly && !form.elements.content.value.trim())) { publishAfterSave = false; notice("Add a title, summary and chapter text before saving.", "error"); return; }
       var chapterWords = countChapterWords(form.elements.content.value), chapterWordLimit = READER_LIMITS.wordsPerPage * READER_LIMITS.maxPagesPerChapter;
       if (chapterWords > chapterWordLimit) { publishAfterSave = false; notice("This chapter is " + chapterWords + " words, above the current " + chapterWordLimit + "-word cap. Shorten it or ask an admin to raise the limit; your text has not been changed.", "error"); return; }
       saveStoryDetails();
