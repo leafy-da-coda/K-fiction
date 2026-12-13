@@ -79,8 +79,11 @@
           var sourceLine = make("p", "lyrics-source"), link = make("a", "", "Open source / licence details");
           link.href = source; link.target = "_blank"; link.rel = "noopener noreferrer"; sourceLine.appendChild(link); card.appendChild(sourceLine);
         }
+        if (row.id != null) card.id = "lyric-" + row.id;
         list.appendChild(card);
       });
+      var lyricHash = /^#lyric-([0-9a-zA-Z-]+)$/.exec(window.location.hash || ""), lyricTarget = lyricHash && document.getElementById("lyric-" + lyricHash[1]);
+      if (lyricTarget && !window.__kficsLyricHashOpened) { window.__kficsLyricHashOpened = true; var lyricToggle = lyricTarget.querySelector("button"); if (lyricToggle && lyricToggle.getAttribute("aria-expanded") === "false") lyricToggle.click(); if (lyricTarget.scrollIntoView) lyricTarget.scrollIntoView(); }
       empty.hidden = shown > 0;
       if (rows.length) setStatus(status, shown + (shown === 1 ? " song found." : " songs found."));
       else setStatus(status, "There are no published lyrics yet.");
