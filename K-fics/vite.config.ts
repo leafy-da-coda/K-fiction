@@ -247,6 +247,7 @@ export default defineConfig({
         lyricsWrite: path.resolve(import.meta.dirname, "client/lyrics-write.html"),
         desk: path.resolve(import.meta.dirname, "client/desk.html"),
         library: path.resolve(import.meta.dirname, "client/library.html"),
+        newlyPublished: path.resolve(import.meta.dirname, "client/newly-published.html"),
         account: path.resolve(import.meta.dirname, "client/account.html"),
         notifications: path.resolve(import.meta.dirname, "client/notifications.html"),
         profile: path.resolve(import.meta.dirname, "client/profile.html"),
