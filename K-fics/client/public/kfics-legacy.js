@@ -473,12 +473,12 @@
     function loadStoryDetails() {
     request("/rest/v1/stories?select=*,profiles!stories_author_id_fkey(id,display_name,name_color,avatar_path,avatar_emoji,avatar_design,avatar_animation)&id=eq." + encodeURIComponent(id) + "&limit=1", "GET", null, null, function (error, rows) {
       if (error || !rows || !rows[0]) { showStoryFailure(error ? "Could not load story" : "Story not found", error ? error.message : "This story could not be found."); return; }
-      var story = rows[0], author = story.profiles && story.profiles.display_name ? story.profiles.display_name : "";
+      var story = rows[0], storyType = story.content_type || "book", author = story.profiles && story.profiles.display_name ? story.profiles.display_name : "";
       wireBookmarkLink(story.id);
       var toolsSlot = $("[data-book-tools]", root), quizSlot = $("[data-kfics-quiz][data-mode=reader]", root), saveStoryLink = $("[data-save-story]", root), commentsLink = $("[data-story-comments-link]", root);
-      if (saveStoryLink) saveStoryLink.hidden = story.content_type !== "book";
-      if (commentsLink) { commentsLink.hidden = story.content_type !== "book"; commentsLink.style.display = story.content_type === "book" ? "" : "none"; }
-      if (toolsSlot && window.KficsBookTools && story.content_type === "book") { toolsSlot.hidden = false; toolsSlot.textContent = ""; window.KficsBookTools.mountBookTools(toolsSlot, story); }
+      if (saveStoryLink) saveStoryLink.hidden = storyType !== "book";
+      if (commentsLink) { commentsLink.hidden = storyType !== "book"; commentsLink.style.display = storyType === "book" ? "" : "none"; }
+      if (toolsSlot && window.KficsBookTools && storyType === "book") { toolsSlot.hidden = false; toolsSlot.textContent = ""; window.KficsBookTools.mountBookTools(toolsSlot, story); }
       else if (toolsSlot) toolsSlot.hidden = true;
       if (quizSlot && story.content_type === "quiz") { quizSlot.hidden = false; quizSlot.setAttribute("data-story-id", String(story.id)); if (window.KFICSQuizzes) window.KFICSQuizzes.mount(quizSlot); }
       else if (quizSlot) quizSlot.hidden = true;
@@ -508,17 +508,17 @@
         if (actions) actions.insertBefore(editBook, saveLink || null);
       }
       var links = root.querySelectorAll("[data-story-link]"), i;
-      for (i = 0; i < links.length; i++) { links[i].href = story.content_type === "book" ? "/read?storyId=" + encodeURIComponent(story.id) : "/story?id=" + encodeURIComponent(story.id) + "#activities"; links[i].textContent = story.content_type === "quiz" ? "Take quiz →" : (story.content_type === "poll" ? "View poll →" : "Start reading →"); links[i].hidden = false; links[i].style.display = ""; }
+      for (i = 0; i < links.length; i++) { links[i].href = storyType === "book" ? "/read?storyId=" + encodeURIComponent(story.id) : "/story?id=" + encodeURIComponent(story.id) + "#activities"; links[i].textContent = storyType === "quiz" ? "Take quiz →" : (storyType === "poll" ? "View poll →" : "Start reading →"); links[i].hidden = false; links[i].style.display = ""; }
       var chapterSection = $(".chapter-list-section", root), detailStats = $(".detail-stats", root);
-      if (chapterSection) chapterSection.hidden = story.content_type !== "book";
-      if (detailStats && story.content_type !== "book") detailStats.hidden = true;
-      if (detailStats && (story.content_type || "book") === "book") {
+      if (chapterSection) chapterSection.hidden = storyType !== "book";
+      if (detailStats && storyType !== "book") detailStats.hidden = true;
+      if (detailStats && storyType === "book") {
         var counts = document.createElement("span"); counts.className = "kfics-book-counts";
         counts.setAttribute("data-book-stat-id", String(story.id)); counts.textContent = "Loading counts…";
         detailStats.appendChild(counts); updateBookCounts(story.id);
       }
       request("/rest/v1/chapters?select=id,title,chapter_order&story_id=eq." + encodeURIComponent(story.id) + "&order=chapter_order.asc", "GET", null, null, function (chapterError, chapters) {
-        if (story.content_type !== "book") return;
+        if (storyType !== "book") return;
         var list = root.querySelector(".chapter-list"), html = "", j, count = chapters ? chapters.length : 0;
         var countBubble = $("[data-chapter-count]", root), chapterSummary = $("[data-story-chapters]", root);
         if (countBubble) countBubble.textContent = String(count);

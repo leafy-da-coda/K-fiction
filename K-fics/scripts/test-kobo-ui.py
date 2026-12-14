@@ -10,7 +10,7 @@ OUT = Path(os.environ.get('KFICS_UI_ARTIFACTS', '/tmp/kfics-ui-checks'))
 OUT.mkdir(exist_ok=True)
 OWNER = '4534a69c-0247-4618-8435-62c8963efb79'
 USER = '52fbc827-1996-4982-9155-37b9ef2d5acf'
-STORY = dict(id=19, author_id=OWNER, title='Browser test book', summary='Mocked integration data only.', genre='Mystery', content_type='book', status='published', age_label='G', profiles=dict(id=OWNER, display_name='Author'))
+STORY = dict(id=19, author_id=OWNER, title='Browser test book', summary='Mocked integration data only.', genre='Mystery', status='published', age_label='G', profiles=dict(id=OWNER, display_name='Author'))
 ROOT = dict(id=100, story_id=19, author_id=OWNER, username='Author', body='A comment', created_at='2026-12-12T05:00:00Z', parent_id=None, reply_to=None, like_count=0, liked_by_me=False, profiles=dict(id=OWNER, display_name='Author'))
 
 with sync_playwright() as p:
