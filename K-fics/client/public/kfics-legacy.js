@@ -976,7 +976,7 @@
         chapter = chaptersData[i]; order = Number(chapter.chapter_order) || (i + 1);
         if (order > chapterCount) chapterCount = order;
         html += '<div><span>' + order + '</span><strong>' + esc(chapter.title || ("Chapter " + order)) + '</strong>';
-        if (chapter.id !== undefined && chapter.id !== null && chapter.id !== "") html += '<button class="button button-outline button-small" type="button" data-edit-chapter-index="' + i + '">Edit</button>';
+        if (chapter.id !== undefined && chapter.id !== null && chapter.id !== "") html += '<button class="button button-outline button-small" type="button" data-edit-chapter-index="' + i + '">Edit</button>' + ' <a class="button button-outline button-small" href="/coedit?chapter=' + encodeURIComponent(chapter.id) + '">Live co-edit</a>';
         html += '</div>';
       }
       if (savedList) savedList.innerHTML = html || "";

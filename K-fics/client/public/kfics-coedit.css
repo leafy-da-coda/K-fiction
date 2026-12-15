@@ -1,0 +1,30 @@
+/* Live co-edit page. No flex/grid, no hover or motion: it has to behave on an e-ink browser. */
+.coedit-wrap{max-width:860px}
+.coedit-sub{margin:0 0 12px}
+.coedit-bar{margin:8px 0}
+.coedit-mode{display:inline-block;border:2px solid #292624;border-radius:10px;padding:4px 12px;font-weight:700;font-size:15px;background:#fff}
+.coedit-mode[data-state="live"]{background:#292624;color:#fff}
+.coedit-mode[data-state="offline"]{border-style:dashed}
+.coedit-saved{display:inline-block;margin-left:12px;color:#74685e;font-size:15px}
+.coedit-people{margin:8px 0;min-height:30px}
+.coedit-person{display:inline-block;border:1px solid #292624;border-radius:16px;padding:2px 12px 2px 6px;margin:0 8px 8px 0;font-size:15px;background:#fff}
+.coedit-dot{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;margin-right:6px;text-align:center;font-size:12px;font-weight:700;color:#fff;vertical-align:middle}
+.coedit-person small{color:#74685e}
+.coedit-alone{color:#74685e}
+.coedit-notice{border:2px solid #292624;border-radius:10px;padding:8px 12px;background:#fff6f2;margin:8px 0}
+.coedit-text{display:block;width:100%;box-sizing:border-box;min-height:55vh;padding:14px;border:2px solid #292624;border-radius:12px;font:inherit;font-size:18px;line-height:1.6;background:#fff;color:#1d1b19;resize:vertical}
+.coedit-text:focus{outline:3px solid #292624}
+.coedit-meta{color:#74685e;font-size:14px;margin:4px 0 8px}
+.coedit-actions .button{margin:4px 8px 4px 0}
+.coedit-conflicts{border:2px solid #292624;border-radius:12px;padding:12px 16px;margin:12px 0;background:#fff}
+.coedit-conflict{border-top:1px solid #ccc;padding:10px 0}
+.coedit-version{border:1px solid #888;border-radius:8px;padding:8px 10px;margin:6px 0;white-space:pre-wrap;word-wrap:break-word;background:#fbf8f2}
+.coedit-version strong{display:block;font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:#74685e}
+.coedit-conflict label{display:inline-block;min-height:44px;line-height:44px;margin:0 14px 0 0;font-weight:700}
+.coedit-conflict input{margin-right:6px;width:20px;height:20px;vertical-align:middle}
+.coedit-history{border-top:2px solid #ddd;margin-top:16px;padding-top:8px}
+.coedit-rev{padding:10px 0;border-top:1px solid #ddd}
+.coedit-rev small{display:block;color:#74685e}
+.coedit-rev .button{margin:6px 8px 0 0}
+.coedit-preview{white-space:pre-wrap;word-wrap:break-word;border:1px solid #888;border-radius:8px;padding:10px;max-height:260px;overflow:auto;background:#fbf8f2;font:inherit}
+.coedit-help{color:#74685e;font-size:14px;margin-top:16px}

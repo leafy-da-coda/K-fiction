@@ -254,6 +254,7 @@ export default defineConfig({
         upgrades: path.resolve(import.meta.dirname, "client/upgrades.html"),
         admin: path.resolve(import.meta.dirname, "client/admin.html"),
         suggestions: path.resolve(import.meta.dirname, "client/suggestions.html"),
+        coedit: path.resolve(import.meta.dirname, "client/coedit.html"),
         community: path.resolve(import.meta.dirname, "client/community.html"),
         chat: path.resolve(import.meta.dirname, "client/chat.html"),
         signout: path.resolve(import.meta.dirname, "client/signout.html"),

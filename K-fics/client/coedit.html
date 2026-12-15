@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbf8f2">
+<title>Live co-edit — K-fics</title>
+<link rel="stylesheet" href="/src/index.css">
+<link rel="stylesheet" href="/kfics-orbitchat.css?v=20261212-owner-global-v1"><link rel="stylesheet" href="/kfics-reader-upgrades.css?v=20261212-reader-upgrades-v1"><link rel="stylesheet" href="/kfics-social-tools.css?v=20261213-comment-spacing-v1"><link rel="stylesheet" href="/kfics-coedit.css?v=20261214-coedit-v1"></head>
+<body class="static-page"><div class="app-frame">
+<header class="topbar"><a class="brand" href="/" aria-label="K-fics home">K-fics</a><nav class="top-actions" aria-label="Account actions"><a class="button button-quiet" href="/account">Sign in</a><a class="button button-coral top-write" href="/desk">My desk</a></nav></header>
+<nav class="site-nav" aria-label="Main navigation" data-site-nav>
+  <a href="/#discover" data-nav="discover">Discover</a>
+  <a href="/library" data-nav="library">Library</a><a href="/newly-published" data-nav="newly">New this week</a>
+  <a href="/desk" data-nav="desk">My Desk</a>
+  <a href="/community" data-nav="community">Community</a>
+  <button class="nav-more-toggle has-current" type="button" data-nav-more aria-expanded="true" aria-controls="site-nav-more" style="display:none">More</button>
+  <div class="nav-more-panel" data-nav-more-panel id="site-nav-more">
+    <a href="/profile" data-nav="profile">Profile</a>
+    <a href="/account" data-nav="account">Account</a>
+    <a href="/upgrades" data-nav="upgrades">Upgrades</a>
+    <a href="https://orbit-chat.therealandyfromtoystory.workers.dev/" data-nav="chat">Chat</a>
+    <a href="/suggestions" data-nav="suggest" >Suggestions</a>
+    <a href="/notifications" data-nav="notifications" data-notification-link>Notifications</a>
+    <a href="/lyrics" data-nav="lyrics">Lyrics</a>
+    <a href="/admin" data-nav="admin" data-nav-admin style="display:none">Admin</a>
+  </div>
+</nav>
+<script src="/kfics-menu.js?v=20261212-kobo-menu-v1"></script>
+<main class="page-wrap coedit-wrap" data-coedit-page>
+<span class="section-kicker">LIVE CO-EDITING</span>
+<h1 data-coedit-title>Opening the chapter…</h1>
+<p class="coedit-sub"><a data-coedit-back href="/desk">← Back to your story</a></p>
+
+<section class="profile-card" data-coedit-signin style="display:none">
+  <h2>Sign in to co-edit</h2>
+  <p>Only the story’s owner and the collaborators they invited can edit a chapter together.</p>
+  <p><a class="button button-coral" href="/account">Sign in →</a></p>
+</section>
+<p class="account-error" data-coedit-error role="alert" style="display:none"></p>
+
+<section data-coedit-app style="display:none">
+  <div class="coedit-bar">
+    <span class="coedit-mode" data-coedit-mode>Connecting…</span>
+    <span class="coedit-saved" data-coedit-saved></span>
+  </div>
+  <div class="coedit-people" data-coedit-people aria-live="polite"></div>
+  <p class="coedit-notice" data-coedit-notice role="status" style="display:none"></p>
+
+  <section class="coedit-conflicts" data-coedit-conflicts style="display:none">
+    <h2>Same passage, two versions</h2>
+    <p>You and someone else changed the same lines. Everything else was merged automatically. Choose what to keep for each passage.</p>
+    <div data-coedit-conflict-list></div>
+    <p><button class="button button-coral" type="button" data-coedit-conflict-apply>Apply my choices</button></p>
+  </section>
+
+  <label class="field-label" for="coedit-text">CHAPTER TEXT</label>
+  <textarea id="coedit-text" class="coedit-text" data-coedit-text rows="22" spellcheck="true" autocomplete="off" autocapitalize="sentences"></textarea>
+  <p class="coedit-meta"><span data-coedit-count>0</span> characters</p>
+
+  <p class="coedit-actions">
+    <button class="button button-coral" type="button" data-coedit-save>Save now</button>
+    <button class="button button-outline" type="button" data-coedit-history-toggle>Earlier versions</button>
+  </p>
+
+  <section class="coedit-history" data-coedit-history style="display:none">
+    <h2>Earlier versions</h2>
+    <p>Automatic restore points, kept from just before someone changed the chapter. Using one puts its text in the box above; nothing changes for anyone until it syncs.</p>
+    <div data-coedit-history-list>Loading…</div>
+    <pre class="coedit-preview" data-coedit-preview style="display:none"></pre>
+  </section>
+
+  <p class="coedit-help">Everyone who opens this chapter edits the same text. Changes from phones and laptops appear instantly; on e-readers they arrive every few seconds. If two people change the same passage you’ll be asked which version to keep — nothing is overwritten silently. Edits by collaborators move a published story back to draft.</p>
+</section>
+</main>
+<footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
+</div>
+<script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
+<script src="/kfics-name-colors.js?v=20261212-reader-upgrades-v1"></script><script src="/kfics-legacy.js?v=20261214-library-clear-v1"></script><script src="/kfics-notifications.js?v=20261212-social-v1"></script>
+<script src="/kfics-coedit-merge.js?v=20261214-coedit-v1"></script><script src="/kfics-coedit.js?v=20261214-coedit-v1"></script>
+<script src="/kfics-orbitchat.js?v=20261212-kobo-xhr-v1"></script><script src="/kfics-clock.js?v=20261212-clock-unlock-v1"></script><script src="/kfics-cubedash.js?v=20261212-cubedash-multi-result-v1"></script>
+</body>
+</html>
