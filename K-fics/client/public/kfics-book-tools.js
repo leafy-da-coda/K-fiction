@@ -61,14 +61,18 @@
         xhr.setRequestHeader("Accept", "application/json");
         if (preference) xhr.setRequestHeader("Prefer", preference);
       } catch (error) { settle(error); return; }
-      xhr.onreadystatechange = function () {
-        // Status zero precedes timeout/error/abort events in some browsers.
-        if (xhr.readyState !== 4 || xhr.status === 0 || settled || completed) return;
+      function completeResponse() {
+        if (settled || completed || xhr.readyState !== 4 || xhr.status === 0) return;
         var data = null;
         try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (ignore) { data = xhr.responseText; }
         if (xhr.status >= 200 && xhr.status < 300) { settle(null, data, xhr.status); return; }
         settle(new Error(data && (data.message || data.details || data.hint || data.error_description) || "The K-fics service returned an error."), data, xhr.status);
+      }
+      xhr.onreadystatechange = function () {
+        // Status zero can be reported before older Kobo WebKit fires onload.
+        completeResponse();
       };
+      xhr.onload = completeResponse;
       xhr.onerror = function () { settle(new Error("Could not reach K-fics. Check your connection and try again.")); };
       xhr.ontimeout = function () { settle(new Error("The K-fics request timed out. Please try again.")); };
       xhr.onabort = function () { settle(new Error("The K-fics request was cancelled. Please try again.")); };
