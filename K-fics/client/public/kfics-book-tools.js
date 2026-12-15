@@ -54,7 +54,7 @@
         xhr.open(verb, baseUrl + url, true);
         /* Older Kobo browsers throw when xhr.timeout is set, which used to cancel every comment request before it was sent. */
         try { xhr.timeout = 25000; } catch (ignoreTimeout) {}
-        window.setTimeout(function () { if (!settled && !completed) { settle(new Error("The K-fics request timed out. Please try again.")); try { xhr.abort(); } catch (ignoreAbort) {} } }, 30000);
+        if (window.setTimeout) window.setTimeout(function () { if (!settled && !completed) { settle(new Error("The K-fics request timed out. Please try again.")); try { xhr.abort(); } catch (ignoreAbort) {} } }, 30000);
         xhr.setRequestHeader("apikey", apiKey);
         if (auth) xhr.setRequestHeader("Authorization", "Bearer " + (auth.access_token || apiKey));
         xhr.setRequestHeader("Content-Type", "application/json");
@@ -62,9 +62,14 @@
         if (preference) xhr.setRequestHeader("Prefer", preference);
       } catch (error) { settle(error); return; }
       function completeResponse() {
-        if (settled || completed || xhr.readyState !== 4 || xhr.status === 0) return;
+        if (settled || completed || xhr.readyState !== 4) return;
         var data = null;
         try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (ignore) { data = xhr.responseText; }
+        /* Some Kobo WebKit builds expose a valid CORS response body with status 0. */
+        if (xhr.status === 0) {
+          if (xhr.responseText) settle(null, data, 200);
+          return;
+        }
         if (xhr.status >= 200 && xhr.status < 300) { settle(null, data, xhr.status); return; }
         settle(new Error(data && (data.message || data.details || data.hint || data.error_description) || "The K-fics service returned an error."), data, xhr.status);
       }
@@ -105,6 +110,11 @@
   }
   function query(value) { return encodeURIComponent(String(value)); }
   function esc(value) { return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]; }); }
+  function listen(element, eventName, handler) {
+    if (!element) return;
+    if (element.addEventListener) element.addEventListener(eventName, handler, false);
+    else element["on" + eventName] = handler;
+  }
   function numericId(value) {
     if (typeof value === "number" && (!isFinite(value) || Math.floor(value) !== value || value > 9007199254740991)) throw new Error("Invalid comment or book id.");
     var id = String(value == null ? "" : value).replace(/^0+/, "");
@@ -322,7 +332,7 @@
       Array.prototype.forEach.call(list.querySelectorAll("[data-kfics-like]"), function (button) {
         var row = findRow(button.getAttribute("data-kfics-like"));
         setLikeButton(button, row);
-        button.addEventListener("click", function () {
+        listen(button, "click", function () {
           if (pendingLikes[row.id]) return;
           try { requireReady(); } catch (errorAuth) { commentStatus.textContent = errorAuth.message; return; }
           pendingLikes[row.id] = true; button.disabled = true;
@@ -343,7 +353,7 @@
         });
       });
       Array.prototype.forEach.call(list.querySelectorAll("[data-kfics-reply]"), function (button) {
-        button.addEventListener("click", function () {
+        listen(button, "click", function () {
           if (posting) return;
           var row = findRow(button.getAttribute("data-kfics-reply"));
           if (!row) return;
@@ -354,7 +364,7 @@
         });
       });
       Array.prototype.forEach.call(list.querySelectorAll("[data-kfics-delete]"), function (button) {
-        button.addEventListener("click", function () {
+        listen(button, "click", function () {
           if (button.disabled) return;
           try { requireReady(); } catch (errorAuth) { commentStatus.textContent = errorAuth.message; return; }
           button.disabled = true;
@@ -420,9 +430,9 @@
       });
     }
     function refresh() { loadComments(false); }
-    more.addEventListener("click", function () { loadComments(true); });
-    refreshButton.addEventListener("click", refresh);
-    cancelReply.addEventListener("click", function () {
+    listen(more, "click", function () { loadComments(true); });
+    listen(refreshButton, "click", refresh);
+    listen(cancelReply, "click", function () {
       if (posting) return;
       reply = null; updateReply(); commentStatus.textContent = "Reply cancelled. You can leave a new comment.";
     });
@@ -457,8 +467,8 @@
         });
       };
       loadBookmark();
-      textarea.addEventListener("input", function () { wrap.querySelector("[data-kfics-comment-count]").textContent = textarea.value.length + " / 2000"; });
-      form.addEventListener("submit", function (event) {
+      listen(textarea, "input", function () { wrap.querySelector("[data-kfics-comment-count]").textContent = textarea.value.length + " / 2000"; });
+      listen(form, "submit", function (event) {
         event.preventDefault();
         if (posting) return;
         var body = String(textarea.value || "").trim(), viewer;
