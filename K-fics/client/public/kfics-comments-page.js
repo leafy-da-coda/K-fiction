@@ -1,6 +1,6 @@
 (function (window, document) {
   "use strict";
-  var list = document.querySelector("[data-comments-list]"), more = document.querySelector("[data-comments-more]"), status = document.querySelector("[data-comments-status]"), offset = 0, loading = false, hasMore = true;
+  var list = document.querySelector("[data-comments-list]"), more = document.querySelector("[data-comments-more]"), status = document.querySelector("[data-comments-status]"), form = document.querySelector("[data-comments-form]"), formStatus = document.querySelector("[data-comments-form-status]"), count = document.querySelector("[data-comments-count]"), offset = 0, loading = false, hasMore = true;
   if (!list) return;
   if (!window.KficsBookTools || typeof window.KficsBookTools.listRecentComments !== "function") {
     list.innerHTML = "<p>Comments are unavailable right now. Please try again.</p>";
@@ -37,6 +37,21 @@
   }
   var storyMatch = /(?:^|[?&])story=([^&]+)/.exec(window.location.search || ""), storyId = storyMatch ? decodeURIComponent(storyMatch[1]) : "";
   if (!/^[1-9][0-9]*$/.test(storyId)) { window.location.replace("/"); return; }
+
+  if (form) {
+    var textarea = form.elements.body, submit = form.querySelector("button[type=submit]");
+    textarea.oninput = function () { if (count) count.textContent = textarea.value.length + " / 2000"; };
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      if (!window.KficsBookTools || typeof window.KficsBookTools.postCommentCompat !== "function") { formStatus.textContent = "Comments are unavailable right now. Please try again."; return; }
+      submit.disabled = true; formStatus.textContent = "Posting comment…";
+      window.KficsBookTools.postCommentCompat(storyId, textarea.value, function (error) {
+        submit.disabled = false;
+        if (error) { formStatus.textContent = error.message; return; }
+        textarea.value = ""; if (count) count.textContent = "0 / 2000"; formStatus.textContent = "Comment posted."; load(false);
+      });
+    };
+  }
 
   function load(append) {
     if (loading || (append && !hasMore)) return;

@@ -24,12 +24,18 @@
           <p data-comments-status role="status"></p>
           <button class="button button-outline" type="button" data-comments-more style="display:none">Load more</button>
         </div>
+        <form class="comments-feed-form" data-comments-form novalidate>
+          <label for="comments-feed-body">Write a comment</label>
+          <textarea id="comments-feed-body" name="body" rows="4" maxlength="2000" required placeholder="Share your thoughts…"></textarea>
+          <div><span data-comments-count>0 / 2000</span><button class="button button-coral" type="submit">Post comment</button></div>
+          <p data-comments-form-status role="status"></p>
+        </form>
       </section>
     </main>
     <footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
   </div>
   <script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
-  <script src="/kfics-book-tools.js?v=20261216-comments-page-v3"></script>
-  <script src="/kfics-comments-page.js?v=20261216-comments-page-v2"></script>
+  <script src="/kfics-book-tools.js?v=20261216-comments-page-v4"></script>
+  <script src="/kfics-comments-page.js?v=20261216-comments-page-v3"></script>
 </body>
 </html>

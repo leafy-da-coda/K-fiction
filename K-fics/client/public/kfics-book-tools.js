@@ -236,6 +236,14 @@
     if (parentId != null) payload.parent_id = numericId(parentId);
     return request("/rest/v1/story_comments", "POST", payload, "return=representation");
   }
+  function postCommentCompat(storyId, text, done) {
+    var body, user;
+    try {
+      requireReady(); user = signedInUser(); body = String(text || "").trim();
+      if (body.length < 1 || body.length > 2000) throw new Error("Comments must be between 1 and 2,000 characters.");
+    } catch (error) { done(error); return; }
+    compatRequest("/rest/v1/story_comments", "POST", { story_id: bookId(storyId), author_id: user.id, body: body }, "return=representation", done);
+  }
   function deleteComment(commentId) {
     requireReady();
     return request("/rest/v1/story_comments?id=eq." + query(numericId(commentId)), "DELETE", null, "return=minimal");
@@ -507,6 +515,6 @@
     publicImageUrl: publicImageUrl, uploadImage: uploadImage, deleteImage: deleteImage, rpc: function (name, args) { if (!/^[a-z0-9_]+$/.test(name)) return Promise.reject(new Error("Invalid K-fics request.")); return request("/rest/v1/rpc/" + name, "POST", args || {}, null); },
     saveBookmark: saveBookmark, removeBookmark: removeBookmark, getLibraryEntry: getLibraryEntry,
     saveProgress: saveProgress, listComments: listComments, postComment: postComment,
-    deleteComment: deleteComment, listRecentComments: listRecentComments, mountBookTools: mountBookTools
+    deleteComment: deleteComment, postCommentCompat: postCommentCompat, listRecentComments: listRecentComments, mountBookTools: mountBookTools
   };
 })(window, document);

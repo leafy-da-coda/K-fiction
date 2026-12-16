@@ -1088,6 +1088,12 @@ button, input, textarea, select { border-radius: 5px; }
 .comments-feed-story{display:inline-block;min-height:44px;padding:10px 0;color:inherit;font-weight:700;line-height:24px}
 .comments-feed-actions{margin-top:14px}
 .comments-feed-actions [data-comments-status]{min-height:20px;color:#786f66;font-size:12px}
+.comments-feed-form{margin-top:24px;padding-top:20px;border-top:1px solid #e5dbd0}
+.comments-feed-form label{display:block;margin-bottom:8px;font-weight:700}
+.comments-feed-form textarea{display:block;box-sizing:border-box;width:100%;min-height:96px;padding:10px 12px;border:1px solid #d7cabe;border-radius:8px;background:#fffdf9;font:inherit;line-height:1.5;resize:vertical}
+.comments-feed-form>div{display:flex;align-items:center;gap:12px;margin-top:10px}
+.comments-feed-form [data-comments-count]{flex:1;color:#786f66;font-size:12px}
+.comments-feed-form [data-comments-form-status]{min-height:20px;color:#786f66;font-size:12px}
 .kfics-poll-reader{margin:0}
 .kfics-poll-reader h2{font-family:var(--serif);font-size:26px;font-weight:400;line-height:1.2;margin:0 0 16px}
 .kfics-poll-choice{display:block;box-sizing:border-box;min-height:44px;margin:8px 0;padding:10px 12px;border:1px solid #e5dbd0;border-radius:9px;background:#fffdf9;line-height:24px;cursor:pointer}
