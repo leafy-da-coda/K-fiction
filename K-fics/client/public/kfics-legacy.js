@@ -510,7 +510,7 @@
       var links = root.querySelectorAll("[data-story-link]"), i;
       for (i = 0; i < links.length; i++) { links[i].href = storyType === "book" ? "/read?storyId=" + encodeURIComponent(story.id) : "/story?id=" + encodeURIComponent(story.id) + "#activities"; links[i].textContent = storyType === "quiz" ? "Take quiz →" : (storyType === "poll" ? "View poll →" : "Start reading →"); links[i].hidden = false; links[i].style.display = ""; }
       var chapterSection = $(".chapter-list-section", root), detailStats = $(".detail-stats", root);
-      if (chapterSection) chapterSection.hidden = storyType !== "book";
+      if (chapterSection) { chapterSection.hidden = storyType !== "book" && storyType !== "poll"; if (storyType === "poll") { var pollHeading = $(".section-heading", chapterSection), pollList = $(".chapter-list", chapterSection); if (pollHeading) pollHeading.hidden = true; if (pollList) pollList.hidden = true; } }
       if (detailStats && storyType !== "book") detailStats.hidden = true;
       if (detailStats && storyType === "book") {
         var counts = document.createElement("span"); counts.className = "kfics-book-counts";

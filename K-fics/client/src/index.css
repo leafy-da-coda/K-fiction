@@ -1088,3 +1088,9 @@ button, input, textarea, select { border-radius: 5px; }
 .comments-feed-story{display:inline-block;min-height:44px;padding:10px 0;color:inherit;font-weight:700;line-height:24px}
 .comments-feed-actions{margin-top:14px}
 .comments-feed-actions [data-comments-status]{min-height:20px;color:#786f66;font-size:12px}
+.kfics-poll-reader{margin:0}
+.kfics-poll-reader h2{font-family:var(--serif);font-size:26px;font-weight:400;line-height:1.2;margin:0 0 16px}
+.kfics-poll-choice{display:block;box-sizing:border-box;min-height:44px;margin:8px 0;padding:10px 12px;border:1px solid #e5dbd0;border-radius:9px;background:#fffdf9;line-height:24px;cursor:pointer}
+.kfics-poll-choice input{width:18px;height:18px;margin:0 8px 0 0;vertical-align:-4px}
+.kfics-poll-result{display:block;margin:4px 0 0 27px;color:#786f66;font-size:12px;line-height:18px}
+.kfics-poll-status{min-height:20px;margin:10px 0 0;color:#786f66;font-size:12px;line-height:1.5}

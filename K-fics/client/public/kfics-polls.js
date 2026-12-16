@@ -77,8 +77,10 @@
       function showResults() {
         var total = 0; bars.forEach(function (item) { total += Number(item.value.votes) || 0; });
         bars.forEach(function (item) { var count = Number(item.value.votes) || 0, pct = total ? Math.round(count * 100 / total) : 0, span = el("span", count + (count === 1 ? " vote" : " votes") + " · " + pct + "%", "kfics-poll-result"); item.node.appendChild(span); });
-        result.textContent = data.my_vote ? "Your vote is saved. You can change it by selecting another choice." : "Sign in to vote.";
-        if (!data.my_vote) button.textContent = "Sign in to vote";
+        var viewer = window.KFICS && window.KFICS.getSession && window.KFICS.getSession();
+        if (data.my_vote) { result.textContent = "Your vote is saved. You can change it by selecting another choice."; button.textContent = "Change vote"; }
+        else if (viewer && viewer.user) { result.textContent = "Choose an option and vote."; button.textContent = "Vote"; }
+        else { result.textContent = "Sign in to vote."; button.textContent = "Sign in to vote"; }
       }
       showResults();
       form.onsubmit = function (event) {
