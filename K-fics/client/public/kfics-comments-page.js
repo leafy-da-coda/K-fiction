@@ -1,7 +1,13 @@
 (function (window, document) {
   "use strict";
   var list = document.querySelector("[data-comments-list]"), more = document.querySelector("[data-comments-more]"), status = document.querySelector("[data-comments-status]"), offset = 0, loading = false, hasMore = true;
-  if (!list || !window.KficsBookTools || typeof window.KficsBookTools.listRecentComments !== "function") return;
+  if (!list) return;
+  if (!window.KficsBookTools || typeof window.KficsBookTools.listRecentComments !== "function") {
+    list.innerHTML = "<p>Comments are unavailable right now. Please try again.</p>";
+    var missingStatus = document.querySelector("[data-comments-status]");
+    if (missingStatus) missingStatus.textContent = "The comments service could not be loaded.";
+    return;
+  }
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {

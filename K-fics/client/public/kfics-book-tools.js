@@ -68,6 +68,7 @@
         /* Some Kobo WebKit builds expose a valid CORS response body with status 0. */
         if (xhr.status === 0) {
           if (xhr.responseText) settle(null, data, 200);
+          else settle(new Error("Could not read the K-fics response. Please try again."), null, 0);
           return;
         }
         if (xhr.status >= 200 && xhr.status < 300) { settle(null, data, xhr.status); return; }
