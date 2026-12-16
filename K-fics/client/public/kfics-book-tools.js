@@ -240,7 +240,7 @@
     return request("/rest/v1/story_comments?id=eq." + query(numericId(commentId)), "DELETE", null, "return=minimal");
   }
   function listRecentComments(storyId, offset, done) {
-    var path = "/rest/v1/story_comments?select=id,story_id,author_id,body,created_at,parent_id,stories(title,status),profiles(display_name)&stories.status=eq.published&order=created_at.desc&limit=50&offset=" + Math.max(0, Math.floor(Number(offset) || 0));
+    var path = "/rest/v1/story_comments?select=id,story_id,author_id,body,created_at,parent_id,stories!story_comments_story_id_fkey(title,status),profiles!story_comments_author_id_fkey(display_name)&stories.status=eq.published&order=created_at.desc&limit=50&offset=" + Math.max(0, Math.floor(Number(offset) || 0));
     if (storyId != null && String(storyId) !== "") path += "&story_id=eq." + query(bookId(storyId));
     return compatRequest(path, "GET", null, null, done);
   }

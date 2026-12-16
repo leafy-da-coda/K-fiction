@@ -22,17 +22,19 @@
       html += '<article class="comments-feed-item">' +
         '<header><strong>' + esc(profile.display_name || "K-fics reader") + '</strong><time datetime="' + esc(row.created_at) + '">' + esc(dateLabel(row.created_at)) + '</time></header>' +
         '<p>' + esc(row.body) + '</p>' +
-        '<a class="comments-feed-story" href="/story?id=' + encodeURIComponent(row.story_id) + '#book-comments">On “' + esc(story.title) + '”' + (row.parent_id ? ' · Reply' : '') + ' →</a>' +
+        '<a class="comments-feed-story" href="/story?id=' + encodeURIComponent(row.story_id) + '">On “' + esc(story.title) + '”' + (row.parent_id ? ' · Reply' : '') + ' →</a>' +
       '</article>';
     }
     if (!append) list.innerHTML = "";
     if (html) list.insertAdjacentHTML("beforeend", html);
     if (!list.children.length) list.innerHTML = "<p>No comments on published stories yet.</p>";
   }
+  var storyMatch = /(?:^|[?&])story=([^&]+)/.exec(window.location.search || ""), storyId = storyMatch ? decodeURIComponent(storyMatch[1]) : "";
+  if (!/^[1-9][0-9]*$/.test(storyId)) { window.location.replace("/"); return; }
+
   function load(append) {
     if (loading || (append && !hasMore)) return;
     loading = true; more.disabled = true; status.textContent = "Loading comments…";
-    var storyMatch = /(?:^|[?&])story=([^&]+)/.exec(window.location.search || ""), storyId = storyMatch ? decodeURIComponent(storyMatch[1]) : null;
     window.KficsBookTools.listRecentComments(storyId, append ? offset : 0, function (error, rows) {
       loading = false; more.disabled = false;
       if (error) { status.textContent = error.message; if (!list.children.length) list.innerHTML = "<p>Comments are unavailable right now. Please try again.</p>"; return; }

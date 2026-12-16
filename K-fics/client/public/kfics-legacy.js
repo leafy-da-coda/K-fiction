@@ -477,7 +477,7 @@
       wireBookmarkLink(story.id);
       var toolsSlot = $("[data-book-tools]", root), quizSlot = $("[data-kfics-quiz][data-mode=reader]", root), saveStoryLink = $("[data-save-story]", root), commentsLink = $("[data-story-comments-link]", root);
       if (saveStoryLink) saveStoryLink.hidden = storyType !== "book";
-      if (commentsLink) { commentsLink.hidden = storyType !== "book"; commentsLink.style.display = storyType === "book" ? "" : "none"; }
+      if (commentsLink) { commentsLink.href = "/comments?story=" + encodeURIComponent(story.id); commentsLink.hidden = storyType !== "book"; commentsLink.style.display = storyType === "book" ? "" : "none"; }
       if (toolsSlot && window.KficsBookTools && storyType === "book") { toolsSlot.hidden = false; toolsSlot.textContent = ""; window.KficsBookTools.mountBookTools(toolsSlot, story); }
       else if (toolsSlot) toolsSlot.hidden = true;
       if (quizSlot && story.content_type === "quiz") { quizSlot.hidden = false; quizSlot.setAttribute("data-story-id", String(story.id)); if (window.KFICSQuizzes) window.KFICSQuizzes.mount(quizSlot); }
@@ -575,7 +575,7 @@
       var storyLinks = $$("[data-reader-story-link]", root), i;
       for (i = 0; i < storyLinks.length; i++) { storyLinks[i].href = "/story?id=" + encodeURIComponent(story.id || storyId); storyLinks[i].hidden = false; storyLinks[i].style.display = ""; }
       var commentLinks = $$("[data-reader-comments-link]", root);
-      for (i = 0; i < commentLinks.length; i++) { commentLinks[i].href = "/story?id=" + encodeURIComponent(story.id || storyId) + "#book-comments"; commentLinks[i].hidden = false; commentLinks[i].style.display = ""; }
+      for (i = 0; i < commentLinks.length; i++) { commentLinks[i].href = "/comments?story=" + encodeURIComponent(story.id || storyId); commentLinks[i].hidden = false; commentLinks[i].style.display = ""; }
       loadReaderLimits(function (settingsError, limits) {
         if (settingsError) {
           limits = { wordsPerPage: DEFAULT_READER_LIMITS.wordsPerPage, maxPagesPerChapter: DEFAULT_READER_LIMITS.maxPagesPerChapter };
