@@ -239,6 +239,11 @@
     requireReady();
     return request("/rest/v1/story_comments?id=eq." + query(numericId(commentId)), "DELETE", null, "return=minimal");
   }
+  function listRecentComments(storyId, offset, done) {
+    var path = "/rest/v1/story_comments?select=id,story_id,author_id,body,created_at,parent_id,stories(title,status),profiles(display_name)&stories.status=eq.published&order=created_at.desc&limit=50&offset=" + Math.max(0, Math.floor(Number(offset) || 0));
+    if (storyId != null && String(storyId) !== "") path += "&story_id=eq." + query(bookId(storyId));
+    return compatRequest(path, "GET", null, null, done);
+  }
 
   /* Inject book-scoped comments + bookmark controls into any container; no legacy-page dependencies. */
   function mountBookTools(container, story, options) {
@@ -501,6 +506,6 @@
     publicImageUrl: publicImageUrl, uploadImage: uploadImage, deleteImage: deleteImage, rpc: function (name, args) { if (!/^[a-z0-9_]+$/.test(name)) return Promise.reject(new Error("Invalid K-fics request.")); return request("/rest/v1/rpc/" + name, "POST", args || {}, null); },
     saveBookmark: saveBookmark, removeBookmark: removeBookmark, getLibraryEntry: getLibraryEntry,
     saveProgress: saveProgress, listComments: listComments, postComment: postComment,
-    deleteComment: deleteComment, mountBookTools: mountBookTools
+    deleteComment: deleteComment, listRecentComments: listRecentComments, mountBookTools: mountBookTools
   };
 })(window, document);

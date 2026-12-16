@@ -238,6 +238,7 @@ export default defineConfig({
         soul: path.resolve(import.meta.dirname, "client/soul.html"),
         overwrite: path.resolve(import.meta.dirname, "client/overwrite.html"),
         story: path.resolve(import.meta.dirname, "client/story.html"),
+        comments: path.resolve(import.meta.dirname, "client/comments.html"),
         read: path.resolve(import.meta.dirname, "client/read.html"),
         write: path.resolve(import.meta.dirname, "client/write.html"),
         create: path.resolve(import.meta.dirname, "client/create.html"),

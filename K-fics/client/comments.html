@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comments — K-fics</title>
+  <link rel="stylesheet" href="/src/index.css">
+  <link rel="stylesheet" href="/kfics-social-tools.css?v=20261213-comment-spacing-v1">
+</head>
+<body class="static-page">
+  <div class="app-frame">
+    <header class="topbar">
+      <a class="brand" href="/">K-fics</a>
+      <nav class="top-actions"><a class="button button-quiet" href="/">← Home</a></nav>
+    </header>
+    <main class="page-wrap comments-page">
+      <a class="back-link" href="/">← Back to discovery</a>
+      <section class="feature-card">
+        <span class="section-kicker">READER CONVERSATIONS</span>
+        <h1>Comments</h1>
+        <p class="page-intro" data-comments-intro>Recent comments on published stories.</p>
+        <div class="comments-feed" data-comments-list aria-live="polite"><p>Loading comments…</p></div>
+        <div class="comments-feed-actions">
+          <p data-comments-status role="status"></p>
+          <button class="button button-outline" type="button" data-comments-more style="display:none">Load more</button>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer"><span>© 2026 K-fics</span><span>A quiet place for loud feelings.</span></footer>
+  </div>
+  <script>window.__KFICS_CONFIG__={url:"%VITE_SUPABASE_URL%",key:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
+  <script src="/kfics-book-tools.js?v=20261215-kobo-comments-v5"></script>
+  <script src="/kfics-comments-page.js?v=20261215-comments-page-v1"></script>
+</body>
+</html>
